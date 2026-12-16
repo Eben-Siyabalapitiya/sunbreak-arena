@@ -1,3 +1,6 @@
+import { pilot, pose } from "./runner";
+import { bladeGlove, rig, animate } from "./motion";
+import { environment } from "./surface";
 import * as T from "three";
 import {
   V,
@@ -7,11 +10,9 @@ import {
   lit,
   ring,
   PI,
-  pilot,
   skins,
   kit,
   gun,
-  hand,
   white,
   cyan,
   red,
@@ -66,6 +67,7 @@ const map = new T.Scene(),
   cam = new T.PerspectiveCamera(65, 1, 0.045, 300),
   fp = new T.PerspectiveCamera(58, 1, 0.015, 6),
   portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
+environment(renderer, map, front, lobby);
 arena(map);
 light(lobby);
 light(front);
@@ -92,14 +94,20 @@ function resize() {
     c.aspect = w / h;
     c.updateProjectionMatrix();
   }
-  portrait.position.set(0, 1.38, 2.88);
+  portrait.position.set(0, 1.397, 1.99);
   portrait.setViewOffset(w, h, -w * 0.184, 0, w, h);
 }
 window.onresize = resize;
 resize();
 function release(o) {
   o?.traverse((m) => {
-    if (m.isMesh) m.geometry.dispose();
+    if (m.isMesh) {
+      m.geometry.dispose();
+      if (m.material.map && !m.material.vertexColors) {
+        m.material.map.dispose();
+        m.material.dispose();
+      }
+    }
   });
   o?.removeFromParent();
 }
@@ -111,35 +119,8 @@ function paint() {
   equip = kit.map((_, i) => {
     let g = gun(i, skins[opt.skin]);
     front.add(g);
-    if (i !== 4) hand(g, skins[opt.skin]);
-    else {
-      box(g, ink, 0, 0, 0, 0.154, 0.206, 0.156, 0.031);
-      for (let j = 0; j < 4; j++)
-        box(
-          g,
-          j === 3 ? skins[opt.skin][2] : 0x344961,
-          -0.039,
-          -0.079 + j * 0.053,
-          0.047,
-          0.131,
-          0.046,
-          0.098,
-          0.016,
-        );
-      box(g, ink, 0.016, -0.23, 0.105, 0.179, 0.183, 0.288, 0.033).rotation.x =
-        0.88;
-      box(
-        g,
-        skins[opt.skin][1],
-        0.022,
-        -0.159,
-        0.064,
-        0.19,
-        0.19,
-        0.112,
-        0.03,
-      ).rotation.x = 0.88;
-    }
+    if (i !== 4) rig(g, i, skins[opt.skin]);
+    else bladeGlove(g, skins[opt.skin]);
     g.visible = false;
     return g;
   });
@@ -147,9 +128,9 @@ function paint() {
 }
 const modes = ["Relay Rush", "Blitz", "Practice"],
   rules = [
-    "Hold the rotating relay for points. Each knockout adds 2. Beat the drones to 60 points.",
-    "Score 20 knockouts before the drones take you down 8 times. Chain hits and keep moving.",
-    "Free play against passive drones with instant respawns and unlimited reloads.",
+    "Hold the rotating relay for points. Each knockout adds 2. Beat the rivals to 60 points.",
+    "Score 20 knockouts before the rivals take you down 8 times. Chain hits and keep moving.",
+    "Free play with unlimited reloads. Press T to toggle running and jumping opponents.",
   ];
 function buttons(id, list, k, cb) {
   let p = $(id);
@@ -256,7 +237,9 @@ $("help").onclick = () =>
         "Fire • Hold to aim": "Left  /  Right mouse",
         "Switch gear": "1 – 5  /  Wheel",
         Reload: "R",
-        "Dash in move direction": "Shift",
+        Inspect: "V",
+        "Practice movement": "T",
+        "Dash • Hold to sprint": "Shift",
         "Scan through cover": "Q",
         "Launch shock orb": "E",
         "Pause • Release mouse": "Esc  /  P",
@@ -308,6 +291,7 @@ $("gear").onclick = () => {
     preview.setPixelRatio(1.5);
     previewCam = new T.PerspectiveCamera(27, 2, 0.01, 20);
     previewScene = new T.Scene();
+    previewScene.environment = map.environment;
     light(previewScene);
     preview.domElement.onpointerdown = (e) => {
       drag = e.clientX;
@@ -332,9 +316,7 @@ function drawLobby() {
   renderer.clear();
   renderer.render(map, cam);
   renderer.clearDepth();
-  hero.body.position.y = 1.08 + 0.009 * Math.sin(clock * 2);
-  hero.head.rotation.y = -0.25 + Math.sin(clock * 0.81) * 0.085;
-  hero.arms[1].rotation.x = -1.05 + Math.sin(clock * 1.8) * 0.023;
+  pose(hero, 0.016, clock, 0, 0, 0);
   renderer.render(lobby, portrait);
   if (model) {
     let w = $("display").clientWidth,
@@ -415,9 +397,22 @@ function sound(type, j = 0) {
     tone(85, 25, 0.71, 0.71);
     tone(3100, 67, 0.61, 0.52, "noise");
   } else if (type === "bot") tone(360, 88, 0.18, 0.12, "triangle");
-  else if (type === "reload") {
-    tone(3300, 288, 0.1, 0.34, "noise");
-    tone(530, 952, 0.16, 0.13, "triangle", 0.44);
+  else if (type === "reload" || type === "cloth") {
+    tone(2100, 330, 0.24, 0.24, "noise");
+    tone(520, 102, 0.18, 0.065, "triangle");
+  } else if (type === "snap" || type === "seat") {
+    tone(5600, 240, 0.085, 0.41, "noise");
+    tone(950, 164, 0.09, 0.18, "triangle");
+    tone(3200, 140, 0.09, 0.26, "noise", 0.047);
+    if (type === "seat") {
+      tone(152, 50, 0.16, 0.4);
+      tone(700, 1150, 0.18, 0.037, "sine", 0.08);
+    }
+  } else if (type === "step" || type === "land") {
+    const v = type === "land" ? 0.52 : 0.17;
+    tone(123 + rand() * 25, 43, 0.14, v);
+    tone(1260 + rand() * 240, 145, 0.14, v, "noise");
+    tone(2900, 680, 0.107, v * 0.36, "noise", 0.052);
   } else tone(510, 1190, 0.18, 0.12);
 }
 
@@ -573,13 +568,13 @@ for (let j = 0; j < 8; j++) {
   q.rotation.y = (j * PI) / 4;
   box(q, zMat, 0, 0.19, 3, 0.06, 0.38, 0.06);
 }
-const enemyColors = [0xff3749, 0xff8947, 0xc13779, 0xff443a, 0xbf4cda],
+const enemyColors = [0xb9533a, 0xb46f43, 0x9f433d, 0xad5d4c, 0xb95944],
   names = ["Flint", "Nova", "Lynx", "Echo", "Vex"];
 for (let j = 0; j < 5; j++) {
-  let o = pilot(map, ["", enemyColors[j], 0x3b284b, 0xffeb85], false, j % 4);
+  let o = pilot(map, ["", enemyColors[j], 0x715e43, 0xff9734], false, j % 4);
   let shadow = blob(map, 0, 0, 1.85, 1.39);
-  let marker = group(o.root, 0, 2.19, 0);
-  box(marker, lit(0xff3148), 0, 0, 0, 0.145, 0.145, 0.04).rotation.z = PI / 4;
+  let marker = group(o.root, 0, 1.936, 0);
+  box(marker, lit(0xf05647), 0, 0, 0, 0.1, 0.1, 0.027).rotation.z = PI / 4;
   let bar = box(marker, lit(0xff3849), 0, -0.179, 0, 0.72, 0.054, 0.04);
   let scan = document.createElement("span");
   scan.className = "scan";
@@ -618,10 +613,13 @@ function spawn(e, first = false) {
     ][e.j];
   e.p.set(pair[0], 0, pair[1]);
   e.hp = 100;
+  e.vx = e.vz = e.vy = e.landing = 0;
+  e.nextJump = elapsed + 1.2 + e.j * 0.875;
   e.wait = 0;
   e.cool = 1 + rand();
   e.flash = 0;
-  e.gait = 0;
+  e.gait = e.j * 0.997;
+  e.run = e.fwd = e.side = 0;
   e.seen = false;
   e.root.visible = e.shadow.visible = true;
   e.bar.visible = false;
@@ -774,8 +772,8 @@ function change(j) {
   ads = 0;
   kick = 0;
 }
-function charge() {
-  if (!reload && gunId !== 4 && ammo[gunId] < kit[gunId][2]) {
+function charge(manual = false) {
+  if (!reload && gunId !== 4 && (manual || ammo[gunId] < kit[gunId][2])) {
     reload = kit[gunId][5];
     sound("reload");
   }
@@ -863,7 +861,7 @@ function hostile(e, to, distance) {
       [0.21, 0.35, 0.55][opt.skill] * clamp(1.25 - distance / 36, 0.36, 1) &&
     inv <= 0;
   let a = e.p.clone();
-  a.y = 1.24;
+  a.y += 1.24;
   a.addScaledVector(to, 0.85);
   let b = eye.clone();
   if (!hit) b.add(new V(rand() < 0.5 ? -1 : 1, 0.23, 0));
@@ -905,12 +903,15 @@ function bots(dt) {
     v.y -= 1.38;
     let len = v.length();
     v.normalize();
-    let canSee = !dead && trace(new V(p.x, 1.38, p.z), v, len) >= len - 0.03;
+    let canSee =
+      !dead && trace(new V(p.x, p.y + 1.38, p.z), v, len) >= len - 0.03;
     if (canSee && !e.seen) e.cool = Math.max(e.cool, 0.52);
     e.seen = canSee;
+    e.drill = opt.mode === 2 && drills;
     e.cool -= dt;
     e.flash = Math.max(0, e.flash - dt);
-    let run = 0,
+    let oldX = p.x,
+      oldZ = p.z,
       dx = 0,
       dz = 0;
     if (opt.mode !== 2) {
@@ -924,7 +925,7 @@ function bots(dt) {
         (defend && dist(p, zone.position) < 2.16) ||
         (!defend && canSee && range < 10)
       ) {
-        let strafe = Math.cos(2.4 * t) * 1.82,
+        let strafe = Math.cos(2.4 * t) * 2.49,
           advance = range < 3 ? -1.2 : 0;
         dx = v.z * strafe + v.x * advance;
         dz = -v.x * strafe + v.z * advance;
@@ -932,7 +933,8 @@ function bots(dt) {
         let next = heading[cell(p)],
           dest = grid[next] || player;
         if (!defend && canSee) dest = player;
-        let speed = [2.15, 2.95, 3.7][opt.skill] / Math.max(0.3, dist(dest, p));
+        let speed =
+          [2.52, 3.49, 4.47][opt.skill] / Math.max(0.3, dist(dest, p));
         dx = (dest.x - p.x) * speed;
         dz = (dest.z - p.z) * speed;
       }
@@ -941,10 +943,43 @@ function bots(dt) {
           dx += (p.x - b.p.x) * 3;
           dz += (p.z - b.p.z) * 3;
         }
-      move(p, dx * dt, dz * dt, 0.383);
-      run = Math.min(1, Math.hypot(dx, dz) * 0.5);
+    } else if (drills) {
+      const lane = [0, 6, 4, 10, 9][e.j];
+      dx = clamp(
+        (3.61 * Math.sin(elapsed * 1.23 + e.j * 2.5) - p.x) * 7,
+        -4.3,
+        4.3,
+      );
+      dz = clamp((lane - p.z) * 3, -2, 2);
     }
-    let angle = canSee ? Math.atan2(v.x, v.z) : Math.atan2(dx, dz),
+    const follow = 1 - Math.exp(-dt * 10);
+    e.vx = mix(e.vx, dx, follow);
+    e.vz = mix(e.vz, dz, follow);
+    move(p, e.vx * dt, e.vz * dt, 0.383);
+    dx = (p.x - oldX) / dt;
+    dz = (p.z - oldZ) / dt;
+    if (
+      elapsed > e.nextJump &&
+      canSee &&
+      Math.hypot(dx, dz) > 1.8 &&
+      range < 15
+    ) {
+      e.vy = 6.03;
+      e.nextJump = elapsed + 4.5 + rand() * 4.3;
+    }
+    e.landing *= Math.exp(-dt * 12);
+    if (e.vy || p.y) {
+      e.vy -= 21 * dt;
+      p.y += e.vy * dt;
+      if (p.y <= 0) {
+        p.y = e.vy = 0;
+        e.landing = 1;
+      }
+    }
+    let angle =
+        canSee && !(opt.mode === 2 && drills && Math.abs(dx) > 1.3)
+          ? Math.atan2(v.x, v.z)
+          : Math.atan2(dx, dz),
       diff = angle - e.root.rotation.y;
     e.root.rotation.y +=
       Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 12);
@@ -953,16 +988,20 @@ function bots(dt) {
       .invert()
       .multiply(cam.quaternion);
     e.shadow.position.set(p.x, 0.026, p.z);
-    e.gait += dt * (4 + run * 8);
-    e.body.position.y =
-      1.08 + Math.sin(t * 4) * 0.013 + Math.abs(Math.sin(e.gait)) * 0.042 * run;
-    e.body.rotation.x = run * 0.1 - e.flash * 1.33;
-    e.head.rotation.x = -Math.asin(clamp(v.y, -0.5, 0.5));
-    e.legs[0].rotation.x = Math.sin(e.gait) * 0.55 * run;
-    e.legs[1].rotation.x = -e.legs[0].rotation.x;
+    pose(e, dt, t, dx, dz, Math.asin(clamp(v.y, -0.5, 0.5)));
   }
 }
+let sprint = 0,
+  drills = false;
+let air = 0,
+  impact = 0,
+  lean = 0,
+  vertical = 0,
+  dashing = 0,
+  pace = 0,
+  inspectTime = 0;
 function respawn() {
+  sprint = air = impact = lean = vertical = dashing = pace = inspectTime = 0;
   player.set(0, 0, 16.4);
   vel.set(0, 0, 0);
   yaw =
@@ -1034,7 +1073,12 @@ function step(dt) {
   swap = Math.max(0, swap - dt);
   cd = Math.max(-dt, cd - dt);
   if (reload > 0) {
+    const duration = kit[gunId][5],
+      old = 1 - reload / duration;
     reload -= dt;
+    for (const at of [0.245, 0.55, 0.76, 0.94])
+      if (old < at && 1 - reload / duration >= at)
+        sound(at === 0.76 ? "seat" : at === 0.55 ? "cloth" : "snap");
     if (reload <= 0) {
       ammo[gunId] = kit[gunId][2];
       reload = 0;
@@ -1048,8 +1092,17 @@ function step(dt) {
   );
   let x = +keys.has("KeyD") - keys.has("KeyA"),
     z = +keys.has("KeyS") - keys.has("KeyW");
+  const fast =
+    (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
+    z < 0 &&
+    !zoom &&
+    !fire &&
+    !dead &&
+    !reload &&
+    !inspectTime;
+  sprint = mix(sprint, fast ? 1 : 0, 1 - Math.exp(-dt * (fast ? 9 : 17)));
   let power =
-    ((gunId === 4 ? 8.2 : 6.8) * (1 - 0.45 * ads)) /
+    ((gunId === 4 ? 7.4 : 5.8) * (1 + 0.46 * sprint) * (1 - 0.45 * ads)) /
     Math.max(1, Math.hypot(x, z));
   let motion = new V(x * power, 0, z * power).applyAxisAngle(
     new V(0, 1, 0),
@@ -1073,6 +1126,10 @@ function step(dt) {
         floor = Math.max(floor, w.h);
     vel.y -= 22 * dt;
     player.y += vel.y * dt;
+    if (!ground && player.y <= floor && vel.y < -1.5) {
+      impact = Math.min(1.25, -vel.y / 8);
+      sound("land");
+    }
     ground = player.y <= floor;
     if (ground) {
       vel.y = 0;
@@ -1080,20 +1137,38 @@ function step(dt) {
     }
   }
   let speed = ground ? Math.min(1, Math.hypot(vel.x, vel.z) / 6) : 0;
-  walkTime += speed * dt * 11;
+  const follow = 1 - Math.exp(-dt * 13);
+  const prev = walkTime;
+  walkTime += speed * dt * (10.6 + sprint * 3.7);
+  if (Math.floor(prev / PI) !== Math.floor(walkTime / PI)) sound("step");
+  pace = mix(pace, speed, follow);
+  impact *= Math.exp(-dt * 11);
+  lean = mix(lean, x, follow);
+  air = mix(air, ground ? 0 : 1, follow);
+  vertical = mix(vertical, vel.y, follow);
+  dashing = mix(dashing, dashTime > 0 ? 1 : 0, follow);
+  inspectTime = Math.max(0, inspectTime - dt);
+  if (fire || zoom || reload || swap) inspectTime = 0;
+  sway *= Math.exp(-dt * 10);
   eye.copy(player);
-  eye.y += 1.619 + Math.sin(walkTime * 2) * 0.026 * speed - (dead ? 0.71 : 0);
+  eye.y +=
+    1.619 -
+    impact * 0.137 -
+    vertical * 0.008 +
+    Math.cos(walkTime * 2) * 0.026 * pace -
+    (dead ? 0.71 : 0);
   cam.rotation.set(
     pitch + shake * 0.149,
     yaw,
-    Math.sin(walkTime) * 0.004 * speed,
+    (Math.sin(walkTime) * 0.006 * pace - lean * 0.014 + impact * 0.016) *
+      (1 - ads),
     "YXZ",
   );
   cam.fov =
     (Math.atan(Math.tan((opt.fov * PI) / 360) / mix(1, kit[gunId][6], ads)) *
       360) /
       PI +
-    (dashTime > 0 ? 6 : 0);
+    (dashing * 7 + sprint * 4 + air * 1.8 - impact * 1.8);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   cam.getWorldDirection(dir);
@@ -1147,7 +1222,9 @@ function hud() {
   $text(
     "status",
     opt.mode === 2
-      ? "Free play"
+      ? drills
+        ? "T • Stop runners"
+        : "T • Moving targets"
       : opt.mode
         ? "First to 20  •  " + (8 - losses) + " lives"
         : control +
@@ -1172,6 +1249,8 @@ function hud() {
       ? "radial-gradient(transparent 48%,#ff142837)"
       : "";
   $("scope").hidden = !(gunId === 3 && ads > 0.86);
+  $("cross").style.opacity = reload || inspectTime ? "0" : "1";
+  $("notice").classList.toggle("charging", !!reload);
   $("cross").style.setProperty(
     "--spread",
     8 + kick * 7 + (gunId === 2 ? 17 : 0) + "px",
@@ -1182,7 +1261,7 @@ function hud() {
   $text(
     "notice",
     reload
-      ? "RECHARGING  " + reload.toFixed(1)
+      ? "RELOADING  " + reload.toFixed(1)
       : healed > 0
         ? "HEALTH RESTORED"
         : boost > 0
@@ -1280,43 +1359,35 @@ $("powers").innerHTML = ["Dash", "Scan", "Shock orb"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
 function drawMatch() {
+  renderer.shadowMap.needsUpdate = true;
   renderer.clear();
   renderer.render(map, cam);
   let m = equip[gunId],
     blade = gunId === 4;
   for (let g of equip) g.visible = false;
   m.visible = !dead && !(gunId === 3 && ads > 0.86);
-  let bob = Math.sin(walkTime) * 0.019,
-    rest = 1 - ads,
-    t = reload ? Math.sin((PI * reload) / kit[gunId][5]) : 0,
-    slash = blade ? Math.sin(kick * PI) : 0;
-  sway *= 0.86;
-  if (!blade) {
-    m.position.set(
-      (0.308 + bob + sway) * rest,
-      mix(
-        -0.317 + Math.sin(walkTime * 2) * 0.012,
-        gunId === 3 ? -0.24 : -0.204,
-        ads,
-      ) -
-        swap * 1.35 -
-        t * 0.12 -
-        kick * 0.013,
-      -0.683 + ads * 0.196 + kick * 0.055,
-    );
-    m.rotation.set(
-      0.048 * rest + kick * 0.045 + t * 0.57,
-      0.132 * rest - t * 0.48,
-      -0.035 * rest - t * 0.82 - swap * 2,
-    );
-  } else {
-    m.position.set(
-      0.344 - ads * 0.126 - slash * 0.47,
-      -0.241 - swap + 0.019 * Math.sin(walkTime) - slash * 0.051,
-      -0.724 - slash * 0.16,
-    );
-    m.rotation.set(-0.43 - ads * 0.37 - slash * 0.6, -1.12, 0.29 + slash * 1.4);
-  }
+  animate(m, {
+    id: gunId,
+    reload,
+    ads,
+    swap,
+    kick,
+    phase: walkTime,
+    speed: pace,
+    air,
+    impact,
+    lean,
+    sway,
+    vertical,
+    sprint,
+    dashing,
+    time: elapsed,
+    inspect: T.MathUtils.smoothstep(
+      Math.min(inspectTime, 2.1 - inspectTime),
+      0,
+      0.39,
+    ),
+  });
   renderer.clearDepth();
   renderer.render(front, fp);
   hud();
@@ -1341,6 +1412,7 @@ function resume() {
   lock();
 }
 function start() {
+  drills = false;
   elapsed =
     score =
     enemyScore =
@@ -1367,6 +1439,7 @@ function start() {
 $("start").onclick = start;
 function leave() {
   state = "home";
+  renderer.shadowMap.needsUpdate = true;
   $("hud").hidden = $("dialog").hidden = true;
   $("home").hidden = false;
   for (let e of enemies) e.root.visible = e.shadow.visible = false;
@@ -1468,7 +1541,7 @@ window.onkeydown = (e) => {
   if (k === "Space" && ground) {
     vel.y = 8.42;
     ground = false;
-    sound("dash");
+    sound("cloth");
   }
   if (k.startsWith("Shift") && dash <= 0) {
     let x = +keys.has("KeyD") - keys.has("KeyA"),
@@ -1488,7 +1561,15 @@ window.onkeydown = (e) => {
     sound("ui");
   }
   if (k === "KeyE") launch();
-  if (k === "KeyR") charge();
+  if (k === "KeyT" && opt.mode === 2) {
+    drills = !drills;
+    feed(drills ? "Runners moving" : "Runners stationary");
+  }
+  if (k === "KeyV") inspectTime = 2.1;
+  if (k === "KeyR") {
+    if (gunId === 4) inspectTime = 2.1;
+    else charge(true);
+  }
   if (/^Digit[1-5]$/.test(k)) change(+k.slice(-1) - 1);
 };
 let last = performance.now(),

@@ -4,6 +4,7 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const js = es.buildSync({
   entryPoints: ["game.js"],
   bundle: true,
+  loader: { ".jpg": "dataurl", ".hdr": "binary" },
   minify: true,
   write: false,
   legalComments: "inline",

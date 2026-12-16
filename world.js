@@ -1,3 +1,4 @@
+import { slab, road } from "./surface";
 import * as T from "three";
 import {
   box,
@@ -26,11 +27,11 @@ export const rotors = [],
     [14, 8],
   ],
   limit = 21;
-const sand = 0xffedcf,
-  teal = 0x148190,
-  clay = 0xe1633c,
-  gold = 0xffba32,
-  stone = 0x697e96;
+const sand = 0xc4bbaa,
+  teal = 0x516569,
+  clay = 0x95503a,
+  gold = 0xc78f37,
+  stone = 0x676966;
 let seed = 123;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export function shade() {
@@ -80,8 +81,8 @@ export function label(p, s, x, y, z, w, h, angle = 0, col = "#fff") {
   return o;
 }
 export function light(p, sun = false) {
-  p.add(new T.HemisphereLight(0xfffaff, 0xa2b3d5, 1.88));
-  const d = new T.DirectionalLight(0xffedd0, 2.18);
+  p.add(new T.HemisphereLight(0xd5e7ff, 0xaf9c84, sun ? 0.89 : 0.51));
+  const d = new T.DirectionalLight(0xffe5be, sun ? 3.25 : 2.55);
   d.position.set(-20, 32, -15);
   p.add(d);
   if (sun) {
@@ -100,36 +101,16 @@ export function light(p, sun = false) {
     d.shadow.bias = -0.00018;
   } else {
     d.position.set(-3, 5, 3);
-    let rim = new T.DirectionalLight(0x87faff, 3);
+    let rim = new T.DirectionalLight(0xb9d9ff, 2.28);
     rim.position.set(2, 1, -2);
     p.add(rim);
   }
   return d;
 }
 export function arena(s) {
-  s.fog = new T.FogExp2(0xb3e6ff, 0.014);
+  s.fog = new T.FogExp2(0xc4c8ca, 0.019);
   light(s, true);
-  let sky = mesh(
-    s,
-    new T.SphereGeometry(225, 36, 24),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      vertexShader:
-        "varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader: `varying vec3 v;void main(){
- vec3 d=normalize(v);float f=smoothstep(-.05,.54,d.y);
- vec3 c=mix(vec3(.58,.87,1.),vec3(.018,.37,.86),pow(f,.52));
- float g=max(dot(d,normalize(vec3(-.54,.46,-.74))),0.);
- gl_FragColor=vec4(c+vec3(1.,.8,.5)*(.54*pow(g,16.)+4.*pow(g,600.)),1.);
- #include <colorspace_fragment>
- }`,
-    }),
-    0,
-    0,
-    0,
-  );
-  sky.renderOrder = -10;
+
   let far = group(s);
   box(far, 0x1498bd, 0, -4.5, 0, 300, 1, 300);
   for (let j = 0; j < 42; j++) {
@@ -138,22 +119,8 @@ export function arena(s) {
       z = Math.sin(k),
       r = 52 + rand() * 51,
       h = 6 + rand() * 17;
-    let o = cyl(far, 0x638ba6, x * r, -6, z * r, 4, 10, h * 2, 7);
-    o.rotation.z = rand() * 0.4;
-    if (j % 2 === 0)
-      for (let i = 0; i < 6; i++)
-        ball(
-          far,
-          lit(0xfffdf7),
-          x * 112 + i * 4,
-          16 + rand() * 7 + h,
-          z * 112,
-          6 + rand() * 10,
-          2 + rand() * 6,
-          10,
-          1,
-        );
     if (j % 5 === 0) {
+      h = 7;
       let p = group(far, x * r, h, z * r);
       cyl(p, white, 0, 4, 0, 0.47, 1, 24);
       ball(p, teal, 0, 16, 0, 1, 1, 1);
@@ -167,18 +134,7 @@ export function arena(s) {
       rotors.push(bake(rotor));
     }
   }
-  for (let j = 0; j < 100; j++)
-    box(
-      far,
-      lit(0x9bf9ff),
-      rand() * 135 - 68,
-      -3.97,
-      rand() * 135 - 68,
-      rand() * 10,
-      0.01,
-      0.12,
-    );
-  bake(far);
+  bake(far, false, slab);
   let geo = group(s),
     base = group(s),
     props = group(s);
@@ -242,7 +198,7 @@ export function arena(s) {
     }
     box(q, carbon, 0, 1.44, -21.4, 43, 0.056, 0.075);
   }
-  bake(base);
+  bake(base, false, road);
   function wall(x, z, w, d, h) {
     walls.push({
       x,
@@ -372,23 +328,28 @@ export function arena(s) {
     box(p, white, 0.33, h + 0.57, 0, w * 0.56, 1.1, d * 0.62);
     box(p, c, 0.33, h + 1.1, 0, w * 0.59, 0.13, d * 0.65);
     cyl(p, carbon, -1, h + 1, 0.7, 0.038, 0.085, 4);
-    for (let j = 0; j < 8; j++)
-      ball(
+    for (let i = 0; i < 3; i++) {
+      const z = d * 0.36 + i * 0.05;
+      box(p, carbon, 0, h + 0.21 + i * 0.27, z, w * 0.93, 0.048, 0.049);
+      for (let j of [-1, 0, 1])
+        box(p, carbon, j * w * 0.45, h + 0.44, z, 0.062, 0.93, 0.062);
+    }
+    for (let i = 0; i < 9; i++)
+      box(
         p,
-        j % 2 ? 0x478f63 : 0x77ae48,
-        w * 0.29 + rand(),
-        h + 0.21,
-        d * 0.53,
-        0.45,
-        0.3 + rand() * 0.6,
-        0.48,
-        0,
+        ink,
+        0.33,
+        h + 0.18 + i * 0.093,
+        d * 0.31 + 0.01,
+        w * 0.46,
+        0.051,
+        0.08,
       );
   }
   function crate(x, z, w, d, h, c) {
     wall(x, z, w, d, h);
     let p = group(geo, x, 0, z);
-    box(p, c, 0, h / 2, 0, w, h, d, 0.08);
+    box(p, c, 0, h / 2, 0, w, h, d, 0.021);
     for (let sign of [-1, 1]) {
       box(
         p,
@@ -479,29 +440,6 @@ export function arena(s) {
     crate(i * 16.8, i * 13, 3.4, 2.5, 2.1, teal);
     crate(i * 2, -i * 12, 2.5, 2.6, 1.37, clay);
     crate(i * 11.2, i * 10.2, 2.25, 2.6, 2.06, gold);
-    for (let j = 0; j < 8; j++) {
-      let p = group(props, i * (22.8 + rand() * 1.8), -2, j * 6 - 21);
-      p.rotation.z = rand() * 0.24 - 0.12;
-      let h = rand() * 5 + 5;
-      cyl(p, 0x976257, 0, h / 2, 0, 0.14, 0.32, h, 8);
-      for (let k = 0; k < 11; k++) {
-        let q = group(p, 0, h, 0);
-        q.rotation.y = k * 2.4;
-        q.rotation.x = rand() * 0.64 - 0.46;
-        for (let u = 0; u < 4; u++)
-          ball(
-            q,
-            [0x2d9574, 0x6bc24d, 0x208067][k % 3],
-            0,
-            u * 0.53 - u * u * 0.19,
-            u * 0.81 + 0.52,
-            0.39,
-            0.128,
-            0.79,
-            0,
-          ).rotation.x = -0.57 + u * 0.355;
-      }
-    }
     for (let j = 0; j < 18; j++) {
       let v = (k) =>
         new V(
@@ -510,17 +448,12 @@ export function arena(s) {
           -i * (7 + k / 2),
         );
       bar(props, ink, v(j), v(j + 1), 0.034);
-      let pt = v(j);
-      cyl(
+      bar(
         props,
-        j % 2 ? gold : teal,
-        pt.x,
-        pt.y - 0.275,
-        pt.z,
-        0.35,
-        0.01,
-        0.55,
-        3,
+        ink,
+        v(j).add(new V(0, -0.3, 0.21)),
+        v(j + 1).add(new V(0, -0.3, 0.21)),
+        0.017,
       );
     }
     let arch = group(geo, 0, 0, i * 21.65);
@@ -531,23 +464,9 @@ export function arena(s) {
     box(arch, teal, 0, 5.6, 0, 9, 1.47, 1.26);
     box(arch, white, 0, 6.4, 0, 9.42, 0.24, 1.47);
     label(s, "SOL", 0, 5.62, i * 20.995, 3, 1.55, i === 1 ? PI : 0);
-    let q = group(props, 0, 6.6, i * 22);
-    ring(q, gold, 0, 2.12, 0, 1.88, 0.18);
-    ring(q, lit(0xffffaa), 0, 2.12, 0, 1.62, 0.045);
-    for (let j = 0; j < 5; j++)
-      box(
-        q,
-        clay,
-        0,
-        1.43 + j * 0.313,
-        0,
-        2.72 - Math.abs(2 - j) * 0.27,
-        0.24,
-        0.16,
-      );
   }
-  bake(geo, true);
-  bake(props, true);
+  bake(geo, true, slab);
+  bake(props, true, slab);
   for (let [i, [x, z]] of zones.entries()) {
     let p = group(s, x, 0.021, z);
     for (let r of [2.91, 3.09])

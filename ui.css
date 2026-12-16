@@ -592,3 +592,92 @@ footer strong {
     width: 120px;
   }
 }
+
+body {
+  --acid: #e6ba71;
+  --blue: #b5d7e1;
+  --navy: #161b1d;
+}
+#home {
+  background:
+    linear-gradient(
+      90deg,
+      #080e11fa,
+      #12191be6 24%,
+      #1a222686 47%,
+      transparent 68%
+    ),
+    linear-gradient(
+      0deg,
+      #0c1114c9,
+      transparent 38%,
+      transparent 73%,
+      #151b2059
+    );
+}
+#hud {
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    transparent 49%,
+    #0c0e1328 81%,
+    #08090982 110%
+  );
+}
+#board {
+  background: #15191ce6;
+  clip-path: none;
+  border-bottom: 1px solid #fff5;
+}
+#board #ally,
+#board #rival {
+  font-family: UI;
+  font-size: 30px;
+  font-weight: 700;
+  min-width: 75px;
+  padding: 10px 16px;
+  background: transparent;
+  color: #b6e4f6;
+  border-top: 3px solid;
+}
+#board #rival {
+  color: #ff9281;
+}
+#board > div {
+  width: 119px;
+}
+#status {
+  top: calc(3vh + 59px);
+  background: #10161bbd;
+}
+#radar {
+  border-radius: 3px;
+  width: min(18vh, 16vw);
+  opacity: 0.84;
+  border: 1px solid #fff6;
+}
+#powers > div {
+  background: #0c0f11aa;
+  border-bottom-width: 2px;
+}
+#notice.charging {
+  top: auto;
+  bottom: calc(4vh + 91px);
+  left: auto;
+  right: 4vw;
+  transform: none;
+  background: #11171bd9;
+  border-right: 3px solid var(--acid);
+  font-size: 12px;
+}
+#scope div {
+  box-shadow:
+    0 0 0 120vmax #05080afb,
+    inset 0 0 76px #070e19;
+}
+#life {
+  background: #f4f6f6;
+}
+#health div {
+  height: 6px;
+  transform: none;
+}

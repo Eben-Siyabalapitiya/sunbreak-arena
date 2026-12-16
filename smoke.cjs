@@ -54,8 +54,12 @@ async function test() {
     await page.mouse.up();
     await page.mouse.up({ button: "right" });
     await press("r");
-    await wait("#notice", "RECHARGING");
+    await wait("#notice", "RELOADING");
     await wait("#ammo", "30 / 30");
+    await press("t");
+    await wait("#status", "Stop runners");
+    await press("v");
+    await page.waitForTimeout(480);
     await press("4");
     await page.mouse.down({ button: "right" });
     await page.waitForSelector("#scope", { state: "visible", timeout: 5000 });

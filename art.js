@@ -1,21 +1,22 @@
+import { metal, project } from "./surface";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 export const PI = Math.PI,
   V = T.Vector3,
-  ink = 0x18223a,
-  carbon = 0x303d56,
-  black = 0x0c1326,
+  ink = 0x232529,
+  carbon = 0x424344,
+  black = 0x121417,
   white = 0xf5fbff,
   ice = 0xa9bdd4,
   red = 0xff4922,
   cyan = 0x26faff;
 export const skins = [
-  ["Solar", white, red, cyan],
-  ["Circuit", 0x18243b, 0xc1ff35, 0xcaff39],
-  ["Orchid", 0x6433b7, 0xff5795, 0x5cffff],
-  ["Abyss", 0x103454, 0x19d4d0, 0xffb942],
-  ["Gilded", 0x202439, 0xffb52b, 0xffec66],
+  ["Graphite", 0x475052, 0x796f56, 0xffb553],
+  ["Circuit", 0x18243b, 0x515d43, 0xe0ff96],
+  ["Orchid", 0x4a3742, 0x966261, 0x5cffff],
+  ["Abyss", 0x233138, 0x51727d, 0xffb942],
+  ["Gilded", 0x232323, 0xb4986d, 0xffec66],
 ];
 export const kit = [
   ["Kestrel", "Pulse rifle", 30, 0.092, 26, 1.4, 1.48, 0.014, 1],
@@ -128,7 +129,7 @@ const batches = [
   }),
   new T.MeshBasicMaterial({ vertexColors: true }),
 ];
-export function bake(p, shadow = false) {
+export function bake(p, shadow = false, surface = metal) {
   p.updateWorldMatrix(true, true);
   const inv = p.matrixWorld.clone().invert(),
     lists = [[], []];
@@ -141,13 +142,13 @@ export function bake(p, shadow = false) {
       c = o.material.color;
     for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
     g.setAttribute("color", new T.BufferAttribute(colors, 3));
-    g.deleteAttribute("uv");
+    project(g);
     lists[+!!o.material.isMeshBasicMaterial].push(g);
   });
   p.clear();
   lists.forEach((l, i) => {
     if (l.length) {
-      let o = mesh(p, mergeGeometries(l), batches[i], 0, 0, 0);
+      let o = mesh(p, mergeGeometries(l), i ? batches[i] : surface, 0, 0, 0);
       o.castShadow = shadow && !i;
       o.receiveShadow = true;
     }
@@ -158,7 +159,7 @@ export function gun(id, skin, detail = true) {
   const [, a, b, h] = skin,
     l = lit(h),
     o = group(),
-    r = detail ? 0.023 : 0;
+    r = detail ? 0.009 : 0;
   const B = (...args) => box(o, ...args),
     C = (...args) => tube(o, ...args);
   if (id === 4) {
@@ -213,9 +214,6 @@ export function gun(id, skin, detail = true) {
   B(ink, 0, 0.093, -0.22, 0.135, 0.039, 0.445, r);
   for (let j = 0; j < 8; j++)
     B(carbon, 0, 0.116, -0.405 + j * 0.041, 0.123, 0.015, 0.021);
-  B(id === 1 ? b : ink, 0, -0.17, -0.269, 0.129, 0.278, 0.159, r).rotation.x =
-    0.19;
-  B(b, 0, -0.298, -0.296, 0.136, 0.052, 0.178, r).rotation.x = 0.19;
   C(black, 0, 0, (end - 0.35) / 2, 0.077, 0.35 - end);
   B(
     id === 3 ? ink : b,
@@ -279,16 +277,6 @@ export function gun(id, skin, detail = true) {
       B(carbon, i * 0.093, -0.044, 0.248, 0.021, 0.159, 0.118, 0.009);
       for (let j = 0; j < 4; j++)
         B(ink, i * 0.104, -0.084 + j * 0.028, 0.248, 0.008, 0.014, 0.075);
-      for (let j = 0; j < 4; j++)
-        B(
-          carbon,
-          i * 0.068,
-          -0.174 - j * 0.023,
-          -0.275 - j * 0.004,
-          0.01,
-          0.011,
-          0.112,
-        ).rotation.x = 0.19;
       for (let j = 0; j < 5; j++)
         B(
           carbon,
@@ -360,282 +348,5 @@ export function gun(id, skin, detail = true) {
         B(ink, j * 0.021, 0.283, -0.052, 0.013, 0.008, 0.057);
     }
   }
-  return bake(o);
-}
-export function pilot(parent, skin, hero = false, type = 0) {
-  let [, a, b, h] = skin,
-    l = lit(h),
-    root = group(parent),
-    body = group(root, 0, 1.08),
-    head = group(body, 0, 0.569, 0.038),
-    legs = [],
-    arms = [];
-  const B = (...v) => box(...v),
-    r = hero ? 0.03 : 0.016;
-  B(body, black, 0, 0.035, 0, 0.435, 0.518, 0.31, 0.066);
-  B(body, carbon, 0, 0.207, -0.148, 0.513, 0.405, 0.337, 0.07);
-  B(body, a, 0, 0.21, 0.031, 0.61, 0.3, 0.39, 0.07).rotation.x = 0.13;
-  B(body, ink, 0, 0.24, 0.225, 0.182, 0.222, 0.036, r).rotation.z = PI / 4;
-  B(body, b, 0, 0.24, 0.253, 0.111, 0.111, 0.023, 0.014).rotation.z = PI / 4;
-  B(body, l, 0, 0.24, 0.27, 0.057, 0.057, 0.016, 0.01).rotation.z = PI / 4;
-  for (let j = 0; j < 3; j++)
-    B(
-      body,
-      j === 2 ? ink : carbon,
-      0,
-      0.032 - 0.087 * j,
-      0.091,
-      0.32,
-      0.071,
-      0.19,
-      r,
-    );
-  B(body, ink, 0, -0.168, 0, 0.49, 0.116, 0.36, r);
-  B(body, ice, 0, -0.166, 0.192, 0.163, 0.098, 0.05, 0.01);
-  for (let j = 0; j < 3; j++)
-    cyl(
-      body,
-      b,
-      0,
-      0.35 + j * 0.034,
-      0.019,
-      0.263 - j * 0.023,
-      0.26 - j * 0.023,
-      0.079,
-      12,
-    ).rotation.z = -0.095 + j * 0.099;
-  for (let i of [-1, 1]) {
-    B(body, a, 0.205 * i, 0.236, 0.165, 0.2, 0.228, 0.134, 0.035).rotation.z =
-      -i * 0.19;
-    for (let j = 0; j < 3; j++)
-      B(
-        body,
-        i === 1 ? ink : b,
-        i * (0.149 + j * 0.038),
-        0.229,
-        0.237,
-        0.018,
-        0.072,
-        0.009,
-      ).rotation.z = -0.4;
-    B(body, ink, 0.19 * i, -0.176, 0.193, 0.114, 0.14, 0.075, 0.012);
-    B(body, b, 0.19 * i, -0.165, 0.236, 0.079, 0.022, 0.013);
-    B(body, carbon, 0.179 * i, 0.346, -0.228, 0.159, 0.325, 0.161, r);
-    B(body, b, 0.179 * i, 0.449, -0.228, 0.164, 0.053, 0.172, 0.014);
-    let leg = group(root, i * 0.145, 0.886, 0);
-    legs.push(leg);
-    B(leg, ink, 0, -0.376, 0, 0.207, 0.75, 0.225, 0.043);
-    B(leg, a, i * 0.018, -0.203, 0.014, 0.222, 0.313, 0.261, 0.042);
-    B(leg, carbon, 0, -0.284, 0.016, 0.25, 0.067, 0.267, 0.016);
-    B(leg, b, 0, -0.417, 0.115, 0.175, 0.175, 0.077, r);
-    B(leg, a, 0, -0.597, 0, 0.196, 0.248, 0.25, r);
-    B(leg, ink, 0, -0.783, 0.048, 0.232, 0.2, 0.376, r);
-    B(leg, carbon, 0, -0.736, 0.159, 0.233, 0.089, 0.182, r);
-    bake(leg);
-    let arm = group(body, i * 0.364, 0.255, 0);
-    arms.push(arm);
-    ball(arm, black, 0, -0.025, 0, 0.144, 0.14, 0.14);
-    B(arm, ink, 0, -0.194, 0, 0.196, 0.352, 0.196, 0.04);
-    B(arm, a, i * 0.023, -0.035, 0, 0.252, 0.231, 0.318, 0.052).rotation.z =
-      i * 0.21;
-    B(arm, b, i * 0.047, -0.118, 0, 0.243, 0.06, 0.309, 0.021).rotation.z =
-      i * 0.21;
-    B(arm, carbon, 0, -0.256, 0, 0.19, 0.141, 0.22, r);
-    B(arm, black, 0, -0.355, 0.142, 0.17, 0.176, 0.421, r);
-    B(arm, a, 0, -0.351, 0.169, 0.207, 0.202, 0.242, r);
-    B(arm, b, 0, -0.351, 0.27, 0.213, 0.209, 0.064, 0.015);
-    B(arm, ink, 0, -0.35, 0.433, 0.16, 0.186, 0.19, r);
-    for (let j = 0; j < 4; j++)
-      B(
-        arm,
-        j === 0 ? b : carbon,
-        0,
-        -0.416 + j * 0.046,
-        0.503,
-        0.161,
-        0.041,
-        0.077,
-        0.014,
-      );
-    for (let j = -1; j <= 1; j++)
-      B(
-        arm,
-        ink,
-        i * 0.156,
-        -0.021,
-        j * 0.047,
-        0.012,
-        0.074,
-        0.023,
-      ).rotation.x = 0.25;
-    bake(arm);
-  }
-  B(head, ink, 0, 0.018, 0, 0.436, 0.423, 0.416, 0.105);
-  B(head, a, 0, 0.11, -0.037, 0.468, 0.293, 0.442, 0.09);
-  B(head, black, 0, 0.024, 0.124, 0.445, 0.232, 0.275, 0.084);
-  B(head, carbon, 0, -0.106, 0.116, 0.321, 0.179, 0.251, 0.056);
-  B(head, ink, 0, -0.105, 0.241, 0.153, 0.175, 0.061, 0.022);
-  B(head, a, 0, -0.16, 0.193, 0.229, 0.085, 0.154, 0.025);
-  for (let i of [-1, 1]) {
-    B(head, a, i * 0.17, -0.084, 0.139, 0.108, 0.169, 0.186, 0.03).rotation.z =
-      -i * 0.44;
-    B(head, b, i * 0.16, -0.097, 0.224, 0.047, 0.124, 0.027, 0.013).rotation.z =
-      -i * 0.44;
-    B(head, a, i * 0.121, 0.163, 0.122, 0.226, 0.116, 0.279, 0.038).rotation.z =
-      i * 0.174;
-    B(
-      head,
-      carbon,
-      i * 0.113,
-      0.107,
-      0.219,
-      0.202,
-      0.043,
-      0.093,
-      0.013,
-    ).rotation.z = i * 0.174;
-    B(head, l, i * 0.094, 0.036, 0.264, 0.149, 0.041, 0.022, 0.009).rotation.z =
-      i * 0.192;
-    B(head, l, i * 0.17, 0.052, 0.245, 0.042, 0.041, 0.026, 0.008).rotation.y =
-      i * 0.48;
-    for (let j = 0; j < 3; j++)
-      B(
-        head,
-        j === 0 ? l : carbon,
-        i * 0.036,
-        -0.063 - j * 0.029,
-        0.276,
-        0.027,
-        0.014,
-        0.009,
-      );
-    for (let [x, c, r] of [
-      [0.216, ink, 0.129],
-      [0.248, b, 0.104],
-      [0.262, carbon, 0.071],
-      [0.27, l, 0.04],
-    ])
-      cyl(head, c, i * x, 0.023, -0.05, r, r, 0.039, 10).rotation.z = PI / 2;
-    if (i === 1 || type === 1) {
-      B(
-        head,
-        ink,
-        i * 0.229,
-        0.174,
-        -0.088,
-        0.055,
-        0.34,
-        0.064,
-        0.012,
-      ).rotation.x = -0.27;
-      B(
-        head,
-        b,
-        i * 0.229,
-        0.335,
-        -0.133,
-        0.055,
-        0.127,
-        0.064,
-        0.012,
-      ).rotation.x = -0.27;
-    }
-    if (hero)
-      for (let j = 0; j < 3; j++)
-        B(
-          head,
-          carbon,
-          i * 0.126,
-          0.245,
-          -0.088 + j * 0.046,
-          0.063,
-          0.014,
-          0.018,
-          0.005,
-        );
-  }
-  B(head, b, 0, 0.225, 0.022, 0.074, 0.067, 0.381, 0.013);
-  B(head, b, 0, 0.177, 0.234, 0.077, 0.097, 0.09, 0.014).rotation.x = -0.356;
-  B(head, l, 0, 0.18, 0.278, 0.042, 0.013, 0.014);
-  bake(head);
-  body.remove(head, ...arms);
-  bake(body);
-  body.add(head, ...arms);
-  let g = gun(type, skin, hero);
-  g.scale.setScalar(hero ? 0.79 : 0.68);
-  if (hero) {
-    arms[1].rotation.set(-1.05, 0.245, 0.19);
-    arms[0].rotation.x = 0.32;
-    arms[1].add(g);
-    g.position.set(0, -0.235, 0.426);
-    g.rotation.set(0.08, PI, 0);
-    head.rotation.set(-0.045, -0.21, 0.035);
-    let scarf = group(body, -0.19, 0.38, -0.124);
-    for (let j = 0; j < 2; j++) {
-      let m = B(
-        scarf,
-        b,
-        -0.32,
-        0.064 - j * 0.131,
-        -0.114,
-        0.77,
-        0.113,
-        0.031,
-        0.012,
-      );
-      m.rotation.z = 0.08 - j * 0.3;
-      m.rotation.y = -0.31;
-    }
-  } else {
-    body.add(g);
-    g.position.set(-0.124, 0.225, 0.515);
-    g.rotation.y = PI;
-    arms[0].rotation.set(-0.53, 0.374, -0.19);
-    arms[1].rotation.set(-0.5, -0.65, 0.31);
-  }
-  return { root, body, head, arms, legs, g };
-}
-export function hand(parent, skin) {
-  let o = group(parent);
-  bar(o, ink, new V(-0.127, -0.09, -0.497), new V(-0.31, -0.344, 0.027), 0.079);
-  for (let i = 0; i < 4; i++) {
-    let m = tube(
-      o,
-      [carbon, skin[1], skin[2], ink][i],
-      -0.193 - i * 0.027,
-      -0.18 - i * 0.037,
-      -0.313 + i * 0.078,
-      0.097,
-      0.084,
-    );
-    m.rotation.set(0.415, -0.31, 0);
-  }
-  box(o, ink, -0.091, -0.079, -0.49, 0.109, 0.166, 0.224, 0.035);
-  for (let j = 0; j < 4; j++) {
-    box(
-      o,
-      carbon,
-      -0.114,
-      -0.009,
-      -0.574 + j * 0.052,
-      0.064,
-      0.113,
-      0.049,
-      0.018,
-    ).rotation.z = -0.23;
-    box(
-      o,
-      skin[1],
-      -0.14,
-      -0.007,
-      -0.574 + j * 0.052,
-      0.032,
-      0.053,
-      0.042,
-      0.012,
-    ).rotation.z = -0.23;
-  }
-  box(o, black, -0.136, -0.064, -0.42, 0.089, 0.081, 0.164, 0.028).rotation.x =
-    0.61;
   return bake(o);
 }

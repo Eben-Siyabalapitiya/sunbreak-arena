@@ -5,3 +5,6 @@ Play.html
 test.cjs
 *.txt
 
+record.cjs
+Movement.mp4
+!assets/*.jpg
