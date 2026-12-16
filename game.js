@@ -1,0 +1,1524 @@
+import * as T from "three";
+import {
+  V,
+  group,
+  box,
+  ball,
+  lit,
+  ring,
+  PI,
+  pilot,
+  skins,
+  kit,
+  gun,
+  hand,
+  white,
+  cyan,
+  red,
+  ink,
+} from "./art";
+import { arena, light, blob, rotors, walls, limit, zones } from "./world";
+const $ = (id) => document.getElementById(id),
+  cv = $("world"),
+  clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
+  mix = T.MathUtils.lerp,
+  rand = Math.random,
+  hex = (n) => "#" + n.toString(16).padStart(6, "0");
+let opt = {
+  mode: 0,
+  skill: 1,
+  skin: 0,
+  gear: 0,
+  quality: 1,
+  fov: 78,
+  sense: 1,
+  volume: 35,
+  fps: false,
+  best: 0,
+};
+try {
+  Object.assign(opt, JSON.parse(localStorage.sunbreak1));
+} catch {}
+function save() {
+  try {
+    localStorage.sunbreak1 = JSON.stringify(opt);
+  } catch {}
+}
+let renderer;
+try {
+  renderer = new T.WebGLRenderer({
+    canvas: cv,
+    antialias: true,
+    powerPreference: "high-performance",
+    alpha: false,
+  });
+} catch (e) {
+  $("boot").textContent =
+    "Enable hardware acceleration and WebGL 2 to play Sunbreak.";
+  throw e;
+}
+renderer.autoClear = false;
+renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false;
+const map = new T.Scene(),
+  front = new T.Scene(),
+  lobby = new T.Scene(),
+  cam = new T.PerspectiveCamera(65, 1, 0.045, 300),
+  fp = new T.PerspectiveCamera(58, 1, 0.015, 6),
+  portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
+arena(map);
+light(lobby);
+light(front);
+let state = "home",
+  hero,
+  equip = [],
+  preview,
+  previewCam,
+  previewScene,
+  model,
+  spin = 0,
+  drag = 0,
+  clock = 0;
+function resize() {
+  let w = innerWidth,
+    h = innerHeight;
+  renderer.setPixelRatio(
+    Math.min(devicePixelRatio, 1.6) * [0.72, 1, 1.25][opt.quality],
+  );
+  renderer.setSize(w, h, false);
+  renderer.shadowMap.enabled = opt.quality !== 0;
+  renderer.shadowMap.needsUpdate = true;
+  for (let c of [cam, fp, portrait]) {
+    c.aspect = w / h;
+    c.updateProjectionMatrix();
+  }
+  portrait.position.set(0, 1.38, 2.88);
+  portrait.setViewOffset(w, h, -w * 0.184, 0, w, h);
+}
+window.onresize = resize;
+resize();
+function release(o) {
+  o?.traverse((m) => {
+    if (m.isMesh) m.geometry.dispose();
+  });
+  o?.removeFromParent();
+}
+function paint() {
+  release(hero?.root);
+  hero = pilot(lobby, skins[opt.skin], true, opt.gear === 4 ? 0 : opt.gear);
+  hero.root.rotation.y = -0.31;
+  for (let g of equip) release(g);
+  equip = kit.map((_, i) => {
+    let g = gun(i, skins[opt.skin]);
+    front.add(g);
+    if (i !== 4) hand(g, skins[opt.skin]);
+    else {
+      box(g, ink, 0, 0, 0, 0.154, 0.206, 0.156, 0.031);
+      for (let j = 0; j < 4; j++)
+        box(
+          g,
+          j === 3 ? skins[opt.skin][2] : 0x344961,
+          -0.039,
+          -0.079 + j * 0.053,
+          0.047,
+          0.131,
+          0.046,
+          0.098,
+          0.016,
+        );
+      box(g, ink, 0.016, -0.23, 0.105, 0.179, 0.183, 0.288, 0.033).rotation.x =
+        0.88;
+      box(
+        g,
+        skins[opt.skin][1],
+        0.022,
+        -0.159,
+        0.064,
+        0.19,
+        0.19,
+        0.112,
+        0.03,
+      ).rotation.x = 0.88;
+    }
+    g.visible = false;
+    return g;
+  });
+  $("finish").textContent = skins[opt.skin][0] + "  /  " + kit[opt.gear][0];
+}
+const modes = ["Relay Rush", "Blitz", "Practice"],
+  rules = [
+    "Hold the rotating relay for points. Each knockout adds 2. Beat the drones to 60 points.",
+    "Score 20 knockouts before the drones take you down 8 times. Chain hits and keep moving.",
+    "Free play against passive drones with instant respawns and unlimited reloads.",
+  ];
+function buttons(id, list, k, cb) {
+  let p = $(id);
+  p.innerHTML = "";
+  list.forEach((s, i) => {
+    let b = document.createElement("button");
+    b.textContent = s;
+    b.classList.toggle("on", opt[k] === i);
+    p.append(b);
+    b.onclick = () => {
+      opt[k] = i;
+      save();
+      cb();
+      sound("ui");
+    };
+  });
+}
+function dyes() {
+  buttons(
+    "dyes",
+    skins.map(() => ""),
+    "skin",
+    () => {
+      paint();
+      dyes();
+      if (model) inspect();
+    },
+  );
+  Array.from($("dyes").children).forEach((o, i) => {
+    let [name, a, b] = skins[i];
+    o.title = name;
+    o.setAttribute("aria-label", name);
+    o.style.background =
+      "linear-gradient(135deg," + hex(a) + " 58%," + hex(b) + " 58%)";
+  });
+}
+function menu() {
+  buttons("modes", modes, "mode", menu);
+  $("explain").textContent = rules[opt.mode];
+  buttons("diff", ["Chill", "Normal", "Expert"], "skill", menu);
+  $("diff").parentElement.style.visibility = opt.mode === 2 ? "hidden" : "";
+  dyes();
+}
+function modal(s, back) {
+  $("dialog").hidden = false;
+  $("panel").innerHTML = s + '<button id="back">Back</button>';
+  $("back").onclick = back || close;
+}
+function close() {
+  $("dialog").hidden = true;
+  if (model) {
+    release(model);
+    model = null;
+    paint();
+  }
+  if (state === "pause") pauseMenu();
+}
+$("settings").onclick = () => {
+  modal(
+    '<h2>Settings</h2><div class="line">Render quality<select id="quality"><option>Fast • 72%</option><option>Native</option><option>Ultra • 125%</option></select></div>' +
+      [
+        ["sense", "Mouse sensitivity", 0.2, 3, 0.05],
+        ["fov", "Field of view", 60, 100, 1],
+        ["volume", "Sound", 0, 100, 1],
+      ]
+        .map(
+          ([k, n, a, b, s]) =>
+            '<label class="line">' +
+            n +
+            '<input id="' +
+            k +
+            '" type="range" min="' +
+            a +
+            '" max="' +
+            b +
+            '" step="' +
+            s +
+            '" value="' +
+            opt[k] +
+            '"><output>' +
+            opt[k] +
+            "</output></label>",
+        )
+        .join("") +
+      '<label class="line">Show FPS<input type="checkbox" id="fps"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
+  );
+  $("quality").selectedIndex = opt.quality;
+  $("fps").checked = opt.fps;
+  for (let k of ["quality", "sense", "fov", "volume", "fps"])
+    $(k).oninput = () => {
+      let e = $(k);
+      opt[k] =
+        k === "fps" ? e.checked : k === "quality" ? e.selectedIndex : +e.value;
+      if (e.nextSibling) e.nextSibling.textContent = e.value;
+      save();
+      if (k === "quality") resize();
+    };
+};
+$("help").onclick = () =>
+  modal(
+    "<h2>Controls</h2>" +
+      Object.entries({
+        "Move • Jump": "W A S D  /  Space",
+        "Fire • Hold to aim": "Left  /  Right mouse",
+        "Switch gear": "1 – 5  /  Wheel",
+        Reload: "R",
+        "Dash in move direction": "Shift",
+        "Scan through cover": "Q",
+        "Launch shock orb": "E",
+        "Pause • Release mouse": "Esc  /  P",
+        Fullscreen: "F11",
+      })
+        .map(
+          ([n, v]) => '<div class="line">' + n + "<kbd>" + v + "</kbd></div>",
+        )
+        .join("") +
+      "<p>Aim and fire together to shoot while zoomed. Green crosses restore 60 HP. Every third knockout in a streak resets abilities and grants 5 seconds of faster fire.</p>",
+  );
+$("full").onclick = () =>
+  document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen();
+function inspect() {
+  release(model);
+  model = gun(opt.gear, skins[opt.skin]);
+  previewScene.add(model);
+  spin = 0;
+  if (opt.gear === 4) model.rotation.z = -1.35;
+  else model.rotation.y = -1.3;
+  $("gearName").textContent = kit[opt.gear][0];
+  $("gearType").textContent = kit[opt.gear][1];
+  $("gearInfo").textContent =
+    opt.gear === 4
+      ? "Arc slash   /   115 power   /   +20% speed"
+      : kit[opt.gear][2] +
+        " cells   /   " +
+        kit[opt.gear][4] +
+        (opt.gear === 2 ? " × 10" : "") +
+        " power   /   " +
+        kit[opt.gear][6] +
+        "× zoom";
+  buttons(
+    "items",
+    kit.map((_, i) => "0" + (i + 1)),
+    "gear",
+    inspect,
+  );
+}
+$("gear").onclick = () => {
+  modal(
+    '<h2>Armory</h2><div id="display"></div><div class="row" id="items"></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Drag to rotate • starts equipped</small><div id="swatches"></div>',
+  );
+  $("back").textContent = "Equip & return";
+  if (!preview) {
+    preview = new T.WebGLRenderer({ antialias: true, alpha: true });
+    preview.setPixelRatio(1.5);
+    previewCam = new T.PerspectiveCamera(27, 2, 0.01, 20);
+    previewScene = new T.Scene();
+    light(previewScene);
+    preview.domElement.onpointerdown = (e) => {
+      drag = e.clientX;
+      preview.domElement.setPointerCapture(e.pointerId);
+    };
+    preview.domElement.onpointermove = (e) => {
+      if (drag) {
+        spin += (e.clientX - drag) * 0.018;
+        drag = e.clientX;
+      }
+    };
+    preview.domElement.onpointerup = () => (drag = 0);
+  }
+  $("display").append(preview.domElement);
+  inspect();
+};
+function drawLobby() {
+  cam.position.set(-6, 6.06, 3);
+  cam.rotation.set(0.102, 0.22 + 0.04 * Math.sin(clock * 0.14), 0, "YXZ");
+  cam.fov = 53;
+  cam.updateProjectionMatrix();
+  renderer.clear();
+  renderer.render(map, cam);
+  renderer.clearDepth();
+  hero.body.position.y = 1.08 + 0.009 * Math.sin(clock * 2);
+  hero.head.rotation.y = -0.25 + Math.sin(clock * 0.81) * 0.085;
+  hero.arms[1].rotation.x = -1.05 + Math.sin(clock * 1.8) * 0.023;
+  renderer.render(lobby, portrait);
+  if (model) {
+    let w = $("display").clientWidth,
+      h = $("display").clientHeight;
+    if (
+      w !== preview.domElement.clientWidth ||
+      h !== preview.domElement.clientHeight
+    ) {
+      preview.setSize(w, h);
+      previewCam.aspect = w / h;
+      previewCam.updateProjectionMatrix();
+    }
+    previewCam.position.set(
+      opt.gear === 4 ? 0.34 : opt.gear === 3 ? 0.358 : 0.27,
+      0.105,
+      Math.max(1.43, (opt.gear === 3 ? 3.8 : 3.18) / (w / h)),
+    );
+    previewCam.rotation.x = -0.061;
+    if (opt.gear === 4) model.rotation.y = spin + Math.sin(clock) * 0.22;
+    else model.rotation.y = -1.32 + spin + Math.sin(clock) * 0.19;
+    preview.render(previewScene, previewCam);
+  }
+}
+paint();
+menu();
+let ac, noise;
+function audio() {
+  if (!ac) {
+    ac = new AudioContext({ latencyHint: "interactive" });
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    let a = noise.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = rand() * 2 - 1;
+  }
+  ac.resume();
+}
+function sound(type, j = 0) {
+  if (!ac || !opt.volume) return;
+  function tone(f, end, d, v, wave = "sine", delay = 0) {
+    let t = ac.currentTime + delay,
+      g = ac.createGain(),
+      n;
+    if (wave === "noise") {
+      n = ac.createBufferSource();
+      n.buffer = noise;
+      let filter = ac.createBiquadFilter();
+      filter.frequency.setValueAtTime(f, t);
+      filter.frequency.exponentialRampToValueAtTime(end, t + d);
+      n.connect(filter);
+      filter.connect(g);
+    } else {
+      n = ac.createOscillator();
+      n.type = wave;
+      n.frequency.setValueAtTime(f, t);
+      n.frequency.exponentialRampToValueAtTime(end, t + d);
+      n.connect(g);
+    }
+    g.gain.setValueAtTime((v * opt.volume) / 100, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    g.connect(ac.destination);
+    n.start(t);
+    n.stop(t + d);
+  }
+  if (type === "gun") {
+    let f = [520, 810, 270, 1370, 360][j],
+      d = [0.25, 0.16, 0.44, 0.54, 0.24][j];
+    if (j !== 4) {
+      tone(f, 53, d, 0.26, "triangle");
+      tone(162, 33, d, 0.6);
+    }
+    tone(5200, 180, d, 0.45, "noise");
+  } else if (type === "kill" || type === "win") {
+    for (let k = 0; k < (type === "kill" ? 3 : 6); k++)
+      tone(440 * 1.26 ** k, 460 * 1.26 ** k, 0.23, 0.19, "sine", k * 0.064);
+  } else if (type === "hit") tone(1260, 510, 0.11, 0.26, "square");
+  else if (type === "hurt") tone(380, 62, 0.22, 0.22, "sawtooth");
+  else if (type === "dash") tone(1900, 100, 0.44, 0.4, "noise");
+  else if (type === "orb") {
+    tone(85, 25, 0.71, 0.71);
+    tone(3100, 67, 0.61, 0.52, "noise");
+  } else if (type === "bot") tone(360, 88, 0.18, 0.12, "triangle");
+  else if (type === "reload") {
+    tone(3300, 288, 0.1, 0.34, "noise");
+    tone(530, 952, 0.16, 0.13, "triangle", 0.44);
+  } else tone(510, 1190, 0.18, 0.12);
+}
+
+// The arena and line-of-sight tests share the same obstacle list.
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+function move(p, x, z, r = 0.39) {
+  for (let axis of ["x", "z"]) {
+    let vel = axis === "x" ? x : z;
+    if (!vel) continue;
+    p[axis] = clamp(p[axis] + vel, -limit + r, limit - r);
+    for (let w of walls)
+      if (
+        p.y < w.h - 0.01 &&
+        p.x > w.x1 - r &&
+        p.x < w.x2 + r &&
+        p.z > w.z1 - r &&
+        p.z < w.z2 + r
+      )
+        p[axis] = vel > 0 ? w[axis + "1"] - r : w[axis + "2"] + r;
+  }
+}
+function trace(p, d, max = 70) {
+  let a = 1 / (d.x || 1e-9),
+    b = 1 / (d.y || 1e-9),
+    c = 1 / (d.z || 1e-9);
+  if (b < 0) max = Math.min(max, -p.y * b);
+  for (let w of walls) {
+    let start = Math.max(
+      ((a > 0 ? w.x1 : w.x2) - p.x) * a,
+      ((c > 0 ? w.z1 : w.z2) - p.z) * c,
+      ((b > 0 ? 0 : w.h) - p.y) * b,
+      0,
+    );
+    if (
+      start < max &&
+      start <=
+        Math.min(
+          ((a > 0 ? w.x2 : w.x1) - p.x) * a,
+          ((c > 0 ? w.z2 : w.z1) - p.z) * c,
+          ((b > 0 ? w.h : 0) - p.y) * b,
+        )
+    )
+      max = start;
+  }
+  return max;
+}
+const N = 43,
+  cell = (p) => Math.round(p.x) + 21 + (Math.round(p.z) + 21) * N,
+  grid = Array.from(
+    { length: N * N },
+    (_, i) => new V((i % N) - 21, 0, Math.floor(i / N) - 21),
+  ),
+  walk = grid.map(
+    (p) =>
+      Math.max(Math.abs(p.x), Math.abs(p.z)) < 21 &&
+      !walls.some(
+        (w) =>
+          p.x > w.x1 - 0.46 &&
+          p.x < w.x2 + 0.46 &&
+          p.z > w.z1 - 0.46 &&
+          p.z < w.z2 + 0.46,
+      ),
+  );
+function flow(p) {
+  let first = cell(p),
+    q = [first],
+    next = new Int16Array(grid.length).fill(-1);
+  next[first] = first;
+  for (let j = 0; j < q.length; j++)
+    for (let i of [-1, 1, -N, N]) {
+      let n = q[j] + i;
+      if (walk[n] && next[n] === -1) {
+        q.push(n);
+        next[n] = q[j];
+      }
+    }
+  return next;
+}
+let zonePaths = zones.map(([x, z]) => flow(new V(x, 0, z))),
+  path,
+  routeTimer = 0;
+const player = new V(),
+  vel = new V(),
+  eye = cam.position,
+  dir = new V(),
+  keys = new Set(),
+  enemies = [],
+  spawns = [
+    [0, -17],
+    [-12, -15],
+    [12, -14],
+    [-18, 8],
+    [18, -7],
+    [12, 17],
+    [-11, 15],
+    [0, 17],
+  ];
+let yaw,
+  pitch,
+  ads,
+  fire,
+  zoom,
+  trigger,
+  cd,
+  reload,
+  swap,
+  kick,
+  sway,
+  gunId,
+  ammo,
+  hp,
+  inv,
+  hurt,
+  regen,
+  dead,
+  walkTime,
+  ground,
+  dash,
+  dashTime,
+  scan,
+  sight,
+  orb,
+  elapsed,
+  score,
+  enemyScore,
+  kills,
+  losses,
+  streak,
+  zoneIndex,
+  zoneLeft,
+  control,
+  toast,
+  hitTime,
+  shake,
+  killText,
+  lastHit,
+  locked = false;
+const zone = group(map),
+  zMat = lit(0xdaff42).clone(),
+  wallMat = new T.MeshBasicMaterial({
+    color: 0x73ffea,
+    transparent: true,
+    opacity: 0.13,
+    side: T.DoubleSide,
+    depthWrite: false,
+  });
+ring(zone, zMat, 0, 0.033, 0, 3, 0.04).rotation.x = PI / 2;
+let band = new T.Mesh(new T.CylinderGeometry(3, 3, 0.49, 60, 1, true), wallMat);
+zone.add(band);
+band.position.y = 0.25;
+for (let j = 0; j < 8; j++) {
+  let q = group(zone);
+  q.rotation.y = (j * PI) / 4;
+  box(q, zMat, 0, 0.19, 3, 0.06, 0.38, 0.06);
+}
+const enemyColors = [0xff3749, 0xff8947, 0xc13779, 0xff443a, 0xbf4cda],
+  names = ["Flint", "Nova", "Lynx", "Echo", "Vex"];
+for (let j = 0; j < 5; j++) {
+  let o = pilot(map, ["", enemyColors[j], 0x3b284b, 0xffeb85], false, j % 4);
+  let shadow = blob(map, 0, 0, 1.85, 1.39);
+  let marker = group(o.root, 0, 2.19, 0);
+  box(marker, lit(0xff3148), 0, 0, 0, 0.145, 0.145, 0.04).rotation.z = PI / 4;
+  let bar = box(marker, lit(0xff3849), 0, -0.179, 0, 0.72, 0.054, 0.04);
+  let scan = document.createElement("span");
+  scan.className = "scan";
+  scan.textContent = "◇";
+  $("scans").append(scan);
+  enemies.push({
+    ...o,
+    p: o.root.position,
+    j,
+    name: names[j],
+    marker,
+    bar,
+    scan,
+    shadow,
+  });
+}
+function spawn(e, first = false) {
+  let pair = first
+    ? [
+        [0, 0],
+        [-4, -4],
+        [7, 1],
+        [12, 13],
+        [-13, 8],
+      ][e.j]
+    : spawns
+        .filter(([x, z]) => dist(player, { x, z }) > 11)
+        .sort(() => rand() - 0.5)[0];
+  if (opt.mode === 2)
+    pair = [
+      [0, 0],
+      [-2, 6],
+      [2, 4],
+      [-3, 10],
+      [5, 9],
+    ][e.j];
+  e.p.set(pair[0], 0, pair[1]);
+  e.hp = 100;
+  e.wait = 0;
+  e.cool = 1 + rand();
+  e.flash = 0;
+  e.gait = 0;
+  e.seen = false;
+  e.root.visible = e.shadow.visible = true;
+  e.bar.visible = false;
+  e.scan.hidden = true;
+  e.root.rotation.y = 0;
+}
+const pickups = [
+  [-6, -2],
+  [6, 2],
+  [-10, 12],
+  [10, -12],
+].map(([x, z]) => {
+  let o = group(map, x, 1, z);
+  let r = ring(o, lit(0x2dfcba), 0, 0, 0, 0.377, 0.023);
+  box(o, lit(white), 0, 0, 0, 0.39, 0.123, 0.1);
+  box(o, lit(white), 0, 0, 0, 0.123, 0.39, 0.1);
+  blob(map, x, z, 1.33, 1.33);
+  return { o, r, wait: 0 };
+});
+let fx = [],
+  orbs = [],
+  boost = 0,
+  healed = 0;
+const beamGeo = new T.BoxGeometry(),
+  beamPool = [];
+function effect(a, b, color, size = 0.024, life = 0.085, velocity = null) {
+  let m = beamPool.pop() || new T.Mesh(beamGeo, lit(color));
+  m.visible = true;
+  m.material = lit(color);
+  map.add(m);
+  m.position.copy(a).lerp(b, 0.5);
+  m.scale.set(size, size, Math.max(size, a.distanceTo(b)));
+  m.lookAt(b);
+  fx.push({ m, life, time: life, size, velocity });
+}
+function burst(p, c, n = 11) {
+  for (let i = 0; i < n; i++) {
+    let v = new V(rand() - 0.5, rand() - 0.3, rand() - 0.5).multiplyScalar(7);
+    effect(
+      p,
+      p.clone().addScaledVector(v, 0.047),
+      i % 3 ? c : white,
+      0.027 + rand() * 0.061,
+      0.18 + rand() * 0.33,
+      v,
+    );
+  }
+}
+function launch() {
+  if (orb > 0) return;
+  orb = 8;
+  sound("dash");
+  let m = ball(map, lit(0xbbff22), 0, 0, 0, 0.162, 0.162, 0.162);
+  m.position.copy(eye);
+  orbs.push({ m, v: dir.clone().multiplyScalar(24), life: 1.25 });
+}
+function effects(dt) {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    let f = fx[i];
+    f.time -= dt;
+    if (f.time <= 0) {
+      map.remove(f.m);
+      beamPool.push(f.m);
+      fx.splice(i, 1);
+      continue;
+    }
+    f.m.visible = f.m.position.distanceToSquared(eye) > 0.65;
+    f.m.scale.x = f.m.scale.y = (f.size * f.time) / f.life;
+    if (f.velocity) {
+      f.m.position.addScaledVector(f.velocity, dt);
+      f.velocity.y -= 8 * dt;
+    }
+  }
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    let o = orbs[i],
+      p = o.m.position,
+      d = o.v.clone().normalize(),
+      n = o.v.length() * dt,
+      a = trace(p, d, n),
+      last = p.clone();
+    p.addScaledVector(d, a);
+    o.v.y -= 6 * dt;
+    o.life -= dt;
+    effect(last, p, 0xcaff35, 0.081, 0.16);
+    if (
+      a < n ||
+      o.life <= 0 ||
+      enemies.some((e) => e.hp > 0 && dist(e.p, p) < 0.83 && p.y < 2.3)
+    ) {
+      burst(p, 0xadff21, 44);
+      sound("orb");
+      orbs.splice(i, 1);
+      map.remove(o.m);
+      for (let e of enemies)
+        if (
+          e.hp > 0 &&
+          e.p
+            .clone()
+            .add(new V(0, 1, 0))
+            .distanceTo(p) < 5.35
+        )
+          damage(e, 125, false, "Shock orb");
+    }
+  }
+}
+function feed(t, enemy = false) {
+  let el = document.createElement("div");
+  el.textContent = t;
+  if (enemy) el.style.color = "#ff6956";
+  $("feed").prepend(el);
+  setTimeout(() => el.remove(), 3150);
+}
+function damage(e, value, crit, source) {
+  e.hp -= value;
+  e.flash = 0.15;
+  e.bar.visible = true;
+  e.bar.scale.x = Math.max(0.01, e.hp / 100);
+  hitTime = 0.16;
+  $("hit").style.color = crit ? "#ffe44d" : "white";
+  if (e.hp > 0) {
+    sound("hit");
+    return;
+  }
+  burst(e.p.clone().add(new V(0, 1, 0)), enemyColors[e.j], 24);
+  e.root.visible = e.shadow.visible = false;
+  e.scan.hidden = true;
+  e.wait = opt.mode === 2 ? 0.75 : 3.3;
+  kills++;
+  score += opt.mode === 0 ? 2 : 1;
+  streak++;
+  if (streak % 3 === 0) {
+    boost = 5;
+    dash = scan = orb = 0;
+  }
+  sound("kill");
+  feed("You   ›   " + source + "   ›   " + e.name);
+  toast = 1.42;
+  killText =
+    (crit ? "Critical  •  " : "") +
+    e.name +
+    "  KO" +
+    (streak > 1 ? "   /   ×" + streak : "");
+}
+function change(j) {
+  if (j === gunId) return;
+  gunId = j;
+  swap = 0.27;
+  reload = 0;
+  cd = Math.max(0.2, cd);
+  ads = 0;
+  kick = 0;
+}
+function charge() {
+  if (!reload && gunId !== 4 && ammo[gunId] < kit[gunId][2]) {
+    reload = kit[gunId][5];
+    sound("reload");
+  }
+}
+function shoot() {
+  const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
+    slash = gunId === 4;
+  if (cap && !ammo[gunId]) {
+    charge();
+    return;
+  }
+  if (cap) ammo[gunId]--;
+  cd += delay * (boost > 0 ? 0.73 : 1);
+  kick = 1;
+  shake = gunId === 3 ? 0.071 : 0.03;
+  sound("gun", gunId);
+  let origin = eye
+      .clone()
+      .add(
+        new V(0.247 * (1 - ads), -0.21, -1.26).applyQuaternion(cam.quaternion),
+      ),
+    spread = scatter * (1 - (gunId === 2 ? 0.22 : 0.96) * ads);
+  if (!slash && ads < 0.6)
+    for (let j = 0; j < 4; j++) {
+      let a = origin.clone().addScaledVector(dir, 0.51);
+      effect(
+        a,
+        a.clone().addScaledVector(dir, 0.12),
+        j % 2 ? white : skins[opt.skin][3],
+        0.014,
+        0.068,
+        new V(rand() - 0.5, rand() - 0.5, 0),
+      );
+    }
+  for (let i = 0; i < count; i++) {
+    let d = dir.clone();
+    if (!slash && (count > 1 || trigger > 1))
+      d.add(
+        new V(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(
+          spread * 2,
+        ),
+      ).normalize();
+    let near = trace(eye, d, slash ? 2.88 : 62),
+      target = null,
+      critical = false;
+    for (let e of enemies)
+      if (e.hp > 0) {
+        for (let [y, r] of [
+          [1.68, 0.32],
+          [1.28, 0.48],
+          [0.82, 0.372],
+          [0.38, 0.322],
+        ]) {
+          let v = e.p.clone().sub(eye);
+          v.y += y;
+          let t = v.dot(d),
+            rr = r + (slash ? 0.56 : 0),
+            delta = rr * rr - (v.lengthSq() - t * t);
+          if (t > 0 && delta > 0 && t - Math.sqrt(delta) < near) {
+            near = Math.max(0.001, t - Math.sqrt(delta));
+            target = e;
+            critical = y === 1.68;
+          }
+        }
+      }
+    let p = eye.clone().addScaledVector(d, near);
+    if (!slash && near > 1.7 && ads < 0.93)
+      effect(
+        origin,
+        p,
+        skins[opt.skin][3],
+        gunId === 3 ? 0.047 : 0.021,
+        gunId === 3 ? 0.172 : 0.058,
+      );
+    if (target) {
+      damage(target, power * (critical ? 2 : 1), critical, name);
+      burst(p, 0xffae43, 3);
+    } else if (near < 60 && !slash) burst(p, 0xffcc75, 2);
+  }
+  trigger++;
+}
+function hostile(e, to, distance) {
+  let hit =
+    rand() <
+      [0.21, 0.35, 0.55][opt.skill] * clamp(1.25 - distance / 36, 0.36, 1) &&
+    inv <= 0;
+  let a = e.p.clone();
+  a.y = 1.24;
+  a.addScaledVector(to, 0.85);
+  let b = eye.clone();
+  if (!hit) b.add(new V(rand() < 0.5 ? -1 : 1, 0.23, 0));
+  if (distance > 2)
+    effect(a, b.lerp(a, Math.min(0.9, 1.4 / distance)), 0xff5137, 0.028, 0.084);
+  sound("bot");
+  if (!hit) return;
+  hp -= [8, 11, 15][opt.skill];
+  regen = 4;
+  hurt = 0.42;
+  lastHit = Math.atan2(-to.x, -to.z) + yaw;
+  sound("hurt");
+  if (hp <= 0) {
+    hp = 0;
+    dead = 2.45;
+    losses++;
+    streak = 0;
+    fire = zoom = false;
+    if (opt.mode === 1) enemyScore++;
+    feed(e.name + "   ›   You", true);
+  }
+}
+function bots(dt) {
+  routeTimer -= dt;
+  if (routeTimer <= 0) {
+    routeTimer = 0.32;
+    path = flow(player);
+  }
+  for (let e of enemies) {
+    if (e.hp <= 0) {
+      e.wait -= dt;
+      if (e.wait <= 0) spawn(e);
+      continue;
+    }
+    let p = e.p,
+      t = elapsed + e.j,
+      range = dist(p, player),
+      v = eye.clone().sub(p);
+    v.y -= 1.38;
+    let len = v.length();
+    v.normalize();
+    let canSee = !dead && trace(new V(p.x, 1.38, p.z), v, len) >= len - 0.03;
+    if (canSee && !e.seen) e.cool = Math.max(e.cool, 0.52);
+    e.seen = canSee;
+    e.cool -= dt;
+    e.flash = Math.max(0, e.flash - dt);
+    let run = 0,
+      dx = 0,
+      dz = 0;
+    if (opt.mode !== 2) {
+      let defend = opt.mode === 0 && e.j % 2 === 0,
+        heading = defend ? zonePaths[zoneIndex] : path;
+      if (canSee && range < 18 && e.cool <= 0) {
+        hostile(e, v, range);
+        e.cool = [1.04, 0.81, 0.63][opt.skill] * (0.77 + rand() * 0.54);
+      }
+      if (
+        (defend && dist(p, zone.position) < 2.16) ||
+        (!defend && canSee && range < 10)
+      ) {
+        let strafe = Math.cos(2.4 * t) * 1.82,
+          advance = range < 3 ? -1.2 : 0;
+        dx = v.z * strafe + v.x * advance;
+        dz = -v.x * strafe + v.z * advance;
+      } else {
+        let next = heading[cell(p)],
+          dest = grid[next] || player;
+        if (!defend && canSee) dest = player;
+        let speed = [2.15, 2.95, 3.7][opt.skill] / Math.max(0.3, dist(dest, p));
+        dx = (dest.x - p.x) * speed;
+        dz = (dest.z - p.z) * speed;
+      }
+      for (let b of enemies)
+        if (e !== b && b.hp > 0 && dist(p, b.p) < 1.04) {
+          dx += (p.x - b.p.x) * 3;
+          dz += (p.z - b.p.z) * 3;
+        }
+      move(p, dx * dt, dz * dt, 0.383);
+      run = Math.min(1, Math.hypot(dx, dz) * 0.5);
+    }
+    let angle = canSee ? Math.atan2(v.x, v.z) : Math.atan2(dx, dz),
+      diff = angle - e.root.rotation.y;
+    e.root.rotation.y +=
+      Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.min(1, dt * 12);
+    e.marker.quaternion
+      .copy(e.root.quaternion)
+      .invert()
+      .multiply(cam.quaternion);
+    e.shadow.position.set(p.x, 0.026, p.z);
+    e.gait += dt * (4 + run * 8);
+    e.body.position.y =
+      1.08 + Math.sin(t * 4) * 0.013 + Math.abs(Math.sin(e.gait)) * 0.042 * run;
+    e.body.rotation.x = run * 0.1 - e.flash * 1.33;
+    e.head.rotation.x = -Math.asin(clamp(v.y, -0.5, 0.5));
+    e.legs[0].rotation.x = Math.sin(e.gait) * 0.55 * run;
+    e.legs[1].rotation.x = -e.legs[0].rotation.x;
+  }
+}
+function respawn() {
+  player.set(0, 0, 16.4);
+  vel.set(0, 0, 0);
+  yaw =
+    pitch =
+    ads =
+    kick =
+    sway =
+    reload =
+    cd =
+    dead =
+    hurt =
+    regen =
+    dash =
+    dashTime =
+    scan =
+    sight =
+    orb =
+    walkTime =
+    trigger =
+    hitTime =
+    shake =
+    swap =
+    toast =
+      0;
+  boost = healed = 0;
+  hp = 150;
+  ground = true;
+  fire = zoom = false;
+  inv = 2;
+  gunId = opt.gear;
+  ammo = kit.map((k) => k[2]);
+}
+function step(dt) {
+  elapsed += dt;
+  boost -= dt;
+  healed -= dt;
+  for (let item of pickups) {
+    item.wait -= dt;
+    let o = item.o;
+    o.visible = item.wait <= 0;
+    o.rotation.y = elapsed * 1.81;
+    o.position.y = 0.98 + 0.102 * Math.cos(elapsed * 3);
+    if (o.visible && hp > 0 && hp < 150 && dist(player, o.position) < 1.19) {
+      hp = Math.min(150, hp + 60);
+      item.wait = 14;
+      healed = 1;
+      o.visible = false;
+      sound("kill");
+      burst(o.position, 0x41ffde, 9);
+    }
+  }
+  if (dead > 0) {
+    dead -= dt;
+    if (dead <= 0) respawn();
+  }
+  inv -= dt;
+  regen -= dt;
+  hurt = Math.max(0, hurt - dt);
+  toast -= dt;
+  hitTime -= dt;
+  if (regen <= 0 && hp > 0) hp = Math.min(150, hp + 28 * dt);
+  dash -= dt;
+  dashTime -= dt;
+  scan -= dt;
+  sight -= dt;
+  orb -= dt;
+  kick = Math.max(0, kick - dt * (gunId === 4 ? 3.27 : 6));
+  shake = Math.max(0, shake - dt);
+  swap = Math.max(0, swap - dt);
+  cd = Math.max(-dt, cd - dt);
+  if (reload > 0) {
+    reload -= dt;
+    if (reload <= 0) {
+      ammo[gunId] = kit[gunId][2];
+      reload = 0;
+      sound("ui");
+    }
+  }
+  ads = mix(
+    ads,
+    zoom && !reload && !swap && !dead ? 1 : 0,
+    1 - Math.exp(-dt * 17),
+  );
+  let x = +keys.has("KeyD") - keys.has("KeyA"),
+    z = +keys.has("KeyS") - keys.has("KeyW");
+  let power =
+    ((gunId === 4 ? 8.2 : 6.8) * (1 - 0.45 * ads)) /
+    Math.max(1, Math.hypot(x, z));
+  let motion = new V(x * power, 0, z * power).applyAxisAngle(
+    new V(0, 1, 0),
+    yaw,
+  );
+  if (dashTime <= 0) {
+    let a = 1 - Math.exp(-dt * (ground ? 23 : 9));
+    vel.x = mix(vel.x, motion.x, a);
+    vel.z = mix(vel.z, motion.z, a);
+  }
+  if (!dead) {
+    move(player, vel.x * dt, vel.z * dt);
+    let floor = 0;
+    for (let w of walls)
+      if (
+        player.x > w.x1 - 0.39 &&
+        player.x < w.x2 + 0.39 &&
+        player.z > w.z1 - 0.39 &&
+        player.z < w.z2 + 0.39
+      )
+        floor = Math.max(floor, w.h);
+    vel.y -= 22 * dt;
+    player.y += vel.y * dt;
+    ground = player.y <= floor;
+    if (ground) {
+      vel.y = 0;
+      player.y = floor;
+    }
+  }
+  let speed = ground ? Math.min(1, Math.hypot(vel.x, vel.z) / 6) : 0;
+  walkTime += speed * dt * 11;
+  eye.copy(player);
+  eye.y += 1.619 + Math.sin(walkTime * 2) * 0.026 * speed - (dead ? 0.71 : 0);
+  cam.rotation.set(
+    pitch + shake * 0.149,
+    yaw,
+    Math.sin(walkTime) * 0.004 * speed,
+    "YXZ",
+  );
+  cam.fov =
+    (Math.atan(Math.tan((opt.fov * PI) / 360) / mix(1, kit[gunId][6], ads)) *
+      360) /
+      PI +
+    (dashTime > 0 ? 6 : 0);
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  cam.getWorldDirection(dir);
+  if (!dead && fire && cd <= 0 && !swap && !reload) shoot();
+  if (!fire) trigger = 0;
+  if (!dead && gunId !== 4 && !ammo[gunId] && cd <= 0) charge();
+  zoneIndex = Math.floor(elapsed / 24) % 3;
+  zoneLeft = 24 - (elapsed % 24);
+  zone.position.set(zones[zoneIndex][0], 0, zones[zoneIndex][1]);
+  zone.visible = !opt.mode;
+  bots(dt);
+  effects(dt);
+  if (!opt.mode) {
+    let ours = dist(player, zone.position) < 3 && !dead,
+      theirs = enemies.some((e) => e.hp > 0 && dist(e.p, zone.position) < 3);
+    control =
+      ours && theirs
+        ? "Contested"
+        : ours
+          ? "Linked"
+          : theirs
+            ? "Enemy link"
+            : "Capture";
+    if (ours && !theirs) score += dt * 2;
+    if (theirs && !ours) enemyScore += dt * 1.09;
+    zMat.color.setHex(ours ? 0x4affed : theirs ? 0xff4f41 : 0xdaff42);
+    wallMat.color.copy(zMat.color);
+  }
+  if (
+    opt.mode !== 2 &&
+    (score >= (opt.mode ? 20 : 60) || enemyScore >= (opt.mode ? 8 : 60))
+  )
+    finish();
+}
+const radar = $("radar").getContext("2d"),
+  point = new V();
+function hud() {
+  const $text = (id, s) => {
+    s = String(s);
+    if ($(id).textContent !== s) $(id).textContent = s;
+  };
+  $text("ally", Math.floor(score));
+  $text("rival", Math.floor(enemyScore));
+  $text(
+    "time",
+    String(Math.floor(elapsed / 60)).padStart(2, "0") +
+      ":" +
+      String(Math.floor(elapsed % 60)).padStart(2, "0"),
+  );
+  $text("mode", modes[opt.mode]);
+  $text(
+    "status",
+    opt.mode === 2
+      ? "Free play"
+      : opt.mode
+        ? "First to 20  •  " + (8 - losses) + " lives"
+        : control +
+          "   /   " +
+          "ABC"[zoneIndex] +
+          "   /   " +
+          Math.ceil(zoneLeft) +
+          "s",
+  );
+  $text("hp", Math.ceil(hp));
+  $("life").style.width = hp / 1.5 + "%";
+  $("life").style.background = hp < 46 ? "#ff6748" : "";
+  $("tint").style.background = hurt
+    ? "radial-gradient(ellipse at " +
+      (50 + Math.sin(lastHit) * 43) +
+      "% " +
+      (50 + Math.cos(lastHit) * 43) +
+      "%,rgba(255,52,32," +
+      hurt +
+      "),transparent 54%)"
+    : hp < 46
+      ? "radial-gradient(transparent 48%,#ff142837)"
+      : "";
+  $("scope").hidden = !(gunId === 3 && ads > 0.86);
+  $("cross").style.setProperty(
+    "--spread",
+    8 + kick * 7 + (gunId === 2 ? 17 : 0) + "px",
+  );
+  $("cross").classList.toggle("aim", ads > 0.55);
+  $("hit").style.opacity = clamp(hitTime * 11, 0, 1);
+  $text("kill", toast > 0 ? killText : "");
+  $text(
+    "notice",
+    reload
+      ? "RECHARGING  " + reload.toFixed(1)
+      : healed > 0
+        ? "HEALTH RESTORED"
+        : boost > 0
+          ? "OVERDRIVE  /  " + Math.ceil(boost) + "s"
+          : sight > 0
+            ? "SCAN ACTIVE"
+            : ammo[gunId] && ammo[gunId] <= kit[gunId][2] * 0.2
+              ? "R  •  RELOAD"
+              : "",
+  );
+  $("respawn").hidden = !dead;
+  if (dead) $text("respawn", "Rebooting   /   " + dead.toFixed(1));
+  let a = gunId + "-" + ammo[gunId];
+  if ($("ammo").dataset.a !== a) {
+    $("ammo").dataset.a = a;
+    $("ammo").innerHTML =
+      "<small>" +
+      (gunId + 1) +
+      " &nbsp; " +
+      kit[gunId][0] +
+      "</small><br><strong>" +
+      (gunId === 4 ? "∞" : ammo[gunId]) +
+      "</strong> <small>" +
+      (gunId === 4 ? "" : "/ " + kit[gunId][2]) +
+      "</small>";
+  }
+  [dash, scan, orb].forEach((n, i) => {
+    let el = $("powers").children[i];
+    el.style.opacity = n > 0 ? 0.64 : 1;
+    el.firstChild.textContent =
+      n > 0 ? Math.ceil(n) + "s" : ["SHIFT", "Q", "E"][i];
+  });
+  $("pin").hidden = !!opt.mode || dist(player, zone.position) < 3;
+  if (!$("pin").hidden) {
+    point.copy(zone.position);
+    point.y = 2.45;
+    point.project(cam);
+    let x = point.x,
+      y = -point.y;
+    if (point.z > 1) {
+      x = x < 0 ? 1 : -1;
+      y = 0;
+    }
+    $("pin").style.opacity =
+      Math.abs(x) < 0.14 && Math.abs(y) < 0.21 ? 0.24 : 1;
+    $("pin").style.left = clamp(50 + x * 50, 5, 95) + "%";
+    $("pin").style.top = clamp(50 + y * 50, 23, 78) + "%";
+    $text("letter", "ABC"[zoneIndex]);
+    $text("meters", Math.round(dist(zone.position, player)) + " m");
+  }
+  let ctx = radar;
+  ctx.resetTransform();
+  ctx.fillStyle = "#071a2d";
+  ctx.fillRect(0, 0, 336, 336);
+  ctx.translate(168, 168);
+  ctx.scale(8.6, 8.6);
+  ctx.rotate(yaw);
+  ctx.translate(-player.x, -player.z);
+  ctx.strokeStyle = "#95cbef";
+  ctx.lineWidth = 0.16;
+  ctx.strokeRect(-21, -21, 42, 42);
+  ctx.fillStyle = "#45617b";
+  for (let w of walls) ctx.fillRect(w.x1, w.z1, w.w, w.d);
+  function dot(p, r, c) {
+    ctx.beginPath();
+    ctx.arc(p.x, p.z, r, 0, PI * 2);
+    ctx.fillStyle = c;
+    ctx.fill();
+  }
+  for (let { o } of pickups) if (o.visible) dot(o.position, 0.38, "#77ffce");
+  if (!opt.mode) dot(zone.position, 3, "#d9ff426e");
+  for (let e of enemies) {
+    if (e.hp > 0 && (e.seen || sight > 0)) dot(e.p, 0.58, "#ff4b54");
+    point.copy(e.p);
+    point.y = 1.4;
+    point.project(cam);
+    e.scan.hidden = !(sight > 0 && e.hp > 0 && point.z < 1);
+    if (!e.scan.hidden) {
+      e.scan.style.left = (point.x + 1) * 50 + "%";
+      e.scan.style.top = (1 - point.y) * 50 + "%";
+    }
+  }
+  ctx.translate(player.x, player.z);
+  ctx.rotate(-yaw);
+  ctx.beginPath();
+  ctx.moveTo(0, -1.38);
+  ctx.lineTo(0.88, 0.96);
+  ctx.lineTo(0, 0.53);
+  ctx.lineTo(-0.88, 0.96);
+  ctx.fillStyle = "#64fff6";
+  ctx.fill();
+}
+$("pin").innerHTML = '<b id="letter"></b><span id="meters"></span>';
+$("powers").innerHTML = ["Dash", "Scan", "Shock orb"]
+  .map((s) => "<div><b></b><small>" + s + "</small></div>")
+  .join("");
+function drawMatch() {
+  renderer.clear();
+  renderer.render(map, cam);
+  let m = equip[gunId],
+    blade = gunId === 4;
+  for (let g of equip) g.visible = false;
+  m.visible = !dead && !(gunId === 3 && ads > 0.86);
+  let bob = Math.sin(walkTime) * 0.019,
+    rest = 1 - ads,
+    t = reload ? Math.sin((PI * reload) / kit[gunId][5]) : 0,
+    slash = blade ? Math.sin(kick * PI) : 0;
+  sway *= 0.86;
+  if (!blade) {
+    m.position.set(
+      (0.308 + bob + sway) * rest,
+      mix(
+        -0.317 + Math.sin(walkTime * 2) * 0.012,
+        gunId === 3 ? -0.24 : -0.204,
+        ads,
+      ) -
+        swap * 1.35 -
+        t * 0.12 -
+        kick * 0.013,
+      -0.683 + ads * 0.196 + kick * 0.055,
+    );
+    m.rotation.set(
+      0.048 * rest + kick * 0.045 + t * 0.57,
+      0.132 * rest - t * 0.48,
+      -0.035 * rest - t * 0.82 - swap * 2,
+    );
+  } else {
+    m.position.set(
+      0.344 - ads * 0.126 - slash * 0.47,
+      -0.241 - swap + 0.019 * Math.sin(walkTime) - slash * 0.051,
+      -0.724 - slash * 0.16,
+    );
+    m.rotation.set(-0.43 - ads * 0.37 - slash * 0.6, -1.12, 0.29 + slash * 1.4);
+  }
+  renderer.clearDepth();
+  renderer.render(front, fp);
+  hud();
+}
+function lock() {
+  if (document.pointerLockElement !== cv) {
+    try {
+      cv.requestPointerLock()?.catch(() => {
+        if (state === "play") feed("Click the arena to capture mouse");
+      });
+    } catch {}
+  }
+}
+function resume() {
+  audio();
+  $("dialog").hidden = true;
+  $("home").hidden = true;
+  $("hud").hidden = false;
+  state = "play";
+  keys.clear();
+  fire = zoom = false;
+  lock();
+}
+function start() {
+  elapsed =
+    score =
+    enemyScore =
+    kills =
+    streak =
+    losses =
+    zoneIndex =
+    routeTimer =
+      0;
+  $("feed").innerHTML = "";
+  for (let item of pickups) item.wait = 0;
+  for (let f of fx) {
+    map.remove(f.m);
+    beamPool.push(f.m);
+  }
+  fx = [];
+  for (let o of orbs) map.remove(o.m);
+  orbs = [];
+  respawn();
+  enemies.forEach((e) => spawn(e, true));
+  resume();
+  sound("ui");
+}
+$("start").onclick = start;
+function leave() {
+  state = "home";
+  $("hud").hidden = $("dialog").hidden = true;
+  $("home").hidden = false;
+  for (let e of enemies) e.root.visible = e.shadow.visible = false;
+  zone.visible = false;
+  for (let item of pickups) item.o.visible = false;
+  for (let f of fx) f.m.visible = false;
+  for (let o of orbs) o.m.visible = false;
+}
+function pauseMenu() {
+  state = "pause";
+  fire = zoom = false;
+  keys.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  modal(
+    '<div class="tag">Sol Station / ' +
+      modes[opt.mode] +
+      "</div><h2>Paused</h2><p>" +
+      rules[opt.mode] +
+      '</p><button class="go" id="resume">Resume »</button><button id="pref">Settings</button><button id="guide">Controls</button><button id="restart">Restart</button>',
+    leave,
+  );
+  $("back").textContent = "Main menu";
+  $("resume").onclick = resume;
+  $("restart").onclick = start;
+  $("guide").onclick = $("help").onclick;
+  $("pref").onclick = $("settings").onclick;
+}
+function finish() {
+  state = "end";
+  let win = score >= (opt.mode ? 20 : 60);
+  if (document.pointerLockElement) document.exitPointerLock();
+  opt.best = Math.max(opt.best, kills);
+  save();
+  sound(win ? "win" : "orb");
+  modal(
+    '<div class="tag">Match complete / ' +
+      modes[opt.mode] +
+      "</div><h2>" +
+      (win ? "Victory" : "Defeat") +
+      '</h2><div class="line">Score<kbd>' +
+      Math.floor(score) +
+      " — " +
+      Math.floor(enemyScore) +
+      '</kbd></div><div class="line">Knockouts / Reboots<kbd>' +
+      kills +
+      " / " +
+      losses +
+      '</kbd></div><div class="line">Best knockouts<kbd>' +
+      opt.best +
+      '</kbd></div><button id="replay" class="go">Play again »</button>',
+    leave,
+  );
+  $("back").textContent = "Main menu";
+  $("replay").onclick = start;
+}
+document.onpointerlockchange = () => {
+  locked = document.pointerLockElement === cv;
+  if (!locked && state === "play") pauseMenu();
+};
+window.onblur = () => {
+  if (state === "play") pauseMenu();
+};
+window.oncontextmenu = (e) => e.preventDefault();
+cv.onmousedown = (e) => {
+  if (state !== "play" || dead) return;
+  if (!locked) lock();
+  if (e.button === 0) fire = true;
+  if (e.button === 2) zoom = true;
+};
+window.onmouseup = (e) => {
+  if (e.button === 0) fire = false;
+  if (e.button === 2) zoom = false;
+};
+window.onmousemove = (e) => {
+  if (state !== "play" || dead || (!locked && !e.buttons)) return;
+  let s = (0.0021 * opt.sense) / mix(1, kit[gunId][6], ads);
+  yaw -= e.movementX * s;
+  pitch = clamp(pitch - e.movementY * s, -1.49, 1.49);
+  sway = clamp(sway - e.movementX * 0.00054, -0.027, 0.027);
+};
+window.onwheel = (e) => {
+  if (state === "play" && !dead) change((gunId + (e.deltaY > 0 ? 1 : 4)) % 5);
+};
+window.onkeyup = (e) => keys.delete(e.code);
+window.onkeydown = (e) => {
+  let k = e.code;
+  if (e.repeat) return;
+  if (state !== "play") {
+    if (k === "Escape" && !$("dialog").hidden && state !== "pause")
+      $("back").click();
+    return;
+  }
+  if (k === "Escape" || k === "KeyP") {
+    pauseMenu();
+    return;
+  }
+  if (dead) return;
+  keys.add(k);
+  if (k === "Space" && ground) {
+    vel.y = 8.42;
+    ground = false;
+    sound("dash");
+  }
+  if (k.startsWith("Shift") && dash <= 0) {
+    let x = +keys.has("KeyD") - keys.has("KeyA"),
+      z = +keys.has("KeyS") - keys.has("KeyW");
+    let v = new V(x, 0, x || z ? z : -1)
+      .normalize()
+      .applyAxisAngle(new V(0, 1, 0), yaw);
+    vel.x = v.x * 24;
+    vel.z = v.z * 24;
+    dashTime = 0.141;
+    dash = 3.3;
+    sound("dash");
+  }
+  if (k === "KeyQ" && scan <= 0) {
+    scan = 12;
+    sight = 4.5;
+    sound("ui");
+  }
+  if (k === "KeyE") launch();
+  if (k === "KeyR") charge();
+  if (/^Digit[1-5]$/.test(k)) change(+k.slice(-1) - 1);
+};
+let last = performance.now(),
+  counter = 0,
+  stamp = last;
+function loop(now) {
+  let dt = clamp((now - last) / 1000, 0.00001, 0.08);
+  last = now;
+  clock += dt;
+  for (let rotor of rotors) rotor.rotation.z += dt * 0.293;
+  if (state === "home") drawLobby();
+  else if (state === "play") {
+    for (
+      let remaining = dt;
+      remaining > 0 && state === "play";
+      remaining -= 1 / 90
+    )
+      step(Math.min(1 / 90, remaining));
+    drawMatch();
+  }
+  counter++;
+  if (now - stamp > 700) {
+    $("stats").textContent = opt.fps
+      ? Math.round((counter * 1000) / (now - stamp)) + " FPS"
+      : "";
+    counter = 0;
+    stamp = now;
+  }
+  requestAnimationFrame(loop);
+}
+leave();
+loop(last);
+$("boot").hidden = true;

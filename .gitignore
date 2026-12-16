@@ -1,0 +1,7 @@
+node_modules/
+Play.html
+*.jpg
+*.tmp
+test.cjs
+*.txt
+

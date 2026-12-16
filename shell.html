@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sunbreak • Sol Station</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /*CSS*/
+    </style>
+  </head>
+  <body>
+    <canvas id="world"></canvas>
+    <div id="home">
+      <header>
+        <svg viewBox="0 0 60 44" width="54" fill="currentColor">
+          <path
+            d="M1 20 23 2h30L31 20h-9L37 7H25L10 20zm58 4L37 42H7l22-18h9L23 37h12l15-13z"
+          />
+        </svg>
+        SUNBREAK
+        <div class="sp"></div>
+        <button id="settings">Settings</button
+        ><button id="help">Controls</button
+        ><button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
+      </header>
+      <section id="menu">
+        <div class="tag"><i></i>SOL STATION &nbsp; / &nbsp; 01</div>
+        <h1>SUN<span>BREAK</span></h1>
+        <div id="modes"></div>
+        <div id="explain"></div>
+        <div class="line">
+          Bot level
+          <div id="diff"></div>
+        </div>
+        <div class="line">
+          Suit finish
+          <div id="dyes"></div>
+        </div>
+        <div class="buttons">
+          <button id="start" class="go">Deploy <b>»</b></button
+          ><button id="gear">Armory</button>
+        </div>
+      </section>
+      <div id="heroTag">
+        <small>01 &nbsp; // &nbsp; PILOT</small><strong>VEGA</strong
+        ><span id="finish"></span>
+      </div>
+    </div>
+    <div id="hud" hidden>
+      <div id="tint"></div>
+      <div id="scope" hidden><div></div></div>
+      <canvas id="radar" width="336" height="336"></canvas>
+      <div id="feed"></div>
+      <div id="board">
+        <b id="ally">0</b>
+        <div><small id="mode"></small><strong id="time"></strong></div>
+        <b id="rival">0</b>
+      </div>
+      <div id="status"></div>
+      <div id="pin"></div>
+      <div id="scans"></div>
+      <div id="cross"><i></i><i></i><i></i><i></i></div>
+      <div id="hit">×</div>
+      <div id="notice"></div>
+      <div id="kill"></div>
+      <footer>
+        <div id="health">
+          <strong id="hp"></strong><small> / 150</small>
+          <div><i id="life"></i></div>
+        </div>
+        <div class="sp"></div>
+        <div id="powers"></div>
+        <div class="sp"></div>
+        <div id="ammo"></div>
+      </footer>
+      <div id="respawn" hidden></div>
+    </div>
+    <div id="dialog" hidden><article id="panel"></article></div>
+    <div id="stats"></div>
+    <div id="boot">Loading Sol Station…</div>
+    <script>
+      /*GAME*/
+    </script>
+  </body>
+</html>
