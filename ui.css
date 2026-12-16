@@ -947,3 +947,80 @@ body {
 #posture:empty {
   display: none;
 }
+
+#locker {
+  max-height: 84vh;
+  top: 55%;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 6px;
+}
+#locker h2 {
+  font-size: clamp(40px, 8vh, 73px);
+  margin: 6px 0;
+}
+#locker p {
+  margin: 7px 0;
+}
+#locker .smallPrint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b4c1cc;
+}
+#lockerBack {
+  margin-top: 6px;
+}
+#poses {
+  margin: 12px 0;
+}
+#locker button {
+  padding: 10px 9px;
+}
+.pictureRow,
+#faceTools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+  justify-content: space-between;
+}
+.pictureRow button,
+#faceTools input {
+  flex: 1;
+}
+#faceTools input {
+  max-width: 63%;
+}
+#faceTools label {
+  font-size: 13px;
+}
+#forgetFace {
+  width: 100%;
+  font-size: 11px;
+  color: #ffb49e;
+}
+@media (max-height: 735px) {
+  #locker button {
+    font-size: 11px;
+    padding: 7px;
+  }
+  #locker .line {
+    padding: 7px 0;
+  }
+  #locker .tag {
+    display: none;
+  }
+}
+
+#identity {
+  width: 62px;
+  height: 62px;
+  background: linear-gradient(130deg, #202a32eb, #586064ba);
+  border-bottom: 3px solid var(--acid);
+  clip-path: polygon(0 0, 100% 0, 100% 83%, 85% 100%, 0 100%);
+}
+@media (max-width: 960px) {
+  #identity {
+    display: none;
+  }
+}

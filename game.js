@@ -1,3 +1,6 @@
+import { fitPhoto, wearPhoto, disposePhoto } from "./portrait";
+let portraitFace = null,
+  closePortrait = false;
 import { pilot, pose } from "./runner";
 import { bladeGlove, rig, animate } from "./motion";
 import { environment } from "./surface";
@@ -173,6 +176,7 @@ function resize() {
     bodyPanel ? 1.07 : 1.397,
     bodyPanel ? (showAction === 3 ? 5.83 : 4.11) : 1.99,
   );
+  if (bodyPanel && closePortrait) portrait.position.set(0, 1.555, 0.944);
   portrait.setViewOffset(w, h, -w * (bodyPanel ? 0.115 : 0.184), 0, w, h);
 }
 window.onresize = resize;
@@ -190,6 +194,7 @@ function release(o) {
   o?.removeFromParent();
 }
 function paint() {
+  portraitFace?.removeFromParent();
   release(hero?.root);
   release(legsRig?.root);
   legsRig = pilot(map, skins[opt.skin], false, 0);
@@ -207,6 +212,7 @@ function paint() {
     opt.optics[opt.gear],
   );
   hero.root.rotation.y = -0.31;
+  wearPhoto(hero.head, portraitFace);
   for (let g of equip) release(g);
   equip = kit.map((_, i) => {
     let g = gun(i, gearSkin(i), true, opt.optics[i]);
@@ -518,6 +524,13 @@ function drawLobby(lobbyStep) {
       0,
     );
   } else pose(hero, lobbyStep, clock, 0, 0, 0);
+  if (portraitFace) {
+    const blink = clock % 4.17;
+    portraitFace.morphTargetInfluences[0] = Math.max(
+      0,
+      1 - Math.abs(blink - 0.18) / 0.092,
+    );
+  }
   renderer.render(lobby, portrait);
   if (model) {
     let w = $("display").clientWidth,
@@ -1700,7 +1713,38 @@ function resume() {
   fire = zoom = false;
   lock();
 }
+// Capture the fitted 3D pilot in the lobby lighting once per match.
+function badge() {
+  const canvas = $("identity");
+  canvas.hidden = !portraitFace;
+  if (!portraitFace) return;
+  const clone = new T.Group();
+  for (const child of hero.head.children) clone.add(child.clone());
+  clone.scale.copy(hero.head.scale);
+  clone.position.set(0, -0.018, 0);
+  clone.rotation.set(0.016, -0.213, 0);
+  const camera = new T.PerspectiveCamera(31, 1, 0.01, 4);
+  camera.position.z = 0.736;
+  hero.root.visible = false;
+  studio.visible = false;
+  lobby.background = null;
+  clone.traverse((part) => {
+    if (part.morphTargetInfluences) part.morphTargetInfluences.fill(0);
+  });
+  lobby.add(clone);
+  renderer.setViewport(0, 0, 160, 160);
+  renderer.clear();
+  renderer.render(lobby, camera);
+  const size = Math.round(160 * renderer.getPixelRatio());
+  canvas
+    .getContext("2d")
+    .drawImage(cv, 0, cv.height - size, size, size, 0, 0, 160, 160);
+  clone.removeFromParent();
+  hero.root.visible = true;
+  renderer.setViewport(0, 0, innerWidth, innerHeight);
+}
 function start() {
+  badge();
   drills = false;
   elapsed =
     score =
@@ -1874,7 +1918,68 @@ window.onkeydown = (e) => {
   if (/^Digit[0-9]$/.test(k)) change((+k.slice(-1) + 9) % 10);
   if (k === "Minus" || k === "Equal") change(k === "Minus" ? 10 : 11);
 };
+const privacyNote = $("fitNote").textContent;
+function closeView(on) {
+  closePortrait = on;
+  $("headshot").textContent = on ? "Full body" : "Close-up";
+  showAngle = on ? 0.128 : -0.51;
+  if (on) {
+    showAction = 0;
+    updatePoses();
+  }
+  resize();
+}
+$("headshot").onclick = () => closeView(!closePortrait);
+$("chooseFace").onclick = () => $("localImage").click();
+function adjustPhoto() {
+  if (!portraitFace) return;
+  portraitFace.scale.set(
+    +$("faceWidth").value / 100,
+    1,
+    +$("faceDepth").value / 100,
+  );
+  portraitFace.position.z = 0.049 + 0.07 * (1 - portraitFace.scale.z);
+}
+$("faceWidth").oninput = $("faceDepth").oninput = adjustPhoto;
+function applyPhoto(face) {
+  disposePhoto(portraitFace);
+  portraitFace = face;
+  $("identity").width = 160;
+  $("identity").hidden = true;
+  wearPhoto(hero.head, face);
+  $("faceWidth").value = $("faceDepth").value = 100;
+  $("faceTools").hidden = !face;
+  $("chooseFace").textContent = face ? "Replace photo" : "Use a photo";
+  $("fitNote").textContent = face
+    ? "Fitted locally to Vega. Remove the photo or reload to clear it."
+    : privacyNote;
+  if (bodyPanel) closeView(true);
+}
+let ticket = 0;
+$("forgetFace").onclick = () => {
+  ticket++;
+  applyPhoto(null);
+};
+$("localImage").onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const id = ++ticket;
+  $("fitNote").textContent = "Fitting a 3D face on this device…";
+  $("chooseFace").disabled = true;
+  try {
+    const face = await fitPhoto(file);
+    if (id === ticket) applyPhoto(face);
+    else disposePhoto(face);
+  } catch (err) {
+    if (id === ticket) $("fitNote").textContent = err.message;
+  } finally {
+    $("chooseFace").disabled = false;
+  }
+};
 function wardrobe(open) {
+  closePortrait = false;
+  $("headshot").textContent = "Close-up";
   bodyPanel = open;
   $("menu").hidden = $("heroTag").hidden = open;
   $("locker").hidden = !open;
@@ -1900,6 +2005,7 @@ function updatePoses() {
     b.textContent = label;
     b.classList.toggle("on", i === showAction);
     b.onclick = () => {
+      if (closePortrait) closeView(false);
       showAction = i;
       updatePoses();
       resize();

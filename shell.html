@@ -49,6 +49,39 @@
         <p>Drag the character to rotate</p>
         <div id="poses"></div>
         <div class="line" id="lockerDyes">Suit finish</div>
+        <input
+          id="localImage"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+        />
+        <div class="pictureRow">
+          <button class="go" id="chooseFace">Use a photo</button>
+          <button id="headshot">Close-up</button>
+        </div>
+        <div id="faceTools" hidden>
+          <label
+            >Face width<input
+              id="faceWidth"
+              type="range"
+              min="88"
+              max="110"
+              value="100"
+          /></label>
+          <label
+            >Depth<input
+              id="faceDepth"
+              type="range"
+              min="70"
+              max="130"
+              value="100"
+          /></label>
+          <button id="forgetFace">Remove photo</button>
+        </div>
+        <p class="smallPrint" id="fitNote" role="status">
+          Use a clear front view of yourself or someone who agrees. Photos stay
+          on this device until you remove them or reload.
+        </p>
         <button id="lockerBack">‹ Main menu</button>
       </section>
       <div id="heroTag">
@@ -74,6 +107,7 @@
       <div id="notice"></div>
       <div id="kill"></div>
       <footer>
+        <canvas id="identity" width="160" height="160" hidden></canvas>
         <div id="health">
           <small id="posture"></small> <strong id="hp"></strong
           ><small> / 150</small>

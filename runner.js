@@ -85,8 +85,10 @@ function helmet(p, c, b, hero) {
         0.003,
       );
   bake(hood, false, cloth);
-  const hat = group(p);
-  shell(
+  const hat = group(p),
+    mask = group(p);
+  p.userData.helmet = { hood, mask };
+  const crown = shell(
     hat,
     c,
     [
@@ -101,6 +103,19 @@ function helmet(p, c, b, hero) {
     ],
     28,
   );
+  const lower = crown.geometry.attributes.position;
+  for (let i = 0; i < 56; i++) {
+    const v = i < 28 ? -0.026 : 0.04;
+    lower.setY(
+      i,
+      T.MathUtils.lerp(
+        v,
+        i < 28 ? 0.061 : 0.068,
+        T.MathUtils.smoothstep(lower.getZ(i), 0.018, 0.068),
+      ),
+    );
+  }
+  crown.geometry.computeVertexNormals();
   shell(
     hat,
     ink,
@@ -132,21 +147,21 @@ function helmet(p, c, b, hero) {
     for (let j = 0; j < 3; j++)
       box(hat, ink, i * 0.162, -0.037 + j * 0.015, -0.013, 0.006, 0.005, 0.043);
     bar(
-      hat,
+      mask,
       ink,
       new V(i * 0.11, 0.079, -0.086),
       new V(i * 0.142, 0.005, -0.036),
       0.008,
     );
     bar(
-      hat,
+      mask,
       b,
       new V(i * 0.102, -0.018, 0.049),
       new V(i * 0.05, -0.114, 0.105),
       0.011,
     );
     box(
-      hat,
+      mask,
       black,
       i * 0.058,
       0.019,
@@ -164,21 +179,21 @@ function helmet(p, c, b, hero) {
       0.006,
     );
   }
-  bar(hat, ink, new V(-0.144, -0.035, 0), new V(-0.137, -0.087, 0.121), 0.005);
+  bar(mask, ink, new V(-0.144, -0.035, 0), new V(-0.137, -0.087, 0.121), 0.005);
   bar(
-    hat,
+    mask,
     ink,
     new V(-0.137, -0.087, 0.121),
     new V(-0.049, -0.085, 0.159),
     0.005,
   );
-  box(hat, carbon, -0.041, -0.085, 0.157, 0.052, 0.021, 0.022, 0.008);
+  box(mask, carbon, -0.041, -0.085, 0.157, 0.052, 0.021, 0.022, 0.008);
   for (let i of [-1, 1]) {
     contour(
       hat,
       ink,
       [
-        [i * 0.087, 0.045, 0.103, 0.004],
+        [i * 0.092, 0.071, 0.108, 0.004],
         [i * 0.109, 0.116, 0.01, 0.006],
         [i * 0.088, 0.102, -0.109, 0.005],
         [i * 0.087, 0.041, -0.148, 0.004],
@@ -221,6 +236,7 @@ function helmet(p, c, b, hero) {
       16,
     ).rotation.z = PI / 2;
   }
+  bake(mask);
   bake(hat);
   const visor = new T.MeshStandardMaterial({
     color: 0x694827,
@@ -234,14 +250,14 @@ function helmet(p, c, b, hero) {
   );
   lens.position.set(0, 0.02, 0.011);
   lens.rotation.x = -0.085;
-  p.add(lens);
+  mask.add(lens);
   for (let y of [-0.014, 0.054]) {
     const edge = new T.Mesh(
       new T.CylinderGeometry(0.161, 0.16, 0.009, 32, 1, true, -0.91, 1.82),
       new T.MeshStandardMaterial({ color: ink }),
     );
     edge.position.set(0, y, 0.011);
-    p.add(edge);
+    mask.add(edge);
   }
 }
 function jacket(p, c, b, hero) {

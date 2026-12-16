@@ -41,15 +41,38 @@ fs.writeFileSync(
     .replace("/*CSS*/", () => fonts + read("ui.css"))
     .replace("/*GAME*/", () => js.replace(/<\/script/gi, "<\\/script")),
 );
-console.log("Built Play.html", fs.statSync("Play.html").size);
 
-const credits = [
-  "three",
-  "@fontsource/barlow-condensed",
-  "@fontsource/space-grotesk",
-]
-  .map((key) => read("node_modules/" + key + "/LICENSE"))
-  .join("\n\n");
+const credits =
+  ["three", "@fontsource/barlow-condensed", "@fontsource/space-grotesk"]
+    .map((key) => read("node_modules/" + key + "/LICENSE"))
+    .join("\n\n") +
+  "\nMediaPipe Tasks Vision and Face Landmarker, Google LLC. Packaged for offline use.\n" +
+  read("assets/MediaPipe-LICENSE");
 fs.appendFileSync("Play.html", "\n<!--\n" + credits + "\n-->\n");
 fs.mkdirSync("docs", { recursive: true });
 fs.copyFileSync("Play.html", "docs/index.html");
+
+const pack = (p) =>
+  require("node:zlib")
+    .gzipSync(fs.readFileSync(p), { level: 7 })
+    .toString("base64");
+const path = "node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal";
+const data =
+  "window.pilotModel=" +
+  JSON.stringify([
+    pack(path + ".js"),
+    pack(path + ".wasm"),
+    pack("assets/face_landmarker.task"),
+  ]) +
+  ";";
+fs.writeFileSync("docs/portrait-data.js", data);
+fs.writeFileSync(
+  "Play.html",
+  read("Play.html").replace(
+    "<script>",
+    () => "<script>" + data + "</script><script>",
+  ),
+);
+
+for (const f of ["Play.html", "docs/index.html", "docs/portrait-data.js"])
+  console.log("Built", f, fs.statSync(f).size);
