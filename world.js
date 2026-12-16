@@ -239,6 +239,68 @@ export function arena(s) {
           0.51,
           0.05,
         );
+      // Service runs and brackets follow the exterior corner.
+      const conduit = -u * 0.436;
+      for (let i = 0; i < 2; i++) {
+        const px = conduit + i * 0.139;
+        cyl(
+          q,
+          i ? stone : carbon,
+          px,
+          h * 0.427,
+          v * 0.5 + 0.092,
+          0.046,
+          0.046,
+          h * 0.84,
+          9,
+        );
+        for (let j = 0; j < 5; j++)
+          cyl(
+            q,
+            i ? carbon : stone,
+            px,
+            (j + 0.37) * h * 0.176,
+            v * 0.5 + 0.092,
+            0.058,
+            0.058,
+            0.088,
+            9,
+          );
+      }
+      for (let j = 0; j < 3; j++)
+        box(
+          q,
+          ink,
+          conduit + 0.066,
+          (j + 0.37) * h * 0.29,
+          v * 0.5 + 0.089,
+          0.286,
+          0.046,
+          0.134,
+        );
+      box(
+        q,
+        carbon,
+        conduit + 0.055,
+        1.42,
+        v * 0.5 + 0.105,
+        0.317,
+        0.52,
+        0.207,
+      );
+      box(q, stone, conduit + 0.055, 1.43, v * 0.5 + 0.212, 0.265, 0.46, 0.018);
+      box(q, gold, conduit + 0.055, 1.48, v * 0.5 + 0.224, 0.16, 0.057, 0.012);
+      for (let j = 0; j < 4; j++)
+        box(
+          q,
+          ink,
+          conduit + 0.055,
+          1.32 + 0.024 * j,
+          v * 0.5 + 0.224,
+          0.134,
+          0.012,
+          0.01,
+        );
       box(q, ink, u * 0.18, 1.33, v / 2 + 0.025, u * 0.33, 2.64, 0.11);
       box(q, stone, u * 0.18, 1.23, v / 2 + 0.081, u * 0.29, 2.45, 0.04);
       for (let j = 0; j < 9; j++)
@@ -346,6 +408,72 @@ export function arena(s) {
         0.08,
       );
   }
+  // One atlas and one draw for all cargo decals. Keep wear on the paint,
+  // leaving the engineering labels readable at arm's length.
+  const sheet = document.createElement("canvas");
+  sheet.width = 1024;
+  sheet.height = 1024;
+  const paint = sheet.getContext("2d");
+  for (let row = 0; row < 4; row++) {
+    paint.save();
+    paint.translate(0, row * 256);
+    paint.fillStyle = "#191f22";
+    paint.fillRect(4, 10, 1016, 236);
+    paint.fillStyle = ["#d7d5c1", "#eab356", "#d7d5c1", "#b8c7c8"][row];
+    paint.fillRect(17, 22, 298, 212);
+    paint.fillRect(330, 22, 675, 49);
+    paint.fillStyle = "#191f22";
+    paint.font = "900 165px Arial";
+    paint.fillText(["A7", "B2", "F1", "S4"][row], 41, 184);
+    paint.font = "bold 35px monospace";
+    paint.fillText("SOL  /  TRANSPORT     " + (317 + row * 13) + "-K", 344, 58);
+    paint.fillStyle = "#d2d2c4";
+    paint.font = "bold 63px Arial";
+    paint.fillText(
+      ["POWER MODULE", "HYDRAULICS", "SOLAR ARRAY", "SERVICE UNIT"][row],
+      335,
+      150,
+      640,
+    );
+    for (let x = 340; x < 797; x += 5 + Math.floor(rand() * 9))
+      paint.fillRect(x, 173, 1 + rand() * 6, 50);
+    for (let j = 0; j < 5; j++) {
+      paint.beginPath();
+      let x = 826 + j * 34;
+      paint.moveTo(x, 225);
+      paint.lineTo(x + 24, 169);
+      paint.lineTo(x + 44, 169);
+      paint.lineTo(x + 20, 225);
+      paint.fill();
+    }
+    paint.globalCompositeOperation = "destination-out";
+    for (let j = 0; j < 1100; j++)
+      paint.fillRect(rand() * 1024, rand() * 256, rand() * 6, rand() * 4);
+    paint.restore();
+  }
+  const atlas = new T.CanvasTexture(sheet);
+  atlas.colorSpace = T.SRGBColorSpace;
+  atlas.anisotropy = 8;
+  const tags = [],
+    texcoords = [];
+  const tag = (q, x, y, z, row, width) => {
+    q.updateWorldMatrix(true, false);
+    for (const [u, v] of [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [1, 1],
+      [0, 1],
+      [0, 0],
+    ]) {
+      tags.push(
+        ...new V(x + (u - 0.5) * width, y + (v - 0.5) * width * 0.25, z)
+          .applyMatrix4(q.matrixWorld)
+          .toArray(),
+      );
+      texcoords.push(u, (3 - row + v) / 4);
+    }
+  };
   function crate(x, z, w, d, h, c) {
     wall(x, z, w, d, h);
     let p = group(geo, x, 0, z);
@@ -391,17 +519,63 @@ export function arena(s) {
       q.rotation.y = (a * PI) / 2;
       box(q, carbon, 0, h * 0.48, v / 2, u - 0.55, h * 0.65, 0.022);
       box(q, c, 0, h * 0.48, v / 2 + 0.021, u - 0.68, h * 0.57, 0.029);
-      for (let j = -1; j <= 1; j++)
+      const face = v * 0.5 + 0.048;
+      for (let j = -3; j <= 3; j++) {
+        const cx = (j * (u - 0.9)) / 7;
+        box(q, ink, cx, 0.485 * h, face - 0.011, 0.08, 0.493 * h, 0.017);
+        box(q, c, cx + 0.018, 0.485 * h, face, 0.079, 0.49 * h, 0.021);
+      }
+      const width = Math.min(1.04, u * 0.39);
+      box(
+        q,
+        carbon,
+        0,
+        h * 0.488,
+        face + 0.022,
+        width + 0.069,
+        width * 0.25 + 0.069,
+        0.041,
+      );
+      tag(
+        q,
+        0,
+        h * 0.488,
+        face + 0.044,
+        (Math.floor(Math.abs(z)) + a) % 4,
+        width,
+      );
+      for (let side of [-1, 1]) {
         box(
           q,
-          white,
-          j * 0.185,
-          h * 0.49,
-          v / 2 + 0.046,
-          0.104,
-          0.37,
-          0.034,
-        ).rotation.z = -0.46;
+          stone,
+          side * (u * 0.5 - 0.413),
+          h - 0.23,
+          face + 0.004,
+          0.155,
+          0.29,
+          0.053,
+        );
+        box(
+          q,
+          ink,
+          side * (u * 0.5 - 0.413),
+          h - 0.21,
+          face + 0.033,
+          0.089,
+          0.124,
+          0.027,
+        );
+        box(
+          q,
+          gold,
+          side * (u * 0.5 - 0.413),
+          h - 0.25,
+          face + 0.048,
+          0.061,
+          0.025,
+          0.012,
+        );
+      }
       box(q, ice, 0, h - 0.18, v / 2 + 0.021, 0.5, 0.07, 0.03);
       for (let i of [-1, 1]) {
         box(
@@ -440,6 +614,64 @@ export function arena(s) {
     crate(i * 16.8, i * 13, 3.4, 2.5, 2.1, teal);
     crate(i * 2, -i * 12, 2.5, 2.6, 1.37, clay);
     crate(i * 11.2, i * 10.2, 2.25, 2.6, 2.06, gold);
+    // Paired loading platforms, one jump per elevation change.
+    const deck = (x, z, w, d, h) => {
+      wall(x, z, w, d, h);
+      const p = group(geo, x, 0, z);
+      box(p, carbon, 0, h * 0.48, 0, w - 0.12, h * 0.96, d - 0.12);
+      for (let j = -3; j <= 3; j++) {
+        box(p, 0x373f43, j * 0.245, h * 0.408, 0, 0.202, h * 0.659, d - 0.116);
+        box(p, ink, j * 0.245, h * 0.41, 0, 0.126, h * 0.481, d - 0.091);
+      }
+      for (let k of [-1, 1])
+        box(p, stone, k * w * 0.438, h * 0.46, 0, 0.129, h * 0.888, d - 0.042);
+      box(p, stone, 0, h - 0.089, 0, w, 0.174, d);
+      for (let side of [-1, 1]) {
+        box(p, gold, 0, h - 0.103, side * (d * 0.5 + 0.001), w, 0.105, 0.018);
+        box(p, gold, side * (w * 0.5 + 0.001), h - 0.103, 0, 0.018, 0.105, d);
+        for (let j = -1; j <= 1; j++) {
+          box(
+            p,
+            white,
+            j * 0.214,
+            h * 0.52,
+            side * (d / 2 - 0.049),
+            0.112,
+            0.26,
+            0.022,
+          ).rotation.z = 0.54;
+          box(
+            p,
+            ink,
+            side * (w * 0.5 - 0.035),
+            h * 0.47,
+            j * d * 0.33,
+            0.069,
+            h * 0.91,
+            0.13,
+          );
+        }
+        for (let j = 0; j < 5; j++) {
+          box(
+            p,
+            ink,
+            (j - 2) * 0.33,
+            h + 0.003,
+            side * (d * 0.5 - 0.11),
+            0.174,
+            0.01,
+            0.151,
+          ).rotation.y = 0.52;
+        }
+      }
+      for (let k = -3; k <= 3; k++)
+        box(p, ink, k * 0.225, h + 0.003, 0, 0.034, 0.008, d * 0.53);
+    };
+    deck(i * 2.72, i * 12.64, 2.22, 2.3, 0.88);
+    deck(i * 3.66, i * 9.56, 2.34, 2.77, 1.94);
+    deck(i * 3.91, i * 6.39, 2.22, 2.46, 2.91);
+    deck(i * 13.93, i * 2.03, 2.05, 2.13, 1.86);
+    deck(i * 17.5, i * 4.37, 2.47, 1.84, 1.01);
     for (let j = 0; j < 18; j++) {
       let v = (k) =>
         new V(
@@ -465,6 +697,16 @@ export function arena(s) {
     box(arch, white, 0, 6.4, 0, 9.42, 0.24, 1.47);
     label(s, "SOL", 0, 5.62, i * 20.995, 3, 1.55, i === 1 ? PI : 0);
   }
+  const markings = new T.BufferGeometry();
+  markings.setAttribute("position", new T.Float32BufferAttribute(tags, 3));
+  markings.setAttribute("uv", new T.Float32BufferAttribute(texcoords, 2));
+  markings.computeVertexNormals();
+  const stickers = new T.Mesh(
+    markings,
+    new T.MeshStandardMaterial({ map: atlas, alphaTest: 0.4, roughness: 0.66 }),
+  );
+  stickers.receiveShadow = true;
+  s.add(stickers);
   bake(geo, true, slab);
   bake(props, true, slab);
   for (let [i, [x, z]] of zones.entries()) {

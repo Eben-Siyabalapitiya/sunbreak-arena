@@ -1,6 +1,8 @@
 import * as T from "three";
 import {
   V,
+  contour,
+  isBlade,
   box,
   ball,
   cyl,
@@ -16,11 +18,11 @@ import {
   carbon,
   ice,
 } from "./art";
-import { cloth, metal } from "./surface";
+import { cloth, metal, ripstop } from "./surface";
 const { sin, cos, abs, sqrt, max, min } = Math,
   up = new V(0, 1, 0),
   down = new V(0, -1, 0);
-const suit = 0x383933,
+const suit = 0x54554e,
   straps = 0x282922,
   web = 0x6a634e,
   hem = 0x807765;
@@ -171,6 +173,54 @@ function helmet(p, c, b, hero) {
     0.005,
   );
   box(hat, carbon, -0.041, -0.085, 0.157, 0.052, 0.021, 0.022, 0.008);
+  for (let i of [-1, 1]) {
+    contour(
+      hat,
+      ink,
+      [
+        [i * 0.087, 0.045, 0.103, 0.004],
+        [i * 0.109, 0.116, 0.01, 0.006],
+        [i * 0.088, 0.102, -0.109, 0.005],
+        [i * 0.087, 0.041, -0.148, 0.004],
+      ],
+      10,
+      6,
+    );
+    for (let k = 0; k < 4; k++)
+      box(
+        hat,
+        b,
+        i * 0.136,
+        0.051,
+        -0.07 + k * 0.023,
+        0.013,
+        0.022,
+        0.016,
+        0.004,
+      );
+    cyl(
+      hat,
+      carbon,
+      i * 0.16,
+      -0.019,
+      -0.015,
+      0.031,
+      0.031,
+      0.013,
+      16,
+    ).rotation.z = PI / 2;
+    cyl(
+      hat,
+      ink,
+      i * 0.168,
+      -0.019,
+      -0.015,
+      0.022,
+      0.022,
+      0.007,
+      16,
+    ).rotation.z = PI / 2;
+  }
   bake(hat);
   const visor = new T.MeshStandardMaterial({
     color: 0x694827,
@@ -196,7 +246,7 @@ function helmet(p, c, b, hero) {
 }
 function jacket(p, c, b, hero) {
   const torso = group(p);
-  ball(torso, 0x464339, 0, 0.475, 0.026, 0.156, 0.1, 0.147, 3);
+  ball(torso, 0x464339, 0, 0.476, 0.022, 0.133, 0.083, 0.123, 3);
   shell(
     torso,
     c,
@@ -223,6 +273,16 @@ function jacket(p, c, b, hero) {
       ],
       24,
     ).rotation.z = 0.08 * sin(j * 6.9);
+  shell(
+    torso,
+    0x414237,
+    [
+      [0.488, 0.135, 0.13, 0.02],
+      [0.547, 0.12, 0.116, 0.02],
+      [0.568, 0.088, 0.096, 0.023],
+    ],
+    24,
+  );
   shell(torso, ink, [
     [-0.01, 0.179, 0.135],
     [0.064, 0.176, 0.137],
@@ -304,29 +364,78 @@ function jacket(p, c, b, hero) {
   for (let j = -1; j <= 1; j++)
     box(torso, b, j * 0.025, 0.364, 0.191, 0.014, 0.029, 0.003).rotation.z =
       -0.38;
+  for (let s of [-1, 1]) {
+    for (let j = 0; j < 5; j++)
+      box(torso, ink, s * 0.159, 0.29 + j * 0.018, 0.162, 0.049, 0.005, 0.012);
+    box(torso, ink, s * 0.165, 0.132, 0.117, 0.052, 0.093, 0.067, 0.008);
+    box(torso, hem, s * 0.165, 0.156, 0.151, 0.036, 0.021, 0.012);
+  }
+  contour(
+    torso,
+    black,
+    [
+      [-0.16, 0.462, -0.012, 0.007],
+      [-0.196, 0.426, 0.104, 0.006],
+      [-0.186, 0.365, 0.177, 0.006],
+      [-0.173, 0.32, 0.182, 0.006],
+      [-0.097, 0.302, 0.168, 0.007],
+    ],
+    16,
+    7,
+  );
   bake(torso, false, cloth);
 }
 function limb(p, length, r, c, upper, arm, side) {
   const obj = group(p),
     fabric = group(obj);
-  shell(fabric, c, [
-    [-length - 0.009, 0.54 * r, 0.53 * r],
-    [-length * 0.94, 0.78 * r, 0.72 * r],
-    [-length * 0.82, 0.8 * r, 0.77 * r],
-    [-length * 0.63, 0.94 * r, 0.97 * r],
-    [-length * 0.38, r, r],
-    [-0.016, 0.92 * r, 0.95 * r],
-    [r * 0.63, 0.71 * r, 0.67 * r],
-    [r, 0.07 * r, 0.08 * r],
+  const profile = upper
+    ? [
+        0.68, 0.77, 0.78, 0.79, 0.83, 0.94, 0.97, 0.99, 1, 0.97, 0.96, 0.87,
+        0.64, 0.07,
+      ]
+    : [
+        0.72, 0.69, 0.71, 0.79, 0.89, 0.98, 1, 0.986, 0.915, 0.83, 0.86, 0.82,
+        0.63, 0.08,
+      ];
+  const segments = arm ? 18 : 22;
+  const layers = profile.map((w, j) => [
+    j < 11 ? length * (j / 11 - 1) - 0.007 : (j - 11) * r * 0.4,
+    w * r * (arm ? 0.95 : 0.93),
+    w * r * (arm ? 1 : 1.09),
+    !arm && !upper ? -Math.sin((j / 13) * PI) * 0.021 : 0,
   ]);
-  for (let i = 0; i < 4; i++) {
-    const h = -length * (0.31 + i * 0.145),
-      w = r * (1.018 - i * 0.032);
-    shell(fabric, c, [
-      [h - 0.032, w * 0.86, w * 0.87],
-      [h - 0.014, w, w],
-      [h, w * 0.97, w * 0.94],
-    ]).rotation.z = 0.089 * sin(3 * i + side);
+  const garment = shell(fabric, c, layers, segments);
+  const pos = garment.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const a = ((i % segments) * PI * 2) / segments,
+      t = Math.floor(i / segments) / 13;
+    let f =
+      1 +
+      0.03 * Math.cos(a * 6 + t * 7) +
+      0.044 * Math.sin(t * 47 + Math.cos(a * 3 + side) * 2 + 0.3 * side);
+    pos.setXYZ(
+      i,
+      pos.getX(i) * f,
+      pos.getY(i) + r * 0.069 * sin(a * 3.4 + t * 7),
+      pos.getZ(i) * f,
+    );
+  }
+  garment.geometry.computeVertexNormals();
+  ball(fabric, c, 0, -length + 0.016, 0, r * 0.72, r * 0.69, r * 0.77, 1);
+  for (let i = 0; i < 3; i++) {
+    const t = 0.32 + i * 0.093;
+    contour(
+      fabric,
+      c,
+      [
+        [-0.65 * r, -length * t, r * 0.47, 0.002],
+        [-0.31 * r, -length * t - 0.013, 0.824 * r, 0.008],
+        [0.42 * r, -length * t - 0.024, r * 0.78, 0.006],
+        [0.77 * r, -length * t - 0.028, 0.33 * r, 0.001],
+      ],
+      8,
+      5,
+    );
   }
   if (upper) {
     cyl(
@@ -364,28 +473,96 @@ function limb(p, length, r, c, upper, arm, side) {
     );
   } else {
     cyl(fabric, straps, 0, -length + 0.048, 0, r * 0.83, r * 0.82, 0.05, 16);
-    if (!arm)
-      box(fabric, 0x464740, 0, -0.02, 0.059, 0.133, 0.137, 0.067, 0.022);
+    if (!arm) {
+      for (let h of [-0.039, -0.119])
+        cyl(fabric, straps, 0, h, 0, 0.079, 0.082, 0.026, 16);
+      box(fabric, ink, 0, -0.04, 0.061, 0.127, 0.167, 0.046, 0.021);
+      ball(fabric, 0x58574c, 0, -0.032, 0.076, 0.066, 0.076, 0.036, 2);
+      for (let j = -1; j <= 1; j++)
+        box(
+          fabric,
+          carbon,
+          0,
+          -0.043 + j * 0.026,
+          0.108,
+          0.062,
+          0.009,
+          0.007,
+          0.003,
+        );
+    } else {
+      cyl(fabric, ink, 0, -length + 0.033, 0, r * 0.95, r * 0.84, 0.066, 18);
+      box(
+        fabric,
+        web,
+        side * 0.059,
+        -length + 0.035,
+        0,
+        0.01,
+        0.044,
+        0.07,
+        0.004,
+      );
+    }
   }
-  bake(fabric, false, cloth);
+  bake(fabric, false, ripstop);
   return obj;
 }
-export function pilot(parent, skin, hero = false, type = 0) {
+// A restrained cool edge keeps dark clothes legible against shaded buildings.
+const suitMaterials = new Map();
+function edgeLight(base) {
+  if (!suitMaterials.has(base)) {
+    const mat = base.clone();
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        `
+       float edge=pow(1.0-saturate(dot(normal,normalize(vViewPosition))),3.0);
+       outgoingLight+=vec3(.091,.121,.15)*edge*smoothstep(-.55,.34,normal.y);
+       #include <opaque_fragment>
+     `,
+      );
+    };
+    suitMaterials.set(base, mat);
+  }
+  return suitMaterials.get(base);
+}
+export function pilot(
+  parent,
+  skin,
+  hero = false,
+  type = 0,
+  finish = skin,
+  optic,
+) {
   const [, c, b, h] = skin,
     root = group(parent),
     body = group(root, 0, 0.937),
-    head = group(body, 0, 0.621, 0.035);
+    head = group(body, 0, 0.632, 0.047);
+  head.scale.set(0.905, 0.972, 0.934);
   jacket(body, c, hero ? b : 0xc38350, hero);
   helmet(head, c, b, hero);
   const legs = [],
     arms = [];
   for (let s of [-1, 1]) {
-    const thigh = limb(root, 0.445, 0.107, suit, true, false, s);
-    const shin = limb(root, 0.445, 0.086, suit, false, false, s);
+    const thigh = limb(root, 0.445, 0.102, suit, true, false, s);
+    const shin = limb(root, 0.445, 0.079, suit, false, false, s);
     const boot = group(root);
-    box(boot, 0x272824, 0, -0.019, 0.041, 0.139, 0.116, 0.273, 0.038);
-    box(boot, black, 0, -0.076, 0.037, 0.147, 0.042, 0.291, 0.014);
-    box(boot, 0x39382d, 0, 0.025, -0.012, 0.139, 0.151, 0.162, 0.031);
+    shell(
+      boot,
+      0x312e28,
+      [
+        [-0.072, 0.074, 0.15, 0.039],
+        [-0.032, 0.073, 0.146, 0.036],
+        [-0.016, 0.071, 0.141, 0.032],
+        [0.004, 0.067, 0.119, 0.016],
+        [0.029, 0.066, 0.084, -0.008],
+        [0.043, 0.064, 0.075, -0.014],
+      ],
+      24,
+    );
+    box(boot, black, 0, -0.076, 0.037, 0.138, 0.036, 0.281, 0.018);
+    box(boot, 0x39382d, 0, 0.025, -0.012, 0.129, 0.133, 0.15, 0.03);
     for (let j = 0; j < 4; j++)
       box(
         boot,
@@ -397,28 +574,74 @@ export function pilot(parent, skin, hero = false, type = 0) {
         0.009,
         0.019,
       );
+    for (let j = 0; j < 4; j++) {
+      const y = 0.085 - j * 0.022,
+        z = 0.063 + j * 0.017;
+      for (let i of [-1, 1]) {
+        bar(
+          boot,
+          hem,
+          new V(i * 0.049, y, z),
+          new V(-i * 0.049, y - 0.023, z + 0.022),
+          0.0038,
+        );
+        box(boot, ink, i * 0.054, y, z, 0.026, 0.017, 0.012, 0.004);
+      }
+    }
+    for (let j = 0; j < 7; j++)
+      box(
+        boot,
+        0x22221f,
+        0,
+        -0.09,
+        0.156 - j * 0.038,
+        0.14,
+        0.024,
+        0.023,
+        0.004,
+      );
     bake(boot, false, cloth);
     legs.push({ thigh, shin, boot, s });
-    const upper = limb(body, 0.316, 0.092, c, true, true, s),
-      fore = limb(body, 0.284, 0.075, c, false, true, s);
+    const upper = limb(body, 0.316, 0.081, c, true, true, s),
+      fore = limb(body, 0.284, 0.067, c, false, true, s);
     const fist = group(body);
-    box(fist, ink, 0, 0, 0, 0.099, 0.116, 0.117, 0.025);
-    for (let j = 0; j < 4; j++)
-      box(
+    ball(fist, ink, s * 0.013, 0, 0, 0.042, 0.064, 0.061, 2);
+    for (let j = 0; j < 4; j++) {
+      const h = 0.039 - j * 0.026,
+        r = 0.0135 - j * 0.00036;
+      contour(
         fist,
-        carbon,
-        -s * 0.027,
-        0.041 - j * 0.027,
-        0.041,
-        0.094,
-        0.025,
-        0.056,
-        0.008,
+        0x30312c,
+        [
+          [s * 0.034, h, -0.016, 0.01],
+          [s * 0.035, h, 0.022, r],
+          [s * 0.017, h, 0.049, r],
+          [-s * 0.022, h, 0.049, r],
+          [-s * 0.041, h, 0.033, r],
+          [-s * 0.04, h, 0.004, 0.008],
+        ],
+        10,
+        7,
       );
+      ball(fist, web, s * 0.037, h, 0.029, 0.012, 0.012, 0.014);
+    }
+    contour(
+      fist,
+      ink,
+      [
+        [s * 0.039, 0.017, -0.013, 0.021],
+        [s * 0.027, 0.056, -0.014, 0.019],
+        [0, 0.068, 0.003, 0.015],
+        [-s * 0.022, 0.054, 0.021, 0.01],
+      ],
+      9,
+      7,
+    );
     bake(fist, false, cloth);
     arms.push({ upper, fore, fist, s });
   }
-  const g = gun(type, skin, hero);
+  const g = gun(type, finish, hero, optic);
+  g.userData.blade = isBlade(type);
   body.add(g);
   g.scale.setScalar(0.522);
   const o = {
@@ -437,7 +660,11 @@ export function pilot(parent, skin, hero = false, type = 0) {
   };
   pose(o, 0, 0, 0, 0, 0);
   root.traverse((part) => {
-    if (part.isMesh) part.castShadow = true;
+    if (part.isMesh) {
+      part.castShadow = true;
+      if ([cloth, ripstop, metal].includes(part.material))
+        part.material = edgeLight(part.material);
+    }
   });
   return o;
 }
@@ -470,21 +697,29 @@ export function pose(e, dt, time, dx, dz, aim) {
   e.run += (min(1, v / 2.9) - e.run) * k;
   e.side += ((dx * cos(a) - dz * sin(a)) / max(0.1, v) - e.side) * k;
   e.fwd += ((dx * sin(a) + dz * cos(a)) / max(0.1, v) - e.fwd) * k;
-  e.gait += (dt * v * 2 * PI) / 1.94;
+  e.gait += (dt * Math.min(v, 4.7) * 2 * PI) / 1.94;
+  if (e.local) e.gait = e.phase || 0;
   const p = e.gait,
     run = e.run,
     breath = sin(time * 2.62),
     stride = sin(p) * run;
-  const air = min(1, (root.position.y || 0) * 1.74),
+  const low = e.crouch || 0,
+    air = e.air ?? min(1, (root.position.y || 0) * 1.74),
     landing = e.landing || 0;
   const hipY =
-    0.929 -
+    0.951 -
+    0.382 * low -
     landing * 0.127 +
     breath * 0.005 -
-    run * (0.054 + 0.04 * cos(p * 2 - 1.74));
+    run * (0.047 + 0.036 * cos(p * 2 - 1.74));
   body.position.set(0.026 * stride, hipY, 0);
   body.rotation.set(
-    0.055 + 0.173 * run + 0.153 * landing + breath * 0.009 - e.flash * 1.04,
+    0.055 +
+      0.326 * low +
+      0.173 * run +
+      0.153 * landing +
+      breath * 0.009 -
+      e.flash * 1.04,
     hero ? -0.119 : -0.156 + 0.167 * stride,
     -0.078 * e.side * run + 0.037 * stride,
   );
@@ -498,6 +733,7 @@ export function pose(e, dt, time, dx, dz, aim) {
     const u = (p / (PI * 2) + (s > 0 ? 0.5 : 0)) % 1,
       swing = max(0, (u - 0.38) / 0.62);
     const offset =
+      s * 0.102 * low +
       air * s * 0.22 +
       run *
         (1 - air) *
@@ -507,28 +743,34 @@ export function pose(e, dt, time, dx, dz, aim) {
     const rise =
       air * (0.201 + 0.1 * s) +
       run * (1 - air) * sin(PI * swing) ** 2 * (0.27 + 0.105 * cos(PI * swing));
-    const hip = new V(s * 0.104 + body.position.x, hipY, -s * 0.044 * stride);
+    const hip = new V(s * 0.094 + body.position.x, hipY, -s * 0.044 * stride);
+    const liftHeel = (s < 0 ? 1 : 0) * low * (1 - run);
     const foot = new V(
-      s * 0.155 + e.side * offset,
-      0.098 + rise,
-      e.fwd * offset + s * 0.079 * (1 - run),
+      s * (0.138 + 0.065 * low) + e.side * offset * 0.33,
+      0.101 + rise + 0.091 * liftHeel,
+      e.fwd * offset * (1 - 0.44 * low) +
+        s * (0.069 + 0.104 * low) * (1 - run) -
+        0.153 * liftHeel,
     );
     solve(
       thigh,
       shin,
       hip,
       foot,
-      new V(s * 0.145 + e.side * 0.21, 0, 1),
+      new V(s * (0.145 + low * 0.165) + e.side * 0.21, 0, 1),
       0.445,
       0.445,
     );
     boot.position.copy(foot);
     boot.rotation.set(
-      run * sin(PI * swing) * (0.55 + 0.58 * cos(PI * swing)),
+      liftHeel * 0.94 +
+        air * (0.27 - 0.16 * s) +
+        run * sin(PI * swing) ** 1.55 * (0.65 + 0.61 * cos(PI * swing)),
       s * 0.082 + e.side * 0.23,
       0,
     );
   }
+
   e.carry =
     (e.carry ?? 0) +
     ((e.seen && !e.drill ? 0.24 : 1) * run - (e.carry ?? 0)) * k;
@@ -537,10 +779,10 @@ export function pose(e, dt, time, dx, dz, aim) {
   g.position.set(
     -0.09 + 0.043 * stride,
     0.337 - 0.11 * sprint + bob,
-    0.299 + 0.039 * stride,
+    0.242 + 0.025 * stride,
   );
   g.rotation.set(
-    0.078 + 0.43 * sprint - 0.1 * stride - aim * 0.63,
+    0.065 - low * 0.39 + 0.43 * sprint - 0.1 * stride - aim * 0.63,
     PI + 0.076 + 0.157 * stride,
     -0.103 - 0.19 * sprint,
   );
@@ -548,15 +790,29 @@ export function pose(e, dt, time, dx, dz, aim) {
     g.position.set(-0.045, 0.292, 0.276);
     g.rotation.set(0.33, PI + 1.37, -0.105);
   }
+  if (g.userData.blade) {
+    g.position.set(-0.244, 0.259, 0.277);
+    g.rotation.set(0.66, -0.69, 0.16);
+  }
   for (let { upper, fore, fist, s } of arms) {
-    const shoulder = new V(s * 0.232, 0.399, 0);
-    let target = new V(0, -0.081, s === 1 ? -0.255 : 0.009)
+    const shoulder = new V(s * 0.213, 0.388, 0);
+    let target = new V(s * 0.013, -0.076, s === 1 ? -0.233 : 0.009)
       .applyQuaternion(g.quaternion)
       .add(g.position);
     if (!hero && s > 0)
-      target.lerp(new V(0.271, 0.125, 0.144 + 0.35 * stride), sprint);
+      target.lerp(
+        new V(0.277, 0.123 + 0.122 * stride, 0.141 + 0.326 * stride),
+        sprint,
+      );
+    if (g.userData.blade)
+      target =
+        s < 0 ? g.position.clone() : new V(0.21, -0.088, 0.19 + 0.12 * stride);
     fist.position.copy(target);
-    fist.rotation.x = -0.17 - 0.44 * sprint;
+    fist.rotation.set(
+      -0.13 - 0.39 * sprint,
+      hero ? 1.24 : 0.135 * stride,
+      s * 0.12,
+    );
     solve(
       upper,
       fore,

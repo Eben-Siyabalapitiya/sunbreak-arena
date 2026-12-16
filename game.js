@@ -12,6 +12,10 @@ import {
   PI,
   skins,
   kit,
+  isBlade,
+  keysForKit,
+  optics,
+  factory,
   gun,
   white,
   cyan,
@@ -34,12 +38,29 @@ let opt = {
   fov: 78,
   sense: 1,
   volume: 35,
-  fps: false,
+  fps: true,
+  adsSense: 1,
+  scopeSense: 0.8,
+  motion: 1,
+  optics: [...factory],
+  finishes: kit.map(() => -1),
+  reticle: 0,
+  color: 0,
+  crouchToggle: false,
   best: 0,
 };
 try {
   Object.assign(opt, JSON.parse(localStorage.sunbreak1));
 } catch {}
+if (!opt.version2) {
+  opt.fps = true;
+  opt.version2 = true;
+}
+const tint = ["#ff624e", "#69fff2", "#ffcf57", "#97fc64", "#ffffff"];
+const gearSkin = (i) =>
+  skins[opt.finishes[i] === -1 ? opt.skin : opt.finishes[i]];
+const glass = (i) => !isBlade(i) && opt.optics[i] >= 3;
+const magnify = (i) => (isBlade(i) ? kit[i][6] : optics[opt.optics[i]][1]);
 function save() {
   try {
     localStorage.sunbreak1 = JSON.stringify(opt);
@@ -69,8 +90,61 @@ const map = new T.Scene(),
   portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
 environment(renderer, map, front, lobby);
 arena(map);
-light(lobby);
-light(front);
+const keyLight = light(lobby);
+const studio = group(lobby);
+const stage = new T.Mesh(
+  new T.CylinderGeometry(1.32, 1.35, 0.122, 80),
+  new T.MeshStandardMaterial({
+    color: 0x384146,
+    metalness: 0.24,
+    roughness: 0.52,
+  }),
+);
+stage.position.y = -0.066;
+studio.add(stage);
+stage.receiveShadow = true;
+ring(studio, lit(0xc49b60), 0, 0.002, 0, 1.013, 0.005).rotation.x = Math.PI / 2;
+const pool = blob(studio, 0, 0, 1.94, 1.09, 0.008);
+const rim = new T.DirectionalLight(0xffd39a, 1.6);
+rim.position.set(-1.2, 0.5, -0.4);
+lobby.add(rim);
+const fill = new T.DirectionalLight(0xd4e4ff, 0.78);
+fill.position.set(1.2, 1, 1.7);
+lobby.add(fill);
+studio.visible = false;
+// Sample shade along the same solar direction as the arena. Rotate the
+// environment into camera space so highlights stay fixed to the station.
+const sunDir = new V(-20, 32, -15).normalize(),
+  viewSun = light(front);
+const bounce = front.children.filter(
+  (x) => x.isDirectionalLight && x !== viewSun,
+)[0];
+const incoming = new T.Quaternion(),
+  skyAngle = new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), 0.58);
+let daylight = 1;
+function lightHands(dt) {
+  incoming.copy(cam.quaternion).invert();
+  viewSun.position.copy(sunDir).applyQuaternion(incoming);
+  daylight +=
+    ((trace(eye, sunDir, 14) < 14 ? 0 : 1) - daylight) *
+    (1 - Math.exp(-dt * 16));
+  viewSun.intensity = 0.17 + 3.46 * daylight;
+  bounce.position.set(-1, 1, 2);
+  bounce.intensity = 0.93 + daylight * 0.38;
+  front.environmentIntensity = 0.52 + 0.32 * daylight;
+  front.environmentRotation.setFromQuaternion(incoming.multiply(skyAngle));
+}
+const shadowOnly = new T.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: false,
+});
+
+let crouch = 0,
+  low = false,
+  legsRig,
+  bodyPanel = false,
+  showAngle = 0,
+  showAction = 0;
 let state = "home",
   hero,
   equip = [],
@@ -94,8 +168,12 @@ function resize() {
     c.aspect = w / h;
     c.updateProjectionMatrix();
   }
-  portrait.position.set(0, 1.397, 1.99);
-  portrait.setViewOffset(w, h, -w * 0.184, 0, w, h);
+  portrait.position.set(
+    0,
+    bodyPanel ? 1.07 : 1.397,
+    bodyPanel ? (showAction === 3 ? 5.83 : 4.11) : 1.99,
+  );
+  portrait.setViewOffset(w, h, -w * (bodyPanel ? 0.115 : 0.184), 0, w, h);
 }
 window.onresize = resize;
 resize();
@@ -113,13 +191,27 @@ function release(o) {
 }
 function paint() {
   release(hero?.root);
-  hero = pilot(lobby, skins[opt.skin], true, opt.gear === 4 ? 0 : opt.gear);
+  release(legsRig?.root);
+  legsRig = pilot(map, skins[opt.skin], false, 0);
+  legsRig.body.traverse((part) => {
+    if (part.isMesh) part.material = shadowOnly;
+  });
+  legsRig.root.visible = false;
+  legsRig.local = true;
+  hero = pilot(
+    lobby,
+    skins[opt.skin],
+    true,
+    opt.gear,
+    gearSkin(opt.gear),
+    opt.optics[opt.gear],
+  );
   hero.root.rotation.y = -0.31;
   for (let g of equip) release(g);
   equip = kit.map((_, i) => {
-    let g = gun(i, skins[opt.skin]);
+    let g = gun(i, gearSkin(i), true, opt.optics[i]);
     front.add(g);
-    if (i !== 4) rig(g, i, skins[opt.skin]);
+    if (!isBlade(i)) rig(g, i, gearSkin(i));
     else bladeGlove(g, skins[opt.skin]);
     g.visible = false;
     return g;
@@ -175,12 +267,14 @@ function menu() {
   dyes();
 }
 function modal(s, back) {
+  $("panel").className = "";
   $("dialog").hidden = false;
   $("panel").innerHTML = s + '<button id="back">Back</button>';
   $("back").onclick = back || close;
 }
 function close() {
   $("dialog").hidden = true;
+  $("panel").className = "";
   if (model) {
     release(model);
     model = null;
@@ -192,7 +286,10 @@ $("settings").onclick = () => {
   modal(
     '<h2>Settings</h2><div class="line">Render quality<select id="quality"><option>Fast • 72%</option><option>Native</option><option>Ultra • 125%</option></select></div>' +
       [
-        ["sense", "Mouse sensitivity", 0.2, 3, 0.05],
+        ["sense", "Mouse sensitivity", 0.1, 4, 0.01],
+        ["adsSense", "Aim multiplier", 0.1, 2, 0.01],
+        ["scopeSense", "Scope multiplier", 0.1, 2, 0.01],
+        ["motion", "Camera motion", 0, 1, 0.05],
         ["fov", "Field of view", 60, 100, 1],
         ["volume", "Sound", 0, 100, 1],
       ]
@@ -215,16 +312,40 @@ $("settings").onclick = () => {
             "</output></label>",
         )
         .join("") +
-      '<label class="line">Show FPS<input type="checkbox" id="fps"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
+      '<label class="line">Toggle crouch<input type="checkbox" id="toggleC"></label><label class="line">Show FPS<input type="checkbox" id="fps"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
   );
+  $("panel").className = "preferences";
   $("quality").selectedIndex = opt.quality;
   $("fps").checked = opt.fps;
-  for (let k of ["quality", "sense", "fov", "volume", "fps"])
+  $("toggleC").checked = opt.crouchToggle;
+  $("toggleC").onchange = () => {
+    opt.crouchToggle = $("toggleC").checked;
+    save();
+  };
+  const reset = document.createElement("button");
+  reset.textContent = "Reset sensitivity";
+  reset.onclick = () => {
+    Object.assign(opt, { sense: 1, adsSense: 1, scopeSense: 0.8 });
+    save();
+    $("settings").click();
+  };
+  $("back").before(reset);
+  for (let k of [
+    "quality",
+    "sense",
+    "adsSense",
+    "scopeSense",
+    "motion",
+    "fov",
+    "volume",
+    "fps",
+  ])
     $(k).oninput = () => {
       let e = $(k);
       opt[k] =
         k === "fps" ? e.checked : k === "quality" ? e.selectedIndex : +e.value;
-      if (e.nextSibling) e.nextSibling.textContent = e.value;
+      if (e.nextElementSibling?.tagName === "OUTPUT")
+        e.nextElementSibling.textContent = e.value;
       save();
       if (k === "quality") resize();
     };
@@ -233,13 +354,15 @@ $("help").onclick = () =>
   modal(
     "<h2>Controls</h2>" +
       Object.entries({
+        Crouch: "C / Control",
+        Dash: "F",
         "Move • Jump": "W A S D  /  Space",
         "Fire • Hold to aim": "Left  /  Right mouse",
-        "Switch gear": "1 – 5  /  Wheel",
+        "Switch gear": "1–0 • − • = / Wheel",
         Reload: "R",
         Inspect: "V",
         "Practice movement": "T",
-        "Dash • Hold to sprint": "Shift",
+        "Hold to sprint": "Shift",
         "Scan through cover": "Q",
         "Launch shock orb": "E",
         "Pause • Release mouse": "Esc  /  P",
@@ -257,34 +380,85 @@ $("full").onclick = () =>
     : document.documentElement.requestFullscreen();
 function inspect() {
   release(model);
-  model = gun(opt.gear, skins[opt.skin]);
+  model = gun(opt.gear, gearSkin(opt.gear), true, opt.optics[opt.gear]);
   previewScene.add(model);
   spin = 0;
-  if (opt.gear === 4) model.rotation.z = -1.35;
+  if (isBlade(opt.gear)) model.rotation.z = -1.35;
   else model.rotation.y = -1.3;
   $("gearName").textContent = kit[opt.gear][0];
   $("gearType").textContent = kit[opt.gear][1];
-  $("gearInfo").textContent =
-    opt.gear === 4
-      ? "Arc slash   /   115 power   /   +20% speed"
-      : kit[opt.gear][2] +
-        " cells   /   " +
-        kit[opt.gear][4] +
-        (opt.gear === 2 ? " × 10" : "") +
-        " power   /   " +
-        kit[opt.gear][6] +
-        "× zoom";
+  const i = opt.gear,
+    k = kit[i],
+    blade = isBlade(i);
+  $("gearInfo").textContent = blade
+    ? k[4] + " power  /  " + k[3] + "s recovery"
+    : k[2] +
+      " cells   /   " +
+      k[4] +
+      (k[8] > 1 ? " × " + k[8] : "") +
+      " power   /   " +
+      magnify(i) +
+      "× zoom";
   buttons(
     "items",
-    kit.map((_, i) => "0" + (i + 1)),
+    kit.map((k, i) => keysForKit[i] + "  " + k[0]),
     "gear",
     inspect,
   );
+  const picker = (id, labels, selected, onPick) => {
+    const el = $(id);
+    el.replaceChildren();
+    labels.forEach((label, j) => {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.classList.toggle("on", j === selected);
+      b.onclick = () => {
+        onPick(j);
+        save();
+        inspect();
+        sound("ui");
+      };
+      el.append(b);
+    });
+  };
+  $("sights").hidden = blade;
+  picker(
+    "coating",
+    ["Suit", ...skins.map((x) => x[0])],
+    opt.finishes[i] + 1,
+    (j) => (opt.finishes[i] = j - 1),
+  );
+  picker(
+    "lenses",
+    optics.map(([name, n]) => name + " " + n + "×"),
+    opt.optics[i],
+    (j) => (opt.optics[i] = j),
+  );
+  picker(
+    "reticles",
+    ["Dot", "Ring", "Chevron", "Cross"],
+    opt.reticle,
+    (j) => (opt.reticle = j),
+  );
+  picker(
+    "hues",
+    tint.map(() => "●"),
+    opt.color,
+    (j) => (opt.color = j),
+  );
+  Array.from($("hues").children).forEach((b, j) => {
+    b.title = ["Red", "Cyan", "Amber", "Lime", "White"][j];
+    b.style.color = tint[j];
+  });
+  document.body.style.setProperty("--reticle", tint[opt.color]);
+  $("sample").className = "sample r" + opt.reticle;
+  $("sample").hidden = blade;
 }
 $("gear").onclick = () => {
   modal(
-    '<h2>Armory</h2><div id="display"></div><div class="row" id="items"></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Drag to rotate • starts equipped</small><div id="swatches"></div>',
+    '<h2>Armory</h2><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Finish</small><div class="pick" id="coating"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div><small>Reticle • all optics</small><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></section><small>Drag to rotate</small></div></div>',
   );
+  $("panel").className = "armory";
   $("back").textContent = "Equip & return";
   if (!preview) {
     preview = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -308,15 +482,42 @@ $("gear").onclick = () => {
   $("display").append(preview.domElement);
   inspect();
 };
-function drawLobby() {
+function drawLobby(lobbyStep) {
   cam.position.set(-6, 6.06, 3);
   cam.rotation.set(0.102, 0.22 + 0.04 * Math.sin(clock * 0.14), 0, "YXZ");
   cam.fov = 53;
   cam.updateProjectionMatrix();
   renderer.clear();
-  renderer.render(map, cam);
+  if (!bodyPanel) renderer.render(map, cam);
   renderer.clearDepth();
-  pose(hero, 0.016, clock, 0, 0, 0);
+  studio.visible = bodyPanel;
+  lobby.background = bodyPanel ? new T.Color(0x263139) : null;
+  if (bodyPanel) {
+    const t = clock % 2.14;
+    hero.hero = showAction === 0;
+    hero.drill = showAction === 1;
+    hero.seen = showAction === 2;
+    hero.root.rotation.y = showAngle;
+    hero.root.position.y =
+      showAction === 3 ? Math.max(0, 4.6 * t - 6.5 * t * t) : 0;
+    hero.landing =
+      showAction === 3 && t > 0.707 ? Math.exp(-13 * (t - 0.707)) : 0;
+    hero.crouch = mix(
+      hero.crouch || 0,
+      showAction === 4 ? 1 : 0,
+      1 - Math.exp(-lobbyStep * 12),
+    );
+    const v = showAction === 1 ? 3.51 : 0,
+      side = showAction === 2 ? Math.cos(clock * 2) * 2.66 : 0;
+    pose(
+      hero,
+      lobbyStep,
+      clock,
+      v * Math.sin(showAngle) + side * Math.cos(showAngle),
+      v * Math.cos(showAngle) - side * Math.sin(showAngle),
+      0,
+    );
+  } else pose(hero, lobbyStep, clock, 0, 0, 0);
   renderer.render(lobby, portrait);
   if (model) {
     let w = $("display").clientWidth,
@@ -330,18 +531,22 @@ function drawLobby() {
       previewCam.updateProjectionMatrix();
     }
     previewCam.position.set(
-      opt.gear === 4 ? 0.34 : opt.gear === 3 ? 0.358 : 0.27,
+      isBlade(opt.gear) ? 0.34 : opt.gear === 3 || opt.gear === 8 ? 0.37 : 0.26,
       0.105,
-      Math.max(1.43, (opt.gear === 3 ? 3.8 : 3.18) / (w / h)),
+      Math.max(
+        1.43,
+        (opt.gear === 3 || opt.gear === 8 ? 3.99 : 3.28) / (w / h),
+      ),
     );
     previewCam.rotation.x = -0.061;
-    if (opt.gear === 4) model.rotation.y = spin + Math.sin(clock) * 0.22;
+    if (isBlade(opt.gear)) model.rotation.y = spin + Math.sin(clock) * 0.22;
     else model.rotation.y = -1.32 + spin + Math.sin(clock) * 0.19;
     preview.render(previewScene, previewCam);
   }
 }
 paint();
 menu();
+document.body.style.setProperty("--reticle", tint[opt.color]);
 let ac, noise;
 function audio() {
   if (!ac) {
@@ -352,8 +557,24 @@ function audio() {
   }
   ac.resume();
 }
-function sound(type, j = 0) {
+function sound(type, j = 0, source = null) {
   if (!ac || !opt.volume) return;
+  let destination = ac.destination,
+    attenuation = 1;
+  if (source) {
+    const x = source.x - eye.x,
+      z = source.z - eye.z,
+      distance = Math.hypot(x, z);
+    attenuation = 1 / (1 + 0.037 * distance * distance);
+    const pan = ac.createStereoPanner();
+    pan.pan.value = clamp(
+      (x * Math.cos(yaw) - z * Math.sin(yaw)) / Math.max(1, distance),
+      -0.97,
+      0.97,
+    );
+    pan.connect(destination);
+    destination = pan;
+  }
   function tone(f, end, d, v, wave = "sine", delay = 0) {
     let t = ac.currentTime + delay,
       g = ac.createGain(),
@@ -373,16 +594,19 @@ function sound(type, j = 0) {
       n.frequency.exponentialRampToValueAtTime(end, t + d);
       n.connect(g);
     }
-    g.gain.setValueAtTime((v * opt.volume) / 100, t);
+    g.gain.setValueAtTime((v * opt.volume * attenuation) / 100, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    g.connect(ac.destination);
+    g.connect(destination);
     n.start(t);
     n.stop(t + d);
   }
   if (type === "gun") {
-    let f = [520, 810, 270, 1370, 360][j],
-      d = [0.25, 0.16, 0.44, 0.54, 0.24][j];
-    if (j !== 4) {
+    let f = [520, 810, 270, 1370, 360, 770, 395, 615, 1140, 440, 530, 220][j],
+      d = [
+        0.25, 0.16, 0.44, 0.54, 0.24, 0.137, 0.36, 0.21, 0.41, 0.127, 0.199,
+        0.33,
+      ][j];
+    if (!isBlade(j)) {
       tone(f, 53, d, 0.26, "triangle");
       tone(162, 33, d, 0.6);
     }
@@ -409,7 +633,12 @@ function sound(type, j = 0) {
       tone(700, 1150, 0.18, 0.037, "sine", 0.08);
     }
   } else if (type === "step" || type === "land") {
-    const v = type === "land" ? 0.52 : 0.17;
+    const v =
+      type === "land" ? 0.52 : source ? 0.116 : 0.17 * (1 - 0.59 * crouch);
+    if (!source && player.y > 0.5) {
+      tone(318 + rand() * 25, 137, 0.235, v * 0.31, "triangle", 0.024);
+      tone(4100, 1500, 0.084, v * 0.43, "noise");
+    }
     tone(123 + rand() * 25, 43, 0.14, v);
     tone(1260 + rand() * 240, 145, 0.14, v, "noise");
     tone(2900, 680, 0.107, v * 0.36, "noise", 0.052);
@@ -609,7 +838,7 @@ function spawn(e, first = false) {
       [-2, 6],
       [2, 4],
       [-3, 10],
-      [5, 9],
+      [1, 8],
     ][e.j];
   e.p.set(pair[0], 0, pair[1]);
   e.hp = 100;
@@ -773,14 +1002,14 @@ function change(j) {
   kick = 0;
 }
 function charge(manual = false) {
-  if (!reload && gunId !== 4 && (manual || ammo[gunId] < kit[gunId][2])) {
+  if (!reload && !isBlade(gunId) && (manual || ammo[gunId] < kit[gunId][2])) {
     reload = kit[gunId][5];
     sound("reload");
   }
 }
 function shoot() {
   const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
-    slash = gunId === 4;
+    slash = isBlade(gunId);
   if (cap && !ammo[gunId]) {
     charge();
     return;
@@ -802,7 +1031,7 @@ function shoot() {
       effect(
         a,
         a.clone().addScaledVector(dir, 0.12),
-        j % 2 ? white : skins[opt.skin][3],
+        j % 2 ? white : gearSkin(gunId)[3],
         0.014,
         0.068,
         new V(rand() - 0.5, rand() - 0.5, 0),
@@ -844,7 +1073,7 @@ function shoot() {
       effect(
         origin,
         p,
-        skins[opt.skin][3],
+        gearSkin(gunId)[3],
         gunId === 3 ? 0.047 : 0.021,
         gunId === 3 ? 0.172 : 0.058,
       );
@@ -867,7 +1096,8 @@ function hostile(e, to, distance) {
   if (!hit) b.add(new V(rand() < 0.5 ? -1 : 1, 0.23, 0));
   if (distance > 2)
     effect(a, b.lerp(a, Math.min(0.9, 1.4 / distance)), 0xff5137, 0.028, 0.084);
-  sound("bot");
+  e.flash = 0.087;
+  sound("bot", 0, e.p);
   if (!hit) return;
   hp -= [8, 11, 15][opt.skill];
   regen = 4;
@@ -944,7 +1174,7 @@ function bots(dt) {
           dz += (p.z - b.p.z) * 3;
         }
     } else if (drills) {
-      const lane = [0, 6, 4, 10, 9][e.j];
+      const lane = [0, 6, 4, 10, 8][e.j];
       dx = clamp(
         (3.61 * Math.sin(elapsed * 1.23 + e.j * 2.5) - p.x) * 7,
         -4.3,
@@ -988,7 +1218,10 @@ function bots(dt) {
       .invert()
       .multiply(cam.quaternion);
     e.shadow.position.set(p.x, 0.026, p.z);
+    const lastStep = Math.floor(e.gait / PI);
     pose(e, dt, t, dx, dz, Math.asin(clamp(v.y, -0.5, 0.5)));
+    if (range < 10 && !p.y && lastStep !== Math.floor(e.gait / PI))
+      sound("step", 0, p);
   }
 }
 let sprint = 0,
@@ -1001,6 +1234,8 @@ let air = 0,
   pace = 0,
   inspectTime = 0;
 function respawn() {
+  low = false;
+  crouch = 0;
   sprint = air = impact = lean = vertical = dashing = pace = inspectTime = 0;
   player.set(0, 0, 16.4);
   vel.set(0, 0, 0);
@@ -1068,7 +1303,7 @@ function step(dt) {
   scan -= dt;
   sight -= dt;
   orb -= dt;
-  kick = Math.max(0, kick - dt * (gunId === 4 ? 3.27 : 6));
+  kick = Math.max(0, kick - dt * (isBlade(gunId) ? 3.27 : 6));
   shake = Math.max(0, shake - dt);
   swap = Math.max(0, swap - dt);
   cd = Math.max(-dt, cd - dt);
@@ -1092,7 +1327,20 @@ function step(dt) {
   );
   let x = +keys.has("KeyD") - keys.has("KeyA"),
     z = +keys.has("KeyS") - keys.has("KeyW");
+  crouch = mix(
+    crouch,
+    !dead &&
+      (opt.crouchToggle
+        ? low
+        : keys.has("KeyC") ||
+          keys.has("ControlLeft") ||
+          keys.has("ControlRight"))
+      ? 1
+      : 0,
+    1 - Math.exp(-dt * 15),
+  );
   const fast =
+    crouch < 0.12 &&
     (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
     z < 0 &&
     !zoom &&
@@ -1102,7 +1350,10 @@ function step(dt) {
     !inspectTime;
   sprint = mix(sprint, fast ? 1 : 0, 1 - Math.exp(-dt * (fast ? 9 : 17)));
   let power =
-    ((gunId === 4 ? 7.4 : 5.8) * (1 + 0.46 * sprint) * (1 - 0.45 * ads)) /
+    ((isBlade(gunId) ? 7.4 : 5.8) *
+      (1 - 0.54 * crouch) *
+      (1 + 0.46 * sprint) *
+      (1 - 0.45 * ads)) /
     Math.max(1, Math.hypot(x, z));
   let motion = new V(x * power, 0, z * power).applyAxisAngle(
     new V(0, 1, 0),
@@ -1136,7 +1387,7 @@ function step(dt) {
       player.y = floor;
     }
   }
-  let speed = ground ? Math.min(1, Math.hypot(vel.x, vel.z) / 6) : 0;
+  let speed = ground && !dead ? Math.min(1, Math.hypot(vel.x, vel.z) / 6) : 0;
   const follow = 1 - Math.exp(-dt * 13);
   const prev = walkTime;
   walkTime += speed * dt * (10.6 + sprint * 3.7);
@@ -1153,28 +1404,40 @@ function step(dt) {
   eye.copy(player);
   eye.y +=
     1.619 -
-    impact * 0.137 -
+    0.494 * crouch -
+    impact * 0.137 * opt.motion -
     vertical * 0.008 +
-    Math.cos(walkTime * 2) * 0.026 * pace -
+    Math.cos(walkTime * 2) * 0.026 * pace * opt.motion -
     (dead ? 0.71 : 0);
   cam.rotation.set(
-    pitch + shake * 0.149,
+    pitch + shake * 0.149 * opt.motion,
     yaw,
     (Math.sin(walkTime) * 0.006 * pace - lean * 0.014 + impact * 0.016) *
+      opt.motion *
       (1 - ads),
     "YXZ",
   );
   cam.fov =
-    (Math.atan(Math.tan((opt.fov * PI) / 360) / mix(1, kit[gunId][6], ads)) *
+    (Math.atan(Math.tan((opt.fov * PI) / 360) / mix(1, magnify(gunId), ads)) *
       360) /
       PI +
-    (dashing * 7 + sprint * 4 + air * 1.8 - impact * 1.8);
+    (dashing * 7 + sprint * 4 + air * 1.8 - impact * 1.8) * opt.motion;
+  legsRig.root.visible = !dead;
+  legsRig.root.position
+    .copy(player)
+    .addScaledVector(new V(Math.sin(yaw), 0, Math.cos(yaw)), 0.083);
+  legsRig.root.rotation.y = yaw + PI;
+  legsRig.phase = walkTime;
+  legsRig.air = air;
+  legsRig.crouch = crouch;
+  legsRig.landing = impact;
+  pose(legsRig, dt, elapsed, ground ? vel.x : 0, ground ? vel.z : 0, 0);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   cam.getWorldDirection(dir);
   if (!dead && fire && cd <= 0 && !swap && !reload) shoot();
   if (!fire) trigger = 0;
-  if (!dead && gunId !== 4 && !ammo[gunId] && cd <= 0) charge();
+  if (!dead && !isBlade(gunId) && !ammo[gunId] && cd <= 0) charge();
   zoneIndex = Math.floor(elapsed / 24) % 3;
   zoneLeft = 24 - (elapsed % 24);
   zone.position.set(zones[zoneIndex][0], 0, zones[zoneIndex][1]);
@@ -1235,6 +1498,20 @@ function hud() {
           "s",
   );
   $text("hp", Math.ceil(hp));
+  $text(
+    "posture",
+    dead
+      ? ""
+      : crouch > 0.5
+        ? "Crouched"
+        : !ground
+          ? "Airborne"
+          : sprint > 0.5
+            ? "Sprint"
+            : player.y > 0.2
+              ? "Deck  +" + player.y.toFixed(1) + " m"
+              : "",
+  );
   $("life").style.width = hp / 1.5 + "%";
   $("life").style.background = hp < 46 ? "#ff6748" : "";
   $("tint").style.background = hurt
@@ -1248,7 +1525,14 @@ function hud() {
     : hp < 46
       ? "radial-gradient(transparent 48%,#ff142837)"
       : "";
-  $("scope").hidden = !(gunId === 3 && ads > 0.86);
+  const scopeActive = glass(gunId) && ads > 0.86;
+  if (scopeActive) {
+    $("scope").className = "optic" + opt.optics[gunId];
+    $("scope").firstElementChild.dataset.label =
+      optics[opt.optics[gunId]][0] + "  /  " + magnify(gunId) + "×";
+  }
+  $("cross").dataset.pattern = ads > 0.52 ? opt.reticle : "";
+  $("scope").hidden = !scopeActive;
   $("cross").style.opacity = reload || inspectTime ? "0" : "1";
   $("notice").classList.toggle("charging", !!reload);
   $("cross").style.setProperty(
@@ -1279,20 +1563,19 @@ function hud() {
     $("ammo").dataset.a = a;
     $("ammo").innerHTML =
       "<small>" +
-      (gunId + 1) +
+      keysForKit[gunId] +
       " &nbsp; " +
       kit[gunId][0] +
       "</small><br><strong>" +
-      (gunId === 4 ? "∞" : ammo[gunId]) +
+      (isBlade(gunId) ? "∞" : ammo[gunId]) +
       "</strong> <small>" +
-      (gunId === 4 ? "" : "/ " + kit[gunId][2]) +
+      (isBlade(gunId) ? "" : "/ " + kit[gunId][2]) +
       "</small>";
   }
   [dash, scan, orb].forEach((n, i) => {
     let el = $("powers").children[i];
     el.style.opacity = n > 0 ? 0.64 : 1;
-    el.firstChild.textContent =
-      n > 0 ? Math.ceil(n) + "s" : ["SHIFT", "Q", "E"][i];
+    el.firstChild.textContent = n > 0 ? Math.ceil(n) + "s" : ["F", "Q", "E"][i];
   });
   $("pin").hidden = !!opt.mode || dist(player, zone.position) < 3;
   if (!$("pin").hidden) {
@@ -1358,22 +1641,25 @@ $("pin").innerHTML = '<b id="letter"></b><span id="meters"></span>';
 $("powers").innerHTML = ["Dash", "Scan", "Shock orb"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
-function drawMatch() {
+function drawMatch(dt = 1 / 60) {
+  lightHands(dt);
   renderer.shadowMap.needsUpdate = true;
   renderer.clear();
   renderer.render(map, cam);
   let m = equip[gunId],
-    blade = gunId === 4;
+    blade = isBlade(gunId);
   for (let g of equip) g.visible = false;
-  m.visible = !dead && !(gunId === 3 && ads > 0.86);
+  m.visible = !dead && !(glass(gunId) && ads > 0.86);
   animate(m, {
     id: gunId,
+    scoped: glass(gunId),
     reload,
     ads,
     swap,
     kick,
     phase: walkTime,
-    speed: pace,
+    speed: pace * opt.motion,
+    crouch,
     air,
     impact,
     lean,
@@ -1388,6 +1674,9 @@ function drawMatch() {
       0.39,
     ),
   });
+  const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
+  m.position.x += downView * 0.237;
+  m.position.y -= downView * 0.072;
   renderer.clearDepth();
   renderer.render(front, fp);
   hud();
@@ -1439,6 +1728,7 @@ function start() {
 $("start").onclick = start;
 function leave() {
   state = "home";
+  legsRig.root.visible = false;
   renderer.shadowMap.needsUpdate = true;
   $("hud").hidden = $("dialog").hidden = true;
   $("home").hidden = false;
@@ -1515,19 +1805,28 @@ window.onmouseup = (e) => {
 };
 window.onmousemove = (e) => {
   if (state !== "play" || dead || (!locked && !e.buttons)) return;
-  let s = (0.0021 * opt.sense) / mix(1, kit[gunId][6], ads);
+  let s =
+    (0.0021 *
+      opt.sense *
+      mix(1, glass(gunId) ? opt.scopeSense : opt.adsSense, ads)) /
+    mix(1, magnify(gunId), ads);
   yaw -= e.movementX * s;
   pitch = clamp(pitch - e.movementY * s, -1.49, 1.49);
   sway = clamp(sway - e.movementX * 0.00054, -0.027, 0.027);
 };
 window.onwheel = (e) => {
-  if (state === "play" && !dead) change((gunId + (e.deltaY > 0 ? 1 : 4)) % 5);
+  if (state === "play" && !dead)
+    change((gunId + (e.deltaY > 0 ? 1 : kit.length - 1)) % kit.length);
 };
 window.onkeyup = (e) => keys.delete(e.code);
 window.onkeydown = (e) => {
   let k = e.code;
   if (e.repeat) return;
   if (state !== "play") {
+    if (bodyPanel && k === "Escape" && $("dialog").hidden) {
+      wardrobe(false);
+      return;
+    }
     if (k === "Escape" && !$("dialog").hidden && state !== "pause")
       $("back").click();
     return;
@@ -1539,11 +1838,13 @@ window.onkeydown = (e) => {
   if (dead) return;
   keys.add(k);
   if (k === "Space" && ground) {
+    low = false;
     vel.y = 8.42;
     ground = false;
     sound("cloth");
   }
-  if (k.startsWith("Shift") && dash <= 0) {
+  if ((k === "KeyC" || k.startsWith("Control")) && opt.crouchToggle) low = !low;
+  if (k === "KeyF" && dash <= 0) {
     let x = +keys.has("KeyD") - keys.has("KeyA"),
       z = +keys.has("KeyS") - keys.has("KeyW");
     let v = new V(x, 0, x || z ? z : -1)
@@ -1565,22 +1866,67 @@ window.onkeydown = (e) => {
     drills = !drills;
     feed(drills ? "Runners moving" : "Runners stationary");
   }
-  if (k === "KeyV") inspectTime = 2.1;
+  if (k === "KeyV") inspectTime = inspectTime > 0 ? 0 : 2.1;
   if (k === "KeyR") {
-    if (gunId === 4) inspectTime = 2.1;
+    if (isBlade(gunId)) inspectTime = 2.1;
     else charge(true);
   }
-  if (/^Digit[1-5]$/.test(k)) change(+k.slice(-1) - 1);
+  if (/^Digit[0-9]$/.test(k)) change((+k.slice(-1) + 9) % 10);
+  if (k === "Minus" || k === "Equal") change(k === "Minus" ? 10 : 11);
 };
+function wardrobe(open) {
+  bodyPanel = open;
+  $("menu").hidden = $("heroTag").hidden = open;
+  $("locker").hidden = !open;
+  $("suit").textContent = open ? "Main menu" : "Character";
+  document.body.classList.toggle("focusSuit", open);
+  showAngle = -0.51;
+  showAction = 0;
+  if (!open) {
+    hero.hero = true;
+    hero.root.position.y = 0;
+    hero.root.rotation.y = -0.31;
+    hero.crouch = hero.landing = 0;
+  }
+  $("lockerDyes").append($("dyes"));
+  if (!open) $("suitRow").append($("dyes"));
+  updatePoses();
+  resize();
+}
+function updatePoses() {
+  $("poses").innerHTML = "";
+  ["Stand", "Run", "Strafe", "Jump", "Crouch"].forEach((label, i) => {
+    let b = document.createElement("button");
+    b.textContent = label;
+    b.classList.toggle("on", i === showAction);
+    b.onclick = () => {
+      showAction = i;
+      updatePoses();
+      resize();
+    };
+    $("poses").append(b);
+  });
+}
+$("suit").onclick = () => wardrobe(!bodyPanel);
+$("lockerBack").onclick = () => wardrobe(false);
+$("home").addEventListener("pointerdown", (event) => {
+  if (bodyPanel && event.target === $("home"))
+    $("home").setPointerCapture(event.pointerId);
+});
+$("home").addEventListener("pointermove", (event) => {
+  if (bodyPanel && $("home").hasPointerCapture(event.pointerId))
+    showAngle += event.movementX * 0.012;
+});
 let last = performance.now(),
   counter = 0,
   stamp = last;
+const lastStart = last;
 function loop(now) {
   let dt = clamp((now - last) / 1000, 0.00001, 0.08);
   last = now;
   clock += dt;
   for (let rotor of rotors) rotor.rotation.z += dt * 0.293;
-  if (state === "home") drawLobby();
+  if (state === "home") drawLobby(dt);
   else if (state === "play") {
     for (
       let remaining = dt;
@@ -1588,9 +1934,13 @@ function loop(now) {
       remaining -= 1 / 90
     )
       step(Math.min(1 / 90, remaining));
-    drawMatch();
+    drawMatch(dt);
   }
   counter++;
+  if (counter === 1 && stamp === lastStart) {
+    stamp = performance.now();
+    counter = 0;
+  }
   if (now - stamp > 700) {
     $("stats").textContent = opt.fps
       ? Math.round((counter * 1000) / (now - stamp)) + " FPS"

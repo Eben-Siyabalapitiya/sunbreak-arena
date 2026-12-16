@@ -6,6 +6,12 @@ A single-player desktop arcade FPS against five animated competitors on a coasta
 
 Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish and starting item, then click **Deploy**. The game captures the mouse during play. Use a keyboard and mouse. Progress and preferences are local to this browser.
 
+## Character and armory
+
+Open **Character** to rotate Vega and preview five poses in motion. Look down during play to see your legs. The first-person gloves, boots and body use separate animation controls. [Design notes](DESIGN.md) describe the animation and lighting references.
+
+The **Armory** holds eight ranged energy designs and four blades. Choose a finish for each or let it follow the suit. Each ranged item remembers its own optic from 1.25× to 5×. The reticle shape and color apply across all optics. **Settings** includes separate mouse, aim and scope adjustments, camera motion, field of view, quality, volume, toggle crouch and the FPS counter.
+
 ## Match rules
 
 - **Relay Rush** rotates between three relay pads every 24 seconds. Stand inside an uncontested pad for 2 points a second. Each knockout adds 2 points. The opposing team scores by holding the pad. First to 60 wins.
@@ -19,13 +25,17 @@ Scan reveals opponents for 4.5 seconds. Shock orbs burst on impact. Green crosse
 | WASD, Space | Move, jump |
 | Mouse | Look |
 | Left, right mouse | Fire, aim. Hold both to fire while aiming |
-| 1–5 or wheel | Switch equipment |
+| 1–9, 0, minus, equals or wheel | Switch equipment |
 | R | Reload the fictional flux pack, even at full charge |
-| Shift | Tap to dash, hold while moving forward to sprint |
+| Shift | Sprint while moving forward. Aiming slows you down |
+| F | Dash |
+| C or Ctrl | Crouch |
 | V | Inspect equipment |
 | T | Toggle moving opponents in Practice |
 | Q, E | Scan, shock orb |
 | P or Escape | Pause and release mouse |
+
+Try the three yellow-edged platforms to the right of the starting lane in Practice. Jump onto each in turn for a view above the relay.
 
 ## Build and check
 
@@ -35,7 +45,7 @@ Run `npm test` with Chrome installed for a Playwright smoke test and ten-second 
 
 - **game.js** runs menus, inputs, camera, matches, bot navigation, effects and audio.
 - **art.js** builds and batches equipment geometry.
-- **motion.js** poses the first-person glove, sleeve and flux pack.
+- **motion.js** and **glove.js** build and animate the first-person gloves, sleeves and flux pack.
 - **runner.js** builds the competitors and solves elbow, knee and foot positions.
 - **surface.js** configures the environment, surface maps and procedural finishes.
 - **world.js** creates Sol Station and defines its collision bounds.

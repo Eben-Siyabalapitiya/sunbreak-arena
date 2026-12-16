@@ -681,3 +681,269 @@ body {
   height: 6px;
   transform: none;
 }
+
+#stats:not(:empty) {
+  position: fixed;
+  right: 10px;
+  top: 6px;
+  padding: 4px 9px;
+  border-left: 2px solid var(--acid);
+  font: bold 12px/1.25 monospace;
+  background: #0e151adc;
+  color: #f6fff7;
+  pointer-events: none;
+  z-index: 7;
+}
+.preferences {
+  width: min(620px, 94vw);
+  padding: 24px 35px;
+}
+.preferences input[type="range"] {
+  width: 45%;
+  margin-left: auto;
+}
+.preferences output {
+  width: 54px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--acid);
+}
+.preferences .line {
+  padding: 8px 0;
+}
+.preferences p {
+  font-size: 13px;
+}
+.armory {
+  width: min(94vw, 930px);
+  background: linear-gradient(118deg, #202929, #10161b);
+  padding: 23px 34px;
+}
+.armory h2 {
+  font-size: 40px;
+}
+#loadout {
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr);
+  gap: 22px;
+}
+#items {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  gap: 4px;
+}
+#items button {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  min-height: 30px;
+  font-size: 13px;
+  white-space: pre;
+}
+#sights {
+  position: static;
+  transform: none;
+  width: auto;
+}
+#display {
+  position: relative;
+  height: clamp(145px, 27vh, 300px);
+  background: radial-gradient(ellipse at 50% 70%, #495759, #161c21 77%);
+  overflow: hidden;
+}
+#display canvas {
+  display: block;
+}
+.armory .line {
+  padding: 8px 0 3px;
+  border: none;
+}
+#gearName {
+  font: 32px Display;
+  text-transform: uppercase;
+}
+.armory p {
+  margin: 3px 0 12px;
+  font-size: 14px;
+}
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 5px 0 13px;
+}
+.pick button {
+  flex: auto;
+  padding: 8px 9px;
+  letter-spacing: 0.5px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#lenses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+#hues button {
+  font-size: 16px;
+  padding: 2px 9px;
+  background: #060a0c;
+}
+#hues button.on {
+  outline: 1px solid var(--acid);
+}
+.armory #back {
+  background: var(--acid);
+  color: var(--navy);
+  height: 46px;
+  margin-top: 16px;
+}
+.armory #back:hover {
+  background: #ffe4b8;
+}
+#scope div:after {
+  content: attr(data-label);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+#scope.optic3 div {
+  width: 87vmin;
+  height: 87vmin;
+  border-radius: 32%;
+}
+#scope.optic5 div {
+  width: 73vmin;
+  height: 73vmin;
+  border: 8px double #051015;
+}
+#scope.optic5 div:before {
+  content: "";
+  position: absolute;
+  inset: 5%;
+  border: 1px dashed #142022aa;
+  border-radius: 50%;
+}
+#cross.aim,
+.sample {
+  background: var(--reticle);
+  color: var(--reticle);
+  filter: drop-shadow(0 1px 2px #000);
+}
+.sample {
+  position: absolute;
+  left: 91%;
+  top: 23%;
+  width: 5px;
+  height: 5px;
+  border-radius: 100%;
+  pointer-events: none;
+}
+.sample:before {
+  content: "";
+  position: absolute;
+  inset: -25px;
+  background: #0006;
+  border: 1px solid #fff6;
+  border-radius: 50%;
+  z-index: -1;
+}
+#cross[data-pattern="1"]:after,
+.sample.r1:after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border: 2px solid;
+  border-radius: 50%;
+}
+#cross[data-pattern="2"]:after,
+.sample.r2:after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: -5px;
+  transform: rotate(45deg);
+  width: 12px;
+  height: 12px;
+  border-left: 3px solid;
+  border-top: 3px solid;
+}
+#cross[data-pattern="3"]:after,
+.sample.r3:after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  background:
+    linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat,
+    linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+@media (max-width: 780px) {
+  #loadout {
+    grid-template-columns: 1fr;
+  }
+  #items {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #items button {
+    font-size: 11px;
+    padding: 6px;
+  }
+  .armory {
+    padding: 18px;
+  }
+}
+
+#locker {
+  width: min(350px, 34vw);
+  padding: 16px 0;
+}
+#locker h2 {
+  margin: 12px 0;
+  font-size: 77px;
+}
+#locker p {
+  color: #e0e2df;
+  font-weight: 500;
+}
+#poses {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 23px 0;
+}
+#poses button:first-child {
+  grid-column: span 2;
+}
+#lockerBack {
+  width: 100%;
+  margin-top: 18px;
+}
+.focusSuit #home {
+  background: linear-gradient(
+    90deg,
+    #080d10f5,
+    #141c21af 32%,
+    transparent 52%,
+    transparent 73%,
+    #0d111555
+  );
+  cursor: grab;
+}
+.focusSuit #home:active {
+  cursor: grabbing;
+}
+.focusSuit #home header,
+.focusSuit #home section {
+  cursor: default;
+}
+
+#posture {
+  display: block;
+  text-shadow: 0 2px 6px #000;
+  color: white;
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+#posture:empty {
+  display: none;
+}

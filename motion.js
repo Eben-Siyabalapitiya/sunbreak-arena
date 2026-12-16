@@ -1,6 +1,8 @@
+import { supportHand } from "./glove";
 import * as T from "three";
 import {
   V,
+  contour,
   box,
   group,
   cyl,
@@ -13,8 +15,9 @@ import {
   lit,
   PI,
   kit,
+  isBlade,
 } from "./art";
-import { cloth } from "./surface";
+import { cloth, ripstop } from "./surface";
 const { smoothstep, lerp } = T.MathUtils;
 function curve(t, frames) {
   for (let i = 1; i < frames.length; i++) {
@@ -53,100 +56,45 @@ export function rig(m, id, skin) {
   const fabric = 0x4d4b40,
     rubber = 0x27292a;
   // A flexible sleeve runs from a camera-relative elbow to the moving wrist.
-  cyl(arm, fabric, 0, 0.5, 0, 0.079, 0.115, 1, 24);
-  for (let j = 0; j < 10; j++) {
-    const r = 0.119 - j * 0.004;
-    cyl(
+  cyl(arm, fabric, 0, 0.5, 0, 0.071, 0.102, 1, 32);
+  for (let j = 0; j < 11; j++) {
+    const r = 0.104 - j * 0.0022;
+    const fold = cyl(
       arm,
-      j === 8 ? ink : fabric,
+      fabric,
       0,
-      0.071 + j * 0.085,
+      0.048 + j * 0.071,
       0,
-      r - 0.007,
+      r - 0.013,
       r,
-      0.077,
-      16,
-    ).rotation.z = 0.089 * Math.sin(j * 4);
-  }
-  cyl(arm, rubber, 0, 0.897, 0, 0.091, 0.101, 0.143, 24);
-  for (let j = 0; j < 3; j++)
-    cyl(
-      arm,
-      j === 0 ? trim : carbon,
-      0,
-      0.852 + j * 0.052,
-      0,
-      0.099,
-      0.099,
-      0.013,
+      0.095,
       24,
     );
-  bake(arm, false, cloth);
-  ball(glove, rubber, 0, 0, 0, 0.076, 0.088, 0.136, 3);
-  box(glove, fabric, -0.046, 0.009, 0, 0.064, 0.109, 0.192, 0.025);
-  box(glove, ink, -0.073, 0.011, 0, 0.027, 0.081, 0.136, 0.012);
-  for (let j = -2; j <= 2; j++)
-    box(
-      glove,
-      carbon,
-      -0.087,
-      0.007,
-      j * 0.023,
-      0.006,
-      0.04,
-      0.009,
-      0.002,
-    ).rotation.x = -0.29;
-  for (let j = 0; j < 2; j++)
-    bar(
-      glove,
-      0x777168,
-      new V(-0.071, 0.047, -0.072),
-      new V(-0.074, 0.043, 0.072),
-      0.002,
-    );
-  ball(glove, rubber, 0.035, -0.063, 0.012, 0.084, 0.053, 0.119, 2);
-  bake(glove, false, cloth);
-  // Four jointed knuckles and an opposing thumb.
-  for (let j = 0; j < 4; j++) {
-    const f = group(glove, -0.016, 0.045, (j - 1.5) * 0.051);
-    const length = [0.086, 0.092, 0.084, 0.064][j];
-    box(f, rubber, 0, length / 2, 0, 0.051, length + 0.031, 0.049, 0.019);
-    box(f, fabric, -0.021, length * 0.55, 0, 0.02, length * 0.7, 0.04, 0.008);
-    ball(f, rubber, 0.006, length, 0, 0.03, 0.026, 0.026);
-    bake(f, false, cloth);
-    let tip = group(f, 0, length, 0);
-    box(tip, rubber, 0.031, 0.003, 0, 0.092, 0.046, 0.046, 0.02);
-    box(tip, carbon, 0.027, 0.023, 0, 0.038, 0.011, 0.04, 0.005);
-    box(tip, rubber, 0.079, -0.012, 0, 0.044, 0.052, 0.041, 0.016).rotation.z =
-      0.4;
-    bake(tip, false, cloth);
-    fingers.push([f, tip]);
+    fold.rotation.set(0.13 * Math.sin(j * 2), 0, 0.117 * Math.cos(j));
   }
-  const thumb = group(glove, 0.022, -0.045, 0.086);
-  box(
-    thumb,
-    rubber,
-    0.024,
-    0.04,
-    0.015,
-    0.082,
-    0.147,
-    0.063,
-    0.029,
-  ).rotation.z = -0.42;
-  box(
-    thumb,
-    fabric,
-    0.047,
-    0.098,
-    -0.013,
-    0.063,
-    0.056,
-    0.103,
-    0.023,
-  ).rotation.y = -0.45;
-  bake(thumb, false, cloth);
+  cyl(arm, rubber, 0, 0.819, 0, 0.081, 0.09, 0.155, 24);
+  cyl(arm, 0x2b2921, 0, 0.859, 0, 0.086, 0.089, 0.074, 24);
+  cyl(arm, rubber, 0, 0.927, 0, 0.063, 0.076, 0.159, 24);
+  for (let v of [0.829, 0.886])
+    cyl(arm, trim, 0, v, 0, 0.087, 0.087, 0.008, 24);
+  for (let i = 0; i < 24; i++) {
+    const a = (i * PI) / 12;
+    box(
+      arm,
+      ink,
+      0.089 * Math.sin(a),
+      0.858,
+      0.089 * Math.cos(a),
+      0.012,
+      0.04,
+      0.006,
+      0.002,
+    ).rotation.y = a;
+  }
+  bake(arm, false, ripstop);
+  const leather = 0x292a27,
+    suede = 0x3e3e34;
+  const thumb = supportHand(glove, fingers);
   // The fictional flux pack is a separate rigid body with its own contact animation.
   socket.position.set(-0.102, -0.009, -0.202);
   box(socket, black, 0, 0, 0, 0.023, 0.147, 0.289, 0.01);
@@ -194,7 +142,56 @@ export function rig(m, id, skin) {
     0.211,
     0.029,
   );
-  m.userData.parts = { arm, glove, fingers, thumb, pack, led };
+  const right = group(m, 0.035, -0.164, 0.023);
+  ball(right, leather, 0.029, -0.014, 0.017, 0.061, 0.095, 0.077, 3);
+  for (let i = 0; i < 4; i++) {
+    const y = 0.058 - i * 0.042;
+    contour(
+      right,
+      leather,
+      [
+        [0.044, y, -0.01, 0.017],
+        [0.018, y, -0.061, 0.021],
+        [-0.036, y, -0.077, 0.021],
+        [-0.076, y, -0.065, 0.021],
+        [-0.094, y, -0.028, 0.019],
+        [-0.089, y, 0.006, 0.008],
+      ],
+      18,
+      10,
+    );
+    box(right, suede, -0.094, y, -0.037, 0.023, 0.034, 0.042, 0.009);
+  }
+  contour(
+    right,
+    leather,
+    [
+      [0.018, -0.047, 0.033, 0.035],
+      [-0.009, 0.022, 0.064, 0.032],
+      [-0.046, 0.061, 0.068, 0.025],
+      [-0.081, 0.078, 0.046, 0.023],
+      [-0.093, 0.075, 0.019, 0.017],
+    ],
+    20,
+    12,
+  );
+  bake(right, false, cloth);
+  const sleeve = group(m);
+  cyl(sleeve, fabric, 0, 0.49, 0, 0.073, 0.112, 1, 18);
+  for (let j = 0; j < 3; j++)
+    cyl(
+      sleeve,
+      j === 1 ? trim : rubber,
+      0,
+      0.84 + j * 0.045,
+      0,
+      0.085,
+      0.085,
+      0.044,
+      20,
+    );
+  bake(sleeve, false, ripstop);
+  m.userData.parts = { arm, glove, fingers, thumb, pack, led, sleeve };
 }
 export function animate(m, ctx) {
   const {
@@ -273,7 +270,7 @@ export function animate(m, ctx) {
     swap * 1.4 +
     dashing * 0.089;
   const up = vertical * 0.012;
-  const bob = (step * 0.014 + breathe - dip - up) * ready;
+  const bob = (0.033 * ctx.crouch + step * 0.014 + breathe - dip - up) * ready;
   const drift =
     (sprint * walk * 0.047 + sway + walk * 0.024 - lean * 0.026) * ready;
   const roll =
@@ -284,8 +281,9 @@ export function animate(m, ctx) {
       air * 0.23 +
       impact * 0.11) *
     ready;
-  if (id === 4) {
-    const slash = Math.sin(kick * PI);
+  if (isBlade(id)) {
+    const slash =
+      Math.sin(kick * PI) * (id === 9 ? 0.86 : id === 11 ? 1.14 : 1);
     m.position.set(
       0.344 - ads * 0.126 - slash * 0.47 + drift - inspect * 0.196,
       -0.241 + bob - slash * 0.051 + inspect * 0.039,
@@ -301,7 +299,7 @@ export function animate(m, ctx) {
   const show = lift + inspect;
   m.position.set(
     0.308 * ready + drift + show * 0.037 + pull * 0.026 + click * 0.036,
-    lerp(-0.317, id === 3 ? -0.24 : -0.204, ads) +
+    lerp(-0.317, ctx.scoped ? -0.24 : -0.204, ads) +
       bob +
       lift * 0.182 +
       inspect * 0.194 -
@@ -345,32 +343,46 @@ export function animate(m, ctx) {
     -0.201 + 0.159 * pull,
   );
   pack.rotation.set(-twist * 0.27, twist * 0.26, twist * 0.59);
-  const grip = new V(-0.112, -0.05, 0)
+  const grip = new V(0.052, 0.019, 0)
     .applyQuaternion(pack.quaternion)
     .add(pack.position);
-  glove.position.set(-0.163, -0.068, -0.501).lerp(grip, grab);
-  glove.position.x -= 0.084 * Math.sin(grab * PI);
-  glove.position.y -= 0.068 * Math.sin(grab * PI);
-  glove.rotation.set(
-    lerp(0.14, pack.rotation.x, grab),
-    lerp(-0.185, pack.rotation.y, grab),
-    lerp(0.102, pack.rotation.z, grab),
-  );
   const flex = Math.sin(grab * PI);
-  for (const [j, [f, tip]] of fingers.entries()) {
-    f.rotation.z = -0.135 + flex * (0.45 + 0.042 * j);
-    tip.rotation.z = -0.28 + flex * 0.91;
+  const shift = [0, 0, 0.062, 0, 0, 0.018, 0.054, 0.056, 0.012][id] || 0;
+  glove.position
+    .set(-0.009 - shift * 0.43, -0.001 - shift, -0.606)
+    .lerp(grip, grab);
+  glove.position.x -= 0.118 * flex;
+  glove.position.y -= 0.155 * flex;
+  glove.rotation.set(
+    pack.rotation.x * grab + 0.22 * flex,
+    pack.rotation.y * grab + 0.14 * flex,
+    pack.rotation.z * grab - 0.27 * flex,
+  );
+  for (const [j, [seg, tip]] of fingers.entries()) {
+    const opening = Math.max(0, Math.sin(Math.PI * grab ** (1 + j * 0.14)));
+    seg.rotation.z = -0.041 - opening * 0.38 + grab * 0.38;
+    seg.rotation.y = 0.031 * (j - 1.5) + opening * (1.5 - j) * 0.088;
+    tip.rotation.z = grab * 0.476 - opening * 0.94 + 0.022 * j;
   }
-  thumb.rotation.x = 0.09 + flex * 0.73;
-  const wrist = new V(0.013, -0.036, 0.069)
+  thumb.rotation.x = 0.12 * flex;
+  thumb.rotation.z = 0.32 * flex - 0.14 * grab;
+  const sleeve = m.userData.parts.sleeve;
+  const start = new V(0.415, -0.528, -0.162)
+    .sub(m.position)
+    .applyQuaternion(m.quaternion.clone().invert());
+  const axis = new V(0.098, -0.211, 0.086).sub(start);
+  sleeve.position.copy(start);
+  sleeve.scale.y = axis.length();
+  sleeve.quaternion.setFromUnitVectors(new V(0, 1, 0), axis.normalize());
+  const wrist = new V(-0.162, -0.162, 0.091)
     .applyQuaternion(glove.quaternion)
     .add(glove.position);
-  const elbow = new V(-0.32, -0.544, -0.28)
+  const elbow = new V(-0.32, -0.48, -0.206)
     .sub(m.position)
     .applyQuaternion(m.quaternion.clone().invert());
   const span = wrist.sub(elbow);
   arm.position.copy(elbow);
-  arm.scale.y = span.length() * 1.06;
+  arm.scale.y = span.length() * 1.049;
   arm.quaternion.setFromUnitVectors(new V(0, 1, 0), span.normalize());
 }
 
@@ -381,13 +393,38 @@ export function bladeGlove(m, skin) {
   for (let i = 0; i < 4; i++) {
     const y = -0.078 + i * 0.051,
       z = 0.053 - 0.004 * Math.abs(2 - i);
-    box(palm, 0x30302d, -0.027, y, z, 0.123, 0.05, 0.064, 0.022);
-    box(palm, 0x3f403a, -0.077, y, z - 0.038, 0.053, 0.05, 0.084, 0.019);
+    contour(
+      palm,
+      0x30302d,
+      [
+        [0.034, y, 0.007, 0.022],
+        [0.014, y, z, 0.025],
+        [-0.036, y, z, 0.024],
+        [-0.071, y, 0.034, 0.024],
+        [-0.08, y, 0, 0.023],
+        [-0.059, y, -0.039, 0.021],
+        [-0.036, y, -0.062, 0.008],
+      ],
+      16,
+      12,
+    );
+
     box(palm, 0x5b5549, -0.086, y, z - 0.002, 0.034, 0.033, 0.044, 0.01);
     box(palm, ink, -0.021, y, z + 0.033, 0.034, 0.04, 0.008, 0.003);
   }
-  box(palm, ink, 0.035, 0.053, 0.062, 0.069, 0.117, 0.063, 0.025).rotation.z =
-    0.41;
+  contour(
+    palm,
+    ink,
+    [
+      [0.069, -0.012, 0.019, 0.023],
+      [0.048, 0.024, 0.061, 0.032],
+      [0.019, 0.074, 0.072, 0.031],
+      [-0.011, 0.101, 0.065, 0.029],
+      [-0.039, 0.098, 0.045, 0.016],
+    ],
+    16,
+    12,
+  );
   box(palm, 0x48483c, 0.013, 0.089, 0.071, 0.075, 0.053, 0.06, 0.019);
   const cuff = group(palm, 0.018, -0.101, 0.028);
   cuff.rotation.x = -0.568;

@@ -20,7 +20,8 @@
         </svg>
         SUNBREAK
         <div class="sp"></div>
-        <button id="settings">Settings</button
+        <button id="suit">Character</button
+        ><button id="settings">Settings</button
         ><button id="help">Controls</button
         ><button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </header>
@@ -33,7 +34,7 @@
           Bot level
           <div id="diff"></div>
         </div>
-        <div class="line">
+        <div class="line" id="suitRow">
           Suit finish
           <div id="dyes"></div>
         </div>
@@ -41,6 +42,14 @@
           <button id="start" class="go">Deploy <b>»</b></button
           ><button id="gear">Armory</button>
         </div>
+      </section>
+      <section id="locker" hidden>
+        <div class="tag"><i></i>Character</div>
+        <h2>Vega</h2>
+        <p>Drag the character to rotate</p>
+        <div id="poses"></div>
+        <div class="line" id="lockerDyes">Suit finish</div>
+        <button id="lockerBack">‹ Main menu</button>
       </section>
       <div id="heroTag">
         <small>01 &nbsp; // &nbsp; PILOT</small><strong>VEGA</strong
@@ -66,7 +75,8 @@
       <div id="kill"></div>
       <footer>
         <div id="health">
-          <strong id="hp"></strong><small> / 150</small>
+          <small id="posture"></small> <strong id="hp"></strong
+          ><small> / 150</small>
           <div><i id="life"></i></div>
         </div>
         <div class="sp"></div>

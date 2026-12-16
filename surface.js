@@ -140,3 +140,45 @@ function weave() {
     color: new T.Color().setScalar(1.44),
   });
 }
+
+// Dyed ripstop pattern. The base weave and the larger color blocks use
+// independent frequencies, so a distant leg retains the broad material breakup.
+export const ripstop = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 512;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#b1b2aa";
+  ctx.fillRect(0, 0, 512, 512);
+  let seed = 381;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 424; i++) {
+    const x = r() * 512,
+      y = r() * 512;
+    ctx.fillStyle = ["#37373282", "#fffff242", "#74746771", "#22242163"][i % 4];
+    ctx.beginPath();
+    for (let j = 0; j < 15; j++) {
+      const a = (j * Math.PI * 2) / 15,
+        w = 5 + r() * 19;
+      ctx.lineTo(x + Math.cos(a) * w * 1.52, y + Math.sin(a) * w * 0.86);
+    }
+    ctx.fill();
+  }
+  for (let j = 0; j < 512; j += 4) {
+    ctx.fillStyle = "#0002";
+    ctx.fillRect(0, j, 512, 1);
+    ctx.fillStyle = "#fff2";
+    ctx.fillRect(j, 0, 1, 512);
+  }
+  let tex = new T.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = T.RepeatWrapping;
+  tex.repeat.set(1.74, 1.74);
+  tex.anisotropy = 4;
+  return new T.MeshStandardMaterial({
+    vertexColors: true,
+    map: tex,
+    bumpMap: cloth.bumpMap,
+    bumpScale: 0.0008,
+    roughness: 0.89,
+    color: new T.Color().setScalar(1.96),
+  });
+})();

@@ -24,7 +24,38 @@ export const kit = [
   ["Comet", "Scatter cannon", 8, 0.58, 20, 1.65, 1.25, 0.094, 10],
   ["Meridian", "Prism scope", 6, 0.94, 135, 1.85, 3.4, 0.005, 1],
   ["Talon", "Arc blade", 0, 0.36, 115, 0, 1.12, 0, 1],
+  ["Vortex", "Twin stream", 52, 0.069, 16, 1.69, 1.3, 0.024, 1],
+  ["Solstice", "Heavy pulse", 16, 0.214, 56, 1.55, 2.5, 0.012, 1],
+  ["Echo", "Split beam", 24, 0.186, 19, 1.48, 1.7, 0.031, 3],
+  ["Aurora", "Vector lance", 10, 0.455, 88, 1.73, 5, 0.007, 1],
+  ["Crescent", "Hook blade", 0, 0.225, 68, 0, 1.1, 0, 1],
+  ["Orbit", "Split blade", 0, 0.28, 86, 0, 1.1, 0, 1],
+  ["Obsidian", "Prism blade", 0, 0.46, 149, 0, 1.12, 0, 1],
 ];
+export const isBlade = (id) => kit[id][2] === 0;
+export const keysForKit = [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "0",
+  "−",
+  "=",
+];
+export const optics = [
+  ["Reflex", 1.25],
+  ["Halo", 1.5],
+  ["Delta", 1.8],
+  ["Prism", 2.5],
+  ["Ranger", 3.4],
+  ["Horizon", 5],
+];
+export const factory = [1, 0, 0, 4, 0, 0, 3, 2, 5, 0, 0, 0];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -155,14 +186,14 @@ export function bake(p, shadow = false, surface = metal) {
   });
   return p;
 }
-export function gun(id, skin, detail = true) {
+export function gun(id, skin, detail = true, optic = factory[id]) {
   const [, a, b, h] = skin,
     l = lit(h),
     o = group(),
     r = detail ? 0.009 : 0;
   const B = (...args) => box(o, ...args),
     C = (...args) => tube(o, ...args);
-  if (id === 4) {
+  if (isBlade(id)) {
     cyl(o, black, 0, 0, 0, 0.042, 0.042, 0.36);
     for (let j = -3; j <= 3; j++)
       cyl(o, j === -3 ? b : carbon, 0, j * 0.052, 0, 0.045, 0.045, 0.025);
@@ -176,6 +207,69 @@ export function gun(id, skin, detail = true) {
         PI / 2;
       cyl(o, l, i * 0.063, 0.173, 0, 0.018, 0.018, 0.008, 8).rotation.z =
         PI / 2;
+    }
+    if (id !== 4) {
+      // Three different edged silhouettes cut from a faceted light field.
+      const outlines =
+        id === 9
+          ? [
+              [
+                [-0.059, 0.22],
+                [-0.108, 0.36],
+                [-0.11, 0.49],
+                [-0.043, 0.66],
+                [0.106, 0.726],
+                [0.006, 0.536],
+                [0.044, 0.322],
+                [0.052, 0.22],
+              ],
+            ]
+          : id === 10
+            ? [-1, 1].map((i) => [
+                [i * 0.011, 0.22],
+                [i * 0.082, 0.22],
+                [i * 0.114, 0.496],
+                [i * 0.058, 0.787],
+                [i * 0.024, 0.473],
+              ])
+            : [
+                [
+                  [-0.096, 0.22],
+                  [-0.1, 0.637],
+                  [-0.043, 0.784],
+                  [0.008, 0.906],
+                  [0.071, 0.738],
+                  [0.093, 0.252],
+                ],
+              ];
+      for (let pts of outlines) {
+        const shape = new T.Shape(pts.map(([u, v]) => new T.Vector2(u, v)));
+        const m = mesh(
+          o,
+          new T.ExtrudeGeometry(shape, {
+            depth: 0.019,
+            bevelSize: 0.006,
+            bevelThickness: 0.005,
+            bevelSegments: 2,
+          }),
+          id === 9 ? b : a,
+          -0.0095,
+          0,
+          0,
+        );
+        m.rotation.y = PI / 2;
+        pts.forEach(([u, v], j) => {
+          const [x, y] = pts[(j + 1) % pts.length];
+          bar(o, j < 3 ? l : ink, new V(0, v, -u), new V(0, y, -x), 0.008);
+        });
+      }
+      if (id === 9) ring(o, b, 0, -0.208, 0, 0.066, 0.014).rotation.y = PI / 2;
+      if (id === 11) {
+        bar(o, l, new V(0, 0.23, 0), new V(0, 0.743, 0), 0.018);
+        for (let j = 0; j < 4; j++)
+          B(ink, 0, 0.33 + j * 0.072, 0, 0.041, 0.026, 0.16).rotation.x = 0.5;
+      }
+      return bake(o);
     }
     let s = new T.Shape();
     s.moveTo(-0.083, 0.22);
@@ -203,8 +297,8 @@ export function gun(id, skin, detail = true) {
         -0.4;
     return bake(o);
   }
-  const end = [-0.84, -0.57, -0.75, -1.13][id],
-    fat = id === 2 ? 1.24 : 1;
+  const end = [-0.84, -0.57, -0.75, -1.13, 0, -0.639, -0.92, -0.79, -1.21][id],
+    fat = id === 2 || id === 6 ? 1.24 : 1;
   B(black, 0, -0.022, -0.23, 0.162, 0.182, 0.61, r);
   B(carbon, 0, -0.03, 0.176, 0.132, 0.12, 0.32, r);
   B(a, 0, -0.04, 0.247, 0.176, 0.206, 0.18, r);
@@ -214,7 +308,7 @@ export function gun(id, skin, detail = true) {
   B(ink, 0, 0.093, -0.22, 0.135, 0.039, 0.445, r);
   for (let j = 0; j < 8; j++)
     B(carbon, 0, 0.116, -0.405 + j * 0.041, 0.123, 0.015, 0.021);
-  C(black, 0, 0, (end - 0.35) / 2, 0.077, 0.35 - end);
+  C(black, 0, 0, (end - 0.35) / 2, 0.077, -0.35 - end);
   B(
     id === 3 ? ink : b,
     0,
@@ -305,9 +399,55 @@ export function gun(id, skin, detail = true) {
         C(a, i * 0.118, -0.068, -0.645 + j * 0.089, 0.072, 0.055);
       C(l, i * 0.118, -0.068, -0.337, 0.049, 0.01);
     }
+  if (id === 5) {
+    for (let s of [-1, 1]) {
+      C(a, s * 0.089, 0.011, -0.586, 0.049, 0.35);
+      C(l, s * 0.089, 0.011, -0.704, 0.057, 0.034);
+      for (let j = 0; j < 4; j++)
+        B(
+          ink,
+          s * 0.131,
+          0.012,
+          -0.49 - j * 0.05,
+          0.018,
+          0.084,
+          0.021,
+          0.004,
+        ).rotation.x = 0.38;
+    }
+    B(b, 0, -0.106, -0.039, 0.174, 0.041, 0.269, 0.013);
+  }
+  if (id === 6) {
+    for (let i = 0; i < 6; i++)
+      C(i === 2 ? l : carbon, 0, 0, end + 0.039 + i * 0.073, 0.145, 0.035, 8);
+    B(a, 0, -0.109, -0.68, 0.222, 0.089, 0.495, 0.022);
+    for (let s of [-1, 1])
+      B(a, s * 0.11, 0, -0.155, 0.053, 0.192, 0.265, 0.021);
+  }
+  if (id === 7) {
+    for (let j = 0; j < 3; j++) {
+      let a0 = (j * PI * 2) / 3 + 0.44;
+      let x = Math.cos(a0) * 0.128,
+        y = Math.sin(a0) * 0.128;
+      C(ink, x, y, -0.72, 0.052, 0.478);
+      C(b, x, y, -0.794, 0.059, 0.191);
+      C(l, x, y, -0.939, 0.051, 0.028);
+    }
+  }
+  if (id === 8) {
+    for (let j of [-1, 1]) {
+      B(ink, j * 0.101, 0.006, -0.876, 0.058, 0.135, 0.849, 0.017);
+      B(l, j * 0.133, 0, -0.843, 0.007, 0.023, 0.654);
+      for (let i = 0; i < 6; i++)
+        B(b, j * 0.106, 0.003, -1.167 + i * 0.127, 0.058, 0.164, 0.026, 0.004);
+    }
+    C(a, 0, 0, end - 0.067, 0.141, 0.099, 8);
+  }
   if (id === 3) {
     for (let j = 0; j < 8; j++)
       C(carbon, 0, 0, end + 0.043 + j * 0.046, 0.118, 0.014);
+  }
+  if (optic >= 3) {
     B(ink, 0, 0.145, -0.15, 0.1, 0.08, 0.26);
     C(carbon, 0, 0.24, -0.16, 0.094, 0.47);
     for (let z of [-0.385, 0.052]) {
@@ -315,8 +455,15 @@ export function gun(id, skin, detail = true) {
       C(b, 0, 0.24, z + 0.059, 0.117, 0.016);
     }
     C(black, 0, 0.24, 0.126, 0.108, 0.026);
-    C(l, 0, 0.24, 0.14, 0.081, 0.005);
+    C(ink, 0, 0.24, 0.14, 0.081, 0.005);
+    for (let i = 0; i < optic - 2; i++)
+      C(i % 2 ? ink : b, 0, 0.24, -0.12 - i * 0.042, 0.106, 0.021);
     cyl(o, ink, 0, 0.34, -0.17, 0.055, 0.055, 0.064);
+  } else if (optic === 1) {
+    B(ink, 0, 0.132, -0.054, 0.169, 0.055, 0.114, 0.009);
+    for (let j = 0; j < 3; j++)
+      ring(o, j === 1 ? b : ink, 0, 0.21, -0.057 - j * 0.019, 0.081, 0.013);
+    for (let i of [-1, 1]) B(l, i * 0.085, 0.21, -0.043, 0.012, 0.017, 0.006);
   } else {
     B(ink, 0, 0.135, -0.052, 0.165, 0.046, 0.108, r);
     for (let s of [-1, 1]) {
@@ -349,4 +496,39 @@ export function gun(id, skin, detail = true) {
     }
   }
   return bake(o);
+}
+
+// Smooth tapered shapes for gloves, seams and anatomical folds. The moving
+// frame keeps the cross sections continuous around a bent joint.
+export function contour(parent, c, points, steps = 14, sides = 10) {
+  const line = new T.CatmullRomCurve3(
+    points.map((v) => new V(...v.slice(0, 3))),
+  );
+  const frames = line.computeFrenetFrames(steps, false);
+  const vs = [],
+    idx = [];
+  for (let j = 0; j <= steps; j++) {
+    const t = j / steps,
+      p = line.getPointAt(t),
+      f = line.getUtoTmapping(t) * (points.length - 1),
+      a = Math.floor(f),
+      b = Math.min(points.length - 1, a + 1);
+    const radius = T.MathUtils.lerp(points[a][3], points[b][3], f - a);
+    for (let k = 0; k < sides; k++) {
+      const angle = (2 * PI * k) / sides;
+      const v = p
+        .clone()
+        .addScaledVector(frames.normals[j], radius * Math.cos(angle))
+        .addScaledVector(frames.binormals[j], radius * Math.sin(angle));
+      vs.push(v.x, v.y, v.z);
+      const i = j * sides + k,
+        n = j * sides + ((k + 1) % sides);
+      if (j) idx.push(i - sides, n - sides, i, i, n - sides, n);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(vs, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return mesh(parent, g, c, 0, 0, 0);
 }

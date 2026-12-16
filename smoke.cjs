@@ -34,12 +34,32 @@ async function test() {
         [s, t],
         { timeout: 5000 },
       );
+    await click("#suit");
+    for (let i = 2; i <= 5; i++)
+      await click("#poses button:nth-child(" + i + ")");
+    await click("#lockerBack");
     await click("#settings");
+    for (const id of [
+      "sense",
+      "adsSense",
+      "scopeSense",
+      "motion",
+      "fps",
+      "toggleC",
+    ])
+      await page.waitForSelector("#" + id);
+    await click("#fps");
+    await click("#fps");
     await page.selectOption("#quality", { index: 0 });
     await page.selectOption("#quality", { index: 1 });
     await click("#back");
     await click("#dyes button:nth-child(3)");
     await click("#gear");
+    assert.equal(await page.locator("#items button").count(), 12);
+    await click("#items button:nth-child(8)");
+    await click("#lenses button:nth-child(6)");
+    await wait("#gearInfo", "5×");
+    await click("#reticles button:nth-child(3)");
     await click("#items button:nth-child(5)");
     await wait("#gearName", "Talon");
     await click("#items button:nth-child(1)");
@@ -67,15 +87,47 @@ async function test() {
     await wait("#ammo", "5 / 6");
     await page.mouse.up();
     await page.mouse.up({ button: "right" });
-    for (let i of [2, 3, 5]) {
-      await press("" + i);
-      await wait("#ammo", ["", "", "Jolt", "Comet", "", "Talon"][i]);
+    for (const [key, name] of Object.entries({
+      2: "Jolt",
+      3: "Comet",
+      5: "Talon",
+      6: "Vortex",
+      7: "Solstice",
+      8: "Echo",
+      9: "Aurora",
+      0: "Crescent",
+      "-": "Orbit",
+      "=": "Obsidian",
+    })) {
+      await press(key);
+      await wait("#ammo", name);
+      if (name === "Echo") {
+        await page.mouse.down({ button: "right" });
+        await page.waitForSelector("#scope.optic5", {
+          state: "visible",
+          timeout: 5000,
+        });
+        await page.mouse.up({ button: "right" });
+      }
     }
+    await press("1");
+    await page.keyboard.down("c");
+    await wait("#posture", "Crouched");
+    await page.keyboard.up("c");
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("w");
+    await wait("#posture", "Sprint");
+    await page.mouse.down({ button: "right" });
+    await page.waitForSelector("#cross.aim");
+    await page.mouse.up({ button: "right" });
+    await page.keyboard.up("w");
+    await page.keyboard.up("Shift");
     await press("q");
     await wait("#notice", "SCAN ACTIVE");
     await press("e");
-    await press("Shift");
+    await press("f");
     await press("Space");
+    await wait("#posture", "Airborne");
     await press("p");
     await click("#resume");
     await page.waitForFunction(() => document.pointerLockElement);
