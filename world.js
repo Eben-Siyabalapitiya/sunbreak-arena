@@ -29,8 +29,8 @@ export const rotors = [],
   limit = 21;
 const sand = 0xc4bbaa,
   teal = 0x516569,
-  clay = 0x95503a,
-  gold = 0xc78f37,
+  clay = 0x7a5a4a,
+  gold = 0x8c7a5a,
   stone = 0x676966;
 let seed = 123;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

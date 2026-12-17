@@ -16,6 +16,7 @@ import {
   PI,
   kit,
   isBlade,
+  holds,
 } from "./art";
 import { cloth, ripstop } from "./surface";
 const { smoothstep, lerp } = T.MathUtils;
@@ -53,6 +54,8 @@ export function rig(m, id, skin) {
     glove = group(m),
     fingers = [];
   const arm = group(m);
+  // Real gun models carry their own magazine, so the fictional pack stays hidden.
+  pack.visible = socket.visible = false;
   const fabric = 0x4d4b40,
     rubber = 0x27292a;
   // A flexible sleeve runs from a camera-relative elbow to the moving wrist.
@@ -133,16 +136,8 @@ export function rig(m, id, skin) {
   bake(pack);
   const led = pack.children[1];
   stamp(pack, "FLUX / 0" + (id + 1), -0.058, -0.032, 0, 0.144, 0.034);
-  stamp(
-    m,
-    "SB  //  " + kit[id][0].toUpperCase(),
-    -0.095,
-    0.067,
-    -0.173,
-    0.211,
-    0.029,
-  );
-  const right = group(m, 0.035, -0.164, 0.023);
+  const hold = holds[id],
+    right = group(m, 0.005, hold[3] - 0.02, hold[2]);
   ball(right, leather, 0.029, -0.014, 0.017, 0.061, 0.095, 0.077, 3);
   for (let i = 0; i < 4; i++) {
     const y = 0.058 - i * 0.042;
@@ -191,7 +186,7 @@ export function rig(m, id, skin) {
       20,
     );
   bake(sleeve, false, ripstop);
-  m.userData.parts = { arm, glove, fingers, thumb, pack, led, sleeve };
+  m.userData.parts = { arm, glove, fingers, thumb, pack, led, sleeve, right };
 }
 export function animate(m, ctx) {
   const {
@@ -299,13 +294,15 @@ export function animate(m, ctx) {
   const show = lift + inspect;
   m.position.set(
     0.308 * ready + drift + show * 0.037 + pull * 0.026 + click * 0.036,
-    lerp(-0.317, ctx.scoped ? -0.24 : -0.204, ads) +
+    lerp(-0.285, ctx.scoped ? -0.24 : -0.204, ads) +
       bob +
       lift * 0.182 +
       inspect * 0.194 -
       kick * 0.013 +
       click * 0.023,
+    // Held close at the hip so the gun reads big, like most shooters.
     -0.683 +
+      ready * 0.075 +
       ads * 0.196 +
       kick * 0.06 -
       0.161 * show +
@@ -347,10 +344,9 @@ export function animate(m, ctx) {
     .applyQuaternion(pack.quaternion)
     .add(pack.position);
   const flex = Math.sin(grab * PI);
-  const shift = [0, 0, 0.062, 0, 0, 0.018, 0.054, 0.056, 0.012][id] || 0;
-  glove.position
-    .set(-0.009 - shift * 0.43, -0.001 - shift, -0.606)
-    .lerp(grip, grab);
+  // Real guns are narrower than the old ones, so the hand sits closer in.
+  const [holdZ, holdY] = holds[id];
+  glove.position.set(0.041, -0.001 + holdY, holdZ).lerp(grip, grab);
   glove.position.x -= 0.118 * flex;
   glove.position.y -= 0.155 * flex;
   glove.rotation.set(
@@ -370,7 +366,10 @@ export function animate(m, ctx) {
   const start = new V(0.415, -0.528, -0.162)
     .sub(m.position)
     .applyQuaternion(m.quaternion.clone().invert());
-  const axis = new V(0.098, -0.211, 0.086).sub(start);
+  const axis = m.userData.parts.right.position
+    .clone()
+    .add(new V(0.063, -0.047, 0.063))
+    .sub(start);
   sleeve.position.copy(start);
   sleeve.scale.y = axis.length();
   sleeve.quaternion.setFromUnitVectors(new V(0, 1, 0), axis.normalize());

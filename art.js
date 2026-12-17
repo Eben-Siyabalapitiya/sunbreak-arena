@@ -2,6 +2,8 @@ import { metal, project } from "./surface";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import packData from "./assets/guns/pack7.glb";
 export const PI = Math.PI,
   V = T.Vector3,
   ink = 0x232529,
@@ -11,28 +13,30 @@ export const PI = Math.PI,
   ice = 0xa9bdd4,
   red = 0xff4922,
   cyan = 0x26faff;
+// Real-world finishes: body, trim, and a dim accent instead of bright glow.
 export const skins = [
-  ["Graphite", 0x475052, 0x796f56, 0xffb553],
-  ["Circuit", 0x18243b, 0x515d43, 0xe0ff96],
-  ["Orchid", 0x4a3742, 0x966261, 0x5cffff],
-  ["Abyss", 0x233138, 0x51727d, 0xffb942],
-  ["Gilded", 0x232323, 0xb4986d, 0xffec66],
+  ["Graphite", 0x3a3d3f, 0x2b2d2f, 0x5a5d60],
+  ["Circuit", 0x3d4232, 0x2a2c26, 0x55594a],
+  ["Orchid", 0x6b604c, 0x3a3833, 0x6e6656],
+  ["Abyss", 0x2f3a40, 0x22282c, 0x4c5a62],
+  ["Gilded", 0x262626, 0x6d5f48, 0x7a6a4e],
 ];
+// name, type, magazine, fire delay, damage, reload, zoom, spread, pellets
 export const kit = [
-  ["Kestrel", "Pulse rifle", 30, 0.092, 26, 1.4, 1.48, 0.014, 1],
-  ["Jolt", "Rapid repeater", 42, 0.059, 18, 1.15, 1.3, 0.026, 1],
-  ["Comet", "Scatter cannon", 8, 0.58, 20, 1.65, 1.25, 0.094, 10],
-  ["Meridian", "Prism scope", 6, 0.94, 135, 1.85, 3.4, 0.005, 1],
-  ["Talon", "Arc blade", 0, 0.36, 115, 0, 1.12, 0, 1],
-  ["Vortex", "Twin stream", 52, 0.069, 16, 1.69, 1.3, 0.024, 1],
-  ["Solstice", "Heavy pulse", 16, 0.214, 56, 1.55, 2.5, 0.012, 1],
-  ["Echo", "Split beam", 24, 0.186, 19, 1.48, 1.7, 0.031, 3],
-  ["Aurora", "Vector lance", 10, 0.455, 88, 1.73, 5, 0.007, 1],
-  ["Crescent", "Hook blade", 0, 0.225, 68, 0, 1.1, 0, 1],
-  ["Orbit", "Split blade", 0, 0.28, 86, 0, 1.1, 0, 1],
-  ["Obsidian", "Prism blade", 0, 0.46, 149, 0, 1.12, 0, 1],
+  ["K2", "Assault rifle", 30, 0.092, 26, 1.4, 1.48, 0.014, 1],
+  ["ARP-9", "Submachine gun", 30, 0.064, 19, 1.2, 1.3, 0.024, 1],
+  ["VSS", "Suppressed marksman", 20, 0.16, 42, 1.6, 2, 0.009, 1],
+  ["G28", "Marksman rifle", 10, 0.5, 95, 1.85, 3.4, 0.005, 1],
 ];
 export const isBlade = (id) => kit[id][2] === 0;
+// Where the hands sit on each real gun: support hand z and height change,
+// pistol grip z and height (game units, measured from the model profiles).
+export const holds = [
+  [-0.4, 0.044, 0.03, -0.12],
+  [-0.28, 0.004, 0.11, -0.17],
+  [-0.36, 0.044, -0.03, -0.12],
+  [-0.42, 0.004, 0.03, -0.12],
+];
 export const keysForKit = [
   "1",
   "2",
@@ -55,7 +59,7 @@ export const optics = [
   ["Ranger", 3.4],
   ["Horizon", 5],
 ];
-export const factory = [1, 0, 0, 4, 0, 0, 3, 2, 5, 0, 0, 0];
+export const factory = [1, 0, 2, 4];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -186,7 +190,75 @@ export function bake(p, shadow = false, surface = metal) {
   });
   return p;
 }
+// Real gun models: "Weapon Pack of 10/100 Part 7" by OBUR Games (CC BY 4.0).
+const modelNames = ["Korean_K2", "ARP-9", "VSS_Vintorez", "HK_G28"];
+let models = null;
+const pending = [];
+new GLTFLoader().parse(
+  packData.buffer.slice(packData.byteOffset, packData.byteOffset + packData.byteLength),
+  "",
+  (gltf) => {
+    // Mute the pack's bright palette toward real gunmetal and furniture.
+    gltf.scene.traverse((m) => {
+      const t = m.material?.map;
+      if (!t || t.userData.toned) return;
+      t.userData.toned = true;
+      const c = document.createElement("canvas");
+      c.width = t.image.width;
+      c.height = t.image.height;
+      const x = c.getContext("2d");
+      x.filter = "saturate(0.3) brightness(0.72)";
+      x.drawImage(t.image, 0, 0);
+      t.image = c;
+      t.needsUpdate = true;
+    });
+    models =modelNames.map((n) => fitModel(gltf.scene.getObjectByName(n)));
+    pending.splice(0).forEach((f) => f());
+  },
+  (e) => console.error("Gun models failed to load", e),
+);
+// The pack's guns point along +x with the magazine toward -z; the game's guns
+// point along -z with +y up, the stock ending at z = 0.343 and the bore at y = 0.
+function fitModel(node) {
+  const holder = new T.Group(),
+    inner = node.clone();
+  inner.position.set(0, 0, 0);
+  inner.quaternion.identity();
+  inner.scale.set(1, 1, 1);
+  holder.add(inner);
+  const s = 1.18 / 40.85;
+  inner.applyMatrix4(
+    new T.Matrix4()
+      .makeBasis(new V(0, 0, -1), new V(-1, 0, 0), new V(0, 1, 0))
+      .multiply(new T.Matrix4().makeScale(s, s, s)),
+  );
+  holder.updateMatrixWorld(true);
+  const box = new T.Box3().setFromObject(holder, true),
+    v = new V();
+  let lo = Infinity,
+    hi = -Infinity;
+  holder.traverse((m) => {
+    if (!m.isMesh) return;
+    m.userData.shared = true;
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      if (v.z < box.min.z + 0.04) {
+        lo = Math.min(lo, v.y);
+        hi = Math.max(hi, v.y);
+      }
+    }
+  });
+  inner.position.add(new V(0, -(lo + hi) / 2, 0.343 - box.max.z));
+  return holder;
+}
 export function gun(id, skin, detail = true, optic = factory[id]) {
+  if (id < modelNames.length) {
+    const o = group(),
+      add = () => o.add(models[id].clone());
+    models ? add() : pending.push(add);
+    return o;
+  }
   const [, a, b, h] = skin,
     l = lit(h),
     o = group(),

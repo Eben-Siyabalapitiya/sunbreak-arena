@@ -61,13 +61,13 @@ async function test() {
     await click("#back");
     await click("#dyes button:nth-child(3)");
     await click("#gear");
-    assert.equal(await page.locator("#items button").count(), 12);
-    await click("#items button:nth-child(8)");
+    assert.equal(await page.locator("#items button").count(), 4);
+    await click("#items button:nth-child(4)");
     await click("#lenses button:nth-child(6)");
     await wait("#gearInfo", "5×");
     await click("#reticles button:nth-child(3)");
-    await click("#items button:nth-child(5)");
-    await wait("#gearName", "Talon");
+    await click("#items button:nth-child(2)");
+    await wait("#gearName", "ARP-9");
     await click("#items button:nth-child(1)");
     await click("#back");
     await click("#modes button:nth-child(3)");
@@ -90,20 +90,12 @@ async function test() {
     await page.mouse.down({ button: "right" });
     await page.waitForSelector("#scope", { state: "visible", timeout: 5000 });
     await page.mouse.down();
-    await wait("#ammo", "5 / 6");
+    await wait("#ammo", "9 / 10");
     await page.mouse.up();
     await page.mouse.up({ button: "right" });
     for (const [key, name] of Object.entries({
-      2: "Jolt",
-      3: "Comet",
-      5: "Talon",
-      6: "Vortex",
-      7: "Solstice",
-      8: "Echo",
-      9: "Aurora",
-      0: "Crescent",
-      "-": "Orbit",
-      "=": "Obsidian",
+      2: "ARP-9",
+      3: "VSS",
     })) {
       await press(key);
       await wait("#ammo", name);

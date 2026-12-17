@@ -4,7 +4,7 @@ const read = (p) => fs.readFileSync(p, "utf8");
 const js = es.buildSync({
   entryPoints: ["game.js"],
   bundle: true,
-  loader: { ".jpg": "dataurl", ".hdr": "binary" },
+  loader: { ".jpg": "dataurl", ".hdr": "binary", ".glb": "binary" },
   minify: true,
   write: false,
   legalComments: "inline",
@@ -51,6 +51,7 @@ const credits =
   ]
     .map((key) => read("node_modules/" + key + "/LICENSE"))
     .join("\n\n") +
+  '\n"Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
   "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +
   read("assets/MediaPipe-LICENSE");
 fs.appendFileSync("Play.html", "\n<!--\n" + credits + "\n-->\n");

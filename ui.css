@@ -593,10 +593,31 @@ footer strong {
   }
 }
 
+.dmg {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  pointer-events: none;
+  font:
+    italic 800 28px Display,
+    sans-serif;
+  color: #fff;
+  text-shadow:
+    0 2px 0 #000,
+    0 0 6px #000;
+}
+.dmg.crit {
+  color: #ffd23a;
+  font-size: 34px;
+}
+/* Tactical palette: bone white, steel grey and a muted signal red. */
 body {
-  --acid: #e6ba71;
-  --blue: #b5d7e1;
-  --navy: #161b1d;
+  --acid: #d9d4c4;
+  --blue: #9eaab0;
+  --pink: #c4493d;
+  --navy: #111314;
+  background: #0d0f10;
 }
 #home {
   background:

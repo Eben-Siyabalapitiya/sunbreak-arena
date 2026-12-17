@@ -58,10 +58,18 @@ let opt = {
   color: 0,
   crouchToggle: false,
   best: 0,
+  minutes: 10,
+  damageNumbers: true,
 };
 try {
   Object.assign(opt, JSON.parse(localStorage.sunbreak1));
 } catch {}
+// Saves from before the real-gun update may point at a removed weapon.
+if (!(opt.gear < kit.length)) opt.gear = 0;
+if (!opt.version3) {
+  opt.optics = [...factory];
+  opt.version3 = true;
+}
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -194,7 +202,7 @@ window.onresize = resize;
 resize();
 function release(o) {
   o?.traverse((m) => {
-    if (m.isMesh) {
+    if (m.isMesh && !m.userData.shared) {
       m.geometry.dispose();
       if (m.material.map && !m.material.vertexColors) {
         m.material.map.dispose();
@@ -317,6 +325,7 @@ $("settings").onclick = () => {
         ["motion", "Camera motion", 0, 1, 0.05],
         ["fov", "Field of view", 60, 100, 1],
         ["volume", "Sound", 0, 100, 1],
+        ["minutes", "Match length (min, 0 = no limit)", 0, 20, 1],
       ]
         .map(
           ([k, n, a, b, s]) =>
@@ -337,11 +346,16 @@ $("settings").onclick = () => {
             "</output></label>",
         )
         .join("") +
-      '<label class="line">Toggle crouch<input type="checkbox" id="toggleC"></label><label class="line">Show FPS<input type="checkbox" id="fps"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
+      '<label class="line">Toggle crouch<input type="checkbox" id="toggleC"></label><label class="line">Show FPS<input type="checkbox" id="fps"></label><label class="line">Damage numbers<input type="checkbox" id="damageNumbers"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
   );
   $("panel").className = "preferences";
   $("quality").selectedIndex = opt.quality;
   $("fps").checked = opt.fps;
+  $("damageNumbers").checked = opt.damageNumbers;
+  $("damageNumbers").onchange = () => {
+    opt.damageNumbers = $("damageNumbers").checked;
+    save();
+  };
   $("toggleC").checked = opt.crouchToggle;
   $("toggleC").onchange = () => {
     opt.crouchToggle = $("toggleC").checked;
@@ -363,6 +377,7 @@ $("settings").onclick = () => {
     "motion",
     "fov",
     "volume",
+    "minutes",
     "fps",
   ])
     $(k).oninput = () => {
@@ -1002,6 +1017,41 @@ function feed(t, enemy = false) {
   $("feed").prepend(el);
   setTimeout(() => el.remove(), 3150);
 }
+// Floating damage numbers above whoever was hit; headshots show in yellow.
+const popups = [];
+function popup(at, value, crit) {
+  if (!opt.damageNumbers) return;
+  const el = document.createElement("div");
+  el.className = "dmg" + (crit ? " crit" : "");
+  el.textContent = Math.round(value);
+  document.body.append(el);
+  popups.push({
+    el,
+    at: at.clone().add(new V((Math.random() - 0.5) * 0.6, 1.95, 0)),
+    t: 0,
+  });
+}
+function popupStep(dt) {
+  for (let i = popups.length; i--; ) {
+    const p = popups[i];
+    p.t += dt;
+    if (p.t > 0.85 || state !== "play") {
+      p.el.remove();
+      popups.splice(i, 1);
+      continue;
+    }
+    const s = p.at.clone().setY(p.at.y + p.t * 0.7).project(cam);
+    p.el.style.opacity = s.z < 1 ? Math.min(1, (0.85 - p.t) * 4) : 0;
+    p.el.style.transform =
+      "translate(" +
+      ((s.x + 1) / 2) * innerWidth +
+      "px," +
+      ((1 - s.y) / 2) * innerHeight +
+      "px) translate(-50%,-50%) scale(" +
+      (1 + Math.max(0, 0.15 - p.t) * 4) +
+      ")";
+  }
+}
 function damage(e, value, crit, source) {
   if (duel) {
     if (duel.freeze > 0) return;
@@ -1012,6 +1062,7 @@ function damage(e, value, crit, source) {
     return;
   }
   e.hp -= value;
+  popup(e.p, value, crit);
   e.flash = 0.15;
   e.bar.visible = true;
   e.bar.scale.x = Math.max(0.01, e.hp / 100);
@@ -1073,7 +1124,7 @@ function shoot() {
       .add(
         new V(0.247 * (1 - ads), -0.21, -1.26).applyQuaternion(cam.quaternion),
       ),
-    spread = scatter * (1 - (gunId === 2 ? 0.22 : 0.96) * ads);
+    spread = scatter * (1 - (kit[gunId][8] > 1 ? 0.22 : 0.96) * ads);
   if (!slash && ads < 0.6)
     for (let j = 0; j < 4; j++) {
       let a = origin.clone().addScaledVector(dir, 0.51);
@@ -1320,6 +1371,7 @@ function respawn() {
 }
 function step(dt) {
   elapsed += dt;
+  popupStep(dt);
   boost -= dt;
   healed -= dt;
   for (let item of pickups) {
@@ -1519,6 +1571,7 @@ function step(dt) {
     (score >= (opt.mode ? 20 : 60) || enemyScore >= (opt.mode ? 8 : 60))
   )
     finish();
+  else if (timed() && elapsed >= opt.minutes * 60) finish(true);
 }
 const radar = $("radar").getContext("2d"),
   point = new V();
@@ -1531,9 +1584,9 @@ function hud() {
   $text("rival", Math.floor(enemyScore));
   $text(
     "time",
-    String(Math.floor(elapsed / 60)).padStart(2, "0") +
-      ":" +
-      String(Math.floor(elapsed % 60)).padStart(2, "0"),
+    clockText(
+      timed() ? Math.max(0, opt.minutes * 60 - elapsed + 0.999) : elapsed,
+    ),
   );
   $text("mode", duel ? "Duel · 1v1" : modes[opt.mode]);
   $text(
@@ -1595,7 +1648,7 @@ function hud() {
   $("notice").classList.toggle("charging", !!reload);
   $("cross").style.setProperty(
     "--spread",
-    8 + kick * 7 + (gunId === 2 ? 17 : 0) + "px",
+    8 + kick * 7 + (kit[gunId][8] > 1 ? 17 : 0) + "px",
   );
   $("cross").classList.toggle("aim", ads > 0.55);
   $("hit").style.opacity = clamp(hitTime * 11, 0, 1);
@@ -2044,9 +2097,16 @@ function pauseMenu() {
   $("guide").onclick = $("help").onclick;
   $("pref").onclick = $("settings").onclick;
 }
-function finish() {
+// Matches outside Practice and duels end when the chosen match length runs out.
+const timed = () => opt.mode !== 2 && !duel && opt.minutes > 0;
+const clockText = (t) =>
+  String(Math.floor(t / 60)).padStart(2, "0") +
+  ":" +
+  String(Math.floor(t % 60)).padStart(2, "0");
+function finish(timeUp = false) {
   state = "end";
-  let win = score >= (opt.mode ? 20 : 60);
+  let win =
+    score >= (opt.mode ? 20 : 60) || (timeUp && score > enemyScore);
   if (document.pointerLockElement) document.exitPointerLock();
   opt.best = Math.max(opt.best, kills);
   save();

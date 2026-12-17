@@ -102,7 +102,7 @@ function preferences(p) {
     mode: [0, 2],
     skill: [0, 2],
     skin: [0, 4],
-    gear: [0, 11],
+    gear: [0, 3],
     quality: [0, 2],
     fov: [60, 100],
     sense: [0.1, 4],
@@ -135,6 +135,10 @@ function preferences(p) {
   }
   out.fps = !!p.fps;
   out.crouchToggle = !!p.crouchToggle;
+  // Added later, so older profiles fall back to the defaults.
+  out.minutes =
+    Number.isInteger(p.minutes) && valid(p.minutes, 0, 20) ? p.minutes : 10;
+  out.damageNumbers = p.damageNumbers !== false;
   return out;
 }
 export function profiles(modal, get, put, opt) {

@@ -52,10 +52,11 @@ export function environment(renderer, map, front, lobby) {
   hdri.flipY = true;
   hdri.minFilter = hdri.magFilter = T.LinearFilter;
   hdri.needsUpdate = true;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  // AgX keeps highlights natural and colours less saturated than ACES.
+  renderer.toneMapping = T.AgXToneMapping;
+  renderer.toneMappingExposure = 1.12;
   map.background = hdri;
-  map.backgroundIntensity = 1.67;
+  map.backgroundIntensity = 1.3;
   for (let s of [map, front, lobby]) {
     s.environment = hdri;
     s.environmentIntensity = s === map ? 0.38 : 0.95;
