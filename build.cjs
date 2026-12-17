@@ -1,10 +1,16 @@
+require("./fetch-operator.cjs");
 const fs = require("fs"),
   es = require("esbuild");
 const read = (p) => fs.readFileSync(p, "utf8");
 const js = es.buildSync({
   entryPoints: ["game.js"],
   bundle: true,
-  loader: { ".jpg": "dataurl", ".hdr": "binary", ".glb": "binary" },
+  loader: {
+    ".mp3": "binary",
+    ".jpg": "dataurl",
+    ".hdr": "binary",
+    ".glb": "binary",
+  },
   minify: true,
   write: false,
   legalComments: "inline",
@@ -36,10 +42,12 @@ for (let [name, font, weight, style] of [
     ') format("woff2")}';
 }
 const gamePage = read("shell.html")
-    .replace("/*CSS*/", () => fonts + read("ui.css"))
-    .replace("/*GAME*/", () => js.replace(/<\/script/gi, "<\\/script"));
+  .replace("/*CSS*/", () => fonts + read("ui.css"))
+  .replace("/*GAME*/", () => js.replace(/<\/script/gi, "<\\/script"));
 
 const credits =
+  read("assets/audio/CREDITS.md") +
+  "\nMixamo Vanguard and motion clips, adapted from the Three.js Soldier example for use within Sunbreak.\n" +
   [
     "peerjs",
     "three",

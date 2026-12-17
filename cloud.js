@@ -106,7 +106,7 @@ export function cloud(snapshot, restore) {
       else
         note =
           e.message === "invalid"
-            ? "Couldn’t read this save. Your local pilot is unchanged."
+            ? "Couldn’t read this save. Your local operator is unchanged."
             : "Drive request failed. Check your connection and reconnect to retry.";
     } finally {
       busy = false;
@@ -126,7 +126,7 @@ export function cloud(snapshot, restore) {
       manual &&
       known &&
       !confirm(
-        "Replace the cloud save with this pilot, including fitted images and settings?",
+        "Replace the cloud save with this operator, including fitted images and settings?",
       )
     )
       return;
@@ -222,13 +222,13 @@ export function cloud(snapshot, restore) {
               Math.max(0, expires - Date.now()),
             );
             busy = false;
-            note = "Checking for a saved pilot…";
+            note = "Checking for a saved operator…";
             run(async () => {
               known = await latest();
               checked = true;
               note = known
                 ? "Connected. Choose which copy to use."
-                : "Connected. Save your current pilot when ready.";
+                : "Connected. Save your current operator when ready.";
             });
           },
         })
@@ -241,7 +241,7 @@ export function cloud(snapshot, restore) {
     root = el;
     if (!hosted) {
       el.innerHTML =
-        '<p>Google Drive saves are available in the <a style="color:var(--acid)" href="https://eben-siyabalapitiya.github.io/sunbreak-arena/" target="_blank" rel="noopener">online game</a>. Transfer your pilot using a backup.</p>';
+        '<p>Google Drive saves are available in the <a style="color:var(--acid)" href="https://eben-siyabalapitiya.github.io/sunbreak-arena/" target="_blank" rel="noopener">online game</a>. Transfer your operator using a backup.</p>';
       return;
     }
     el.innerHTML =
@@ -293,7 +293,7 @@ export function cloud(snapshot, restore) {
         } catch {
           throw Error("invalid");
         }
-        note = "Cloud pilot loaded. Autosave is off.";
+        note = "Cloud operator loaded. Autosave is off.";
       });
     };
     render();

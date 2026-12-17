@@ -60,7 +60,12 @@ window.checks={
 };`;
 const bundle = require("esbuild").buildSync({
   stdin: { contents: read("game.js") + extra, resolveDir: process.cwd() },
-  loader: { ".jpg": "dataurl", ".hdr": "binary", ".glb": "binary" },
+  loader: {
+    ".mp3": "binary",
+    ".jpg": "dataurl",
+    ".hdr": "binary",
+    ".glb": "binary",
+  },
   bundle: true,
   write: false,
   minify: true,

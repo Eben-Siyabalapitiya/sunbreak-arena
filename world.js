@@ -1,3 +1,4 @@
+import { terrain, weather } from "./wear";
 import { surface } from "./surface";
 import * as T from "three";
 import {
@@ -259,7 +260,7 @@ export function arena(s, id) {
     box(mass, c, x, h / 2, z, w, h, d);
     return group(trim, x, 0, z);
   }
-  box(base, 0xffffff, 0, -0.26, 0, R * 2 + 0.5, 0.52, R * 2 + 0.5);
+
   for (const i of [-1, 1]) {
     const h = [3.6, 1.65, 1.22][id],
       c = [0xefce9b, 0x686e77, 0x393f46][id];
@@ -877,6 +878,13 @@ export function arena(s, id) {
       B(steel, j * 2, 0.004, 0, 0.017, 0.009, 40);
     }
   }
+  terrain(
+    base,
+    s,
+    id,
+    R,
+    weather(s, trim, id, R, walls, plans[id], solid, rand),
+  );
   bake(base, false, ground);
   bake(mass, true, stone);
   bake(trim, true);

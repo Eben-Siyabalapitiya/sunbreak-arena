@@ -18,14 +18,28 @@ async function test() {
       viewport: { width: 1366, height: 768 },
     });
     const errors = [];
-    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("pageerror", (e) => {
+      console.error(e.stack?.slice(0, 300));
+      errors.push(e.message);
+    });
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
+    page.setDefaultTimeout(15000);
     await page.goto(
       process.argv[2] || pathToFileURL(resolve("docs/index.html")).href,
     );
     await page.waitForSelector("#boot", { state: "hidden", timeout: 15000 });
+    const capture = async (name) => {
+      if (!process.env.STAGE) return;
+      require("fs").mkdirSync("milestones", { recursive: true });
+      await page.waitForTimeout(240);
+      await page.screenshot({
+        path: "milestones/" + process.env.STAGE + "-" + name + ".jpg",
+        quality: 92,
+      });
+    };
+    await capture("menu");
     const press = (k) => page.keyboard.press(k),
       click = (s) => page.click(s);
     const wait = (s, t) =>
@@ -76,6 +90,10 @@ async function test() {
     await page.waitForFunction(() => document.pointerLockElement);
     await page.mouse.down({ button: "right" });
     await page.waitForSelector("#cross.aim");
+    if (+process.env.STAGE >= 7) {
+      await page.waitForSelector("#briefing", { state: "hidden" });
+      await capture("aim");
+    }
     await page.mouse.down();
     await wait("#feed", "Flint");
     await page.mouse.up();
@@ -122,7 +140,7 @@ async function test() {
     await page.keyboard.up("w");
     await page.keyboard.up("Shift");
     await press("q");
-    await wait("#notice", "SCAN ACTIVE");
+    await wait("#feed", "Flashbang");
     await press("e");
     await press("f");
     await press("Space");
@@ -134,15 +152,28 @@ async function test() {
     await click("#back");
     for (let mode of [2, 1]) {
       await click("#modes button:nth-child(" + mode + ")");
+      if (mode === 1) {
+        await click("#matchSetup");
+        await page.fill("#mm", "0");
+        await page.fill("#ss", "15");
+        await page.check("#fullClock");
+        await click("#applyMatch");
+      }
       await click("#start");
-      await wait("#mode", mode === 2 ? "Blitz" : "Relay Rush");
+      await wait("#mode", mode === 2 ? "Team Deathmatch" : "Hardpoint");
       await page.waitForTimeout(550);
+      await page.waitForSelector("#briefing", { state: "hidden" });
       if (mode === 2) {
         await press("p");
         await click("#back");
       }
     }
     await page.mouse.down();
+    await capture("play");
+    await page.keyboard.down("Tab");
+    await page.waitForSelector("#standings");
+    await capture("scores");
+    await page.keyboard.up("Tab");
     const metrics = await page.evaluate(async () => {
       const gl = document.querySelector("canvas").getContext("webgl2");
       const gpu = gl.getParameter(
@@ -166,6 +197,10 @@ async function test() {
       };
     });
     console.log(browser.version(), metrics);
+    await page.mouse.up();
+    await page.waitForSelector("#replay");
+    await wait("#panel", "XP");
+    await capture("results");
     assert.deepEqual(errors, []);
     console.log("Smoke checks passed");
   } finally {

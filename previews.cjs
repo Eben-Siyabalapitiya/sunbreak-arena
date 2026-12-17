@@ -13,7 +13,12 @@ renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(map,c);retu
 const read = (p) => fs.readFileSync(p, "utf8");
 const bundle = require("esbuild").buildSync({
   stdin: { contents: read("game.js") + extra, resolveDir: process.cwd() },
-  loader: { ".jpg": "dataurl", ".hdr": "binary", ".glb": "binary" },
+  loader: {
+    ".mp3": "binary",
+    ".jpg": "dataurl",
+    ".hdr": "binary",
+    ".glb": "binary",
+  },
   bundle: true,
   write: false,
   minify: true,

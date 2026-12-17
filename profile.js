@@ -150,6 +150,9 @@ function preferences(p) {
   out.fullClock = p.fullClock === true;
   out.minutes =
     Number.isFinite(p.minutes) && valid(p.minutes, 0, 99.99) ? p.minutes : 10;
+  out.xp = Number.isSafeInteger(p.xp) && p.xp >= 0 && p.xp < 1e9 ? p.xp : 0;
+  out.callsign =
+    typeof p.callsign === "string" ? p.callsign.slice(0, 15) : "Vega";
   out.damageNumbers = p.damageNumbers !== false;
   return out;
 }

@@ -1749,3 +1749,222 @@ footer {
 #mapDesc {
   letter-spacing: 1.3px;
 }
+#bearing {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 210px;
+  height: 210px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -31deg,
+    transparent,
+    #fe3a29 31deg,
+    transparent 62deg
+  );
+  mask: radial-gradient(transparent 60%, black 64%, transparent 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+#home header {
+  height: 9vh;
+  margin: 0;
+  padding: 0 4vw;
+  background: linear-gradient(180deg, #080f15de, #09101791);
+  border-bottom: 1px solid #ffffff29;
+  gap: 1vw;
+  font-size: 14px;
+}
+#home header button {
+  font: 700 clamp(11px, 1vw, 17px) UI;
+  letter-spacing: 0.08em;
+  padding: 0 1vw;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  height: 100%;
+  color: #d7dce1;
+  backdrop-filter: none;
+}
+#home header button:is(:hover, .active) {
+  color: #fee2a4;
+  background: linear-gradient(transparent, #eabb6236);
+  box-shadow: inset 0 -3px #ecc483;
+}
+#home header #playTab {
+  margin-left: 3vw;
+}
+#home header #full {
+  font-size: 24px;
+}
+#menu {
+  top: 54%;
+  width: clamp(460px, 37vw, 670px);
+}
+#menu h1 {
+  font-size: clamp(49px, 5.4vw, 99px);
+  letter-spacing: -0.015em;
+  margin: 0.4vh 0 1.7vh;
+}
+#menu .tag {
+  color: #e7c58a;
+}
+#menu #modes {
+  gap: 7px;
+}
+#modes button {
+  flex: 1;
+  min-width: 0;
+  height: clamp(68px, 11vh, 120px);
+  background-size: cover;
+  color: white;
+  text-align: left;
+  font: italic 800 clamp(16px, 1.38vw, 24px)/0.98 Display;
+  border: 1px solid #ffffff32;
+  padding: 8px;
+  display: flex;
+  align-items: end;
+  white-space: normal;
+  filter: grayscale(0.68);
+}
+#modes button.on,
+#modes button:hover {
+  border-color: #efd299;
+  box-shadow: inset 0 -3px #efd299;
+  filter: none;
+  color: #ffedce;
+}
+#explain {
+  font-size: 13px;
+  min-height: 0;
+  padding: 1.3vh 0;
+  color: #d9e1e5;
+}
+#menu #start {
+  width: 100%;
+  background: #efd299;
+  color: #111a20;
+  justify-content: space-between;
+}
+#menu .line {
+  padding: 1.35vh 0;
+}
+#menu .buttons {
+  margin-top: 1vh;
+}
+#identityCard {
+  position: absolute;
+  right: 4vw;
+  top: 12vh;
+  background: linear-gradient(100deg, #12191cda, #141d28e6);
+  padding: 11px 16px;
+  border-left: 3px solid #efd299;
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 16px;
+  align-items: center;
+}
+#identityCard input {
+  font: 700 16px UI;
+  background: none;
+  color: white;
+  border: 0;
+  width: 135px;
+}
+#identityCard span {
+  color: #efd299;
+  font-size: 12px;
+}
+#identityCard progress {
+  height: 4px;
+  width: 100%;
+  grid-column: 1/-1;
+  margin-top: 7px;
+  accent-color: #efd299;
+}
+#briefing {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  justify-content: end;
+  flex-direction: column;
+  padding: 8vh 6vw;
+  pointer-events: none;
+}
+#briefing strong {
+  font: italic 800 10vw Display;
+  text-transform: uppercase;
+}
+#home button {
+  transition:
+    color 0.14s,
+    filter 0.18s,
+    transform 0.18s,
+    box-shadow 0.18s;
+}
+#home button:hover {
+  transform: translateY(-2px);
+}
+#panel,
+#menu {
+  animation: enterPanel 0.26s ease-out;
+}
+@keyframes enterPanel {
+  from {
+    opacity: 0;
+    translate: -12px 0;
+  }
+}
+.focusSuit #identityCard {
+  display: none;
+}
+@media (max-width: 1000px) {
+  #home header {
+    gap: 5px;
+    font-size: 10px;
+    padding: 0 2vw;
+  }
+  #home header button {
+    font-size: 10px;
+    padding: 0 6px;
+  }
+  #home header svg {
+    width: 32px;
+  }
+  #identityCard {
+    zoom: 0.8;
+  }
+  #menu {
+    width: 440px;
+  }
+}
+
+#standings {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 90vw);
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  background: #0e161cf2;
+  padding: 24px;
+  border-top: 3px solid #e6c079;
+  z-index: 10;
+}
+#standings span {
+  padding: 9px;
+  border-bottom: 1px solid #ffffff20;
+}
+#standings span:nth-child(-n + 8) {
+  color: #efd299;
+}
+#dyes button:disabled,
+.pick button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}

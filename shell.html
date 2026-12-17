@@ -10,6 +10,7 @@
     </style>
   </head>
   <body>
+    <div id="briefing" hidden></div>
     <canvas id="world"></canvas>
     <div id="home">
       <header>
@@ -19,14 +20,24 @@
           />
         </svg>
         SUNBREAK
+        <button id="playTab" class="active">Play</button
+        ><button id="gear">Loadouts</button><button id="suit">Operators</button
+        ><button id="settings">Settings</button>
         <div class="sp"></div>
-        <button id="profile">Profile</button><button id="suit">Character</button
-        ><button id="settings">Settings</button
-        ><button id="help">Controls</button
+        <button id="profile">Profile</button><button id="help">Controls</button
         ><button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </header>
+      <div id="identityCard">
+        <input
+          id="callsign"
+          aria-label="Player name"
+          maxlength="15"
+          value="Vega"
+        /><span id="rank"></span><progress id="xpBar" max="500"></progress>
+      </div>
       <section id="menu">
-        <h1>SUN<span>BREAK</span></h1>
+        <div class="tag">01 &nbsp; / &nbsp; LOCAL MATCH</div>
+        <h1>QUICK PLAY</h1>
         <button id="matchSetup" title="Choose map and match length"></button>
         <div id="modes"></div>
         <div id="explain"></div>
@@ -35,12 +46,11 @@
           <div id="diff"></div>
         </div>
         <div class="line" id="suitRow">
-          Suit finish
+          Camo
           <div id="dyes"></div>
         </div>
         <div class="buttons">
-          <button id="start" class="go">Deploy <b>»</b></button
-          ><button id="gear">Armory</button>
+          <button id="start" class="go">Deploy <b>»</b></button>
         </div>
         <div class="teamBtns">
           <button id="createTeam">Create team</button
@@ -55,7 +65,7 @@
         <h2>Vega</h2>
         <p>Drag the character to rotate</p>
         <div id="poses"></div>
-        <div class="line" id="lockerDyes">Suit finish</div>
+        <div class="line" id="lockerDyes">Camo</div>
         <input
           id="localImage"
           type="file"
@@ -121,7 +131,7 @@
         <button id="lockerBack">‹ Main menu</button>
       </section>
       <div id="heroTag">
-        <small>01 &nbsp; // &nbsp; PILOT</small><strong>VEGA</strong
+        <small>01 &nbsp; // &nbsp; OPERATOR</small><strong>VEGA</strong
         ><span id="finish"></span>
       </div>
     </div>
@@ -137,8 +147,14 @@
       </div>
       <div id="status"></div>
       <div id="pin"></div>
+      <div id="standings" hidden></div>
       <div id="scans"></div>
       <div id="cross"><i></i><i></i><i></i><i></i></div>
+      <div
+        id="blind"
+        style="position: absolute; inset: 0; background: #dfdeda; opacity: 0"
+      ></div>
+      <div id="bearing"></div>
       <div id="hit">×</div>
       <div id="notice"></div>
       <div id="kill"></div>

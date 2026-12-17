@@ -854,12 +854,15 @@ export function pose(e, dt, time, dx, dz, aim) {
       0.284,
     );
   }
+  e.animateRig?.(dt, time, aim);
 }
 
 export function dress(e, shape) {
   const { shoulders, waist, limbs, stride } = shape;
   e.fit = shape;
-  if(e.pants)e.pants.scale.set(waist,1,1+(waist-1)*.76); const geo = (e.shirt||e.body.getObjectByName("jacket").children[0]).geometry;
+  if (e.pants) e.pants.scale.set(waist, 1, 1 + (waist - 1) * 0.76);
+  const geo = (e.shirt || e.body.getObjectByName("jacket").children[0])
+    .geometry;
   const pos = geo.attributes.position;
   const base = (e.baseJacket ??= pos.array.slice());
   for (let i = 0; i < pos.count; i++) {

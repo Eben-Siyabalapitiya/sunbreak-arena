@@ -68,7 +68,7 @@ const { chromium } = require("playwright"),
     await p.click("#dyes button:nth-child(3)");
     await click("profile");
     await click("driveLoad");
-    await wait("Cloud pilot loaded");
+    await wait("Cloud operator loaded");
     assert.equal(
       await p.evaluate(() => JSON.parse(localStorage.sunbreak1).skin),
       original,
