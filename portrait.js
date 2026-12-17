@@ -203,6 +203,9 @@ export async function fitPhoto(file) {
       if (i < n / 2 - 1) tri(ring[i + 1], ring[n - i - 1], ring[(n - i) % n]);
     }
   }
+  return makeFace(tex, vs, color, uv, pulse, ids);
+}
+export function makeFace(tex, vs, color, uv, pulse, ids) {
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.Float32BufferAttribute(vs, 3));
   g.setAttribute("color", new T.Float32BufferAttribute(color, 3));

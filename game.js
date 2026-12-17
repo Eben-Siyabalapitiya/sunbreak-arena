@@ -1,3 +1,5 @@
+import { profiles } from "./profile";
+import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
 let wardrobeData = null;
 const standard = { shoulders: 1, waist: 1, limbs: 1, stride: 1 };
@@ -994,6 +996,14 @@ function feed(t, enemy = false) {
   setTimeout(() => el.remove(), 3150);
 }
 function damage(e, value, crit, source) {
+  if (duel) {
+    if (duel.freeze > 0) return;
+    hitTime = 0.16;
+    sound("hit");
+    if (duel.host) adjudicate(value, false);
+    else duel.send(["hit", duel.round, value]);
+    return;
+  }
   e.hp -= value;
   e.flash = 0.15;
   e.bar.visible = true;
@@ -1089,7 +1099,7 @@ function shoot() {
           [0.38, 0.322],
         ]) {
           let v = e.p.clone().sub(eye);
-          v.y += y;
+          v.y += y * (1 - 0.28 * (e.crouch || 0));
           let t = v.dot(d),
             rr = r + (slash ? 0.56 : 0),
             delta = rr * rr - (v.lengthSq() - t * t);
@@ -1308,7 +1318,7 @@ function step(dt) {
   for (let item of pickups) {
     item.wait -= dt;
     let o = item.o;
-    o.visible = item.wait <= 0;
+    o.visible = !duel && item.wait <= 0;
     o.rotation.y = elapsed * 1.81;
     o.position.y = 0.98 + 0.102 * Math.cos(elapsed * 3);
     if (o.visible && hp > 0 && hp < 150 && dist(player, o.position) < 1.19) {
@@ -1329,7 +1339,7 @@ function step(dt) {
   hurt = Math.max(0, hurt - dt);
   toast -= dt;
   hitTime -= dt;
-  if (regen <= 0 && hp > 0) hp = Math.min(150, hp + 28 * dt);
+  if (!duel && regen <= 0 && hp > 0) hp = Math.min(150, hp + 28 * dt);
   dash -= dt;
   dashTime -= dt;
   scan -= dt;
@@ -1467,13 +1477,18 @@ function step(dt) {
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld();
   cam.getWorldDirection(dir);
-  if (!dead && fire && cd <= 0 && !swap && !reload) shoot();
+  if (!duel?.freeze && !dead && fire && cd <= 0 && !swap && !reload) shoot();
   if (!fire) trigger = 0;
   if (!dead && !isBlade(gunId) && !ammo[gunId] && cd <= 0) charge();
   zoneIndex = Math.floor(elapsed / 24) % 3;
   zoneLeft = 24 - (elapsed % 24);
   zone.position.set(zones[zoneIndex][0], 0, zones[zoneIndex][1]);
-  zone.visible = !opt.mode;
+  zone.visible = !duel && !opt.mode;
+  if (duel) {
+    duelTick(dt);
+    effects(dt);
+    return;
+  }
   bots(dt);
   effects(dt);
   if (!opt.mode) {
@@ -1513,21 +1528,25 @@ function hud() {
       ":" +
       String(Math.floor(elapsed % 60)).padStart(2, "0"),
   );
-  $text("mode", modes[opt.mode]);
+  $text("mode", duel ? "Duel · 1v1" : modes[opt.mode]);
   $text(
     "status",
-    opt.mode === 2
-      ? drills
-        ? "T • Stop runners"
-        : "T • Moving targets"
-      : opt.mode
-        ? "First to 20  •  " + (8 - losses) + " lives"
-        : control +
-          "   /   " +
-          "ABC"[zoneIndex] +
-          "   /   " +
-          Math.ceil(zoneLeft) +
-          "s",
+    duel
+      ? duel.freeze > 0
+        ? "Round " + (duel.round + 1) + " · " + Math.ceil(duel.freeze)
+        : "First to 5 · " + duel.code
+      : opt.mode === 2
+        ? drills
+          ? "T • Stop runners"
+          : "T • Moving targets"
+        : opt.mode
+          ? "First to 20  •  " + (8 - losses) + " lives"
+          : control +
+            "   /   " +
+            "ABC"[zoneIndex] +
+            "   /   " +
+            Math.ceil(zoneLeft) +
+            "s",
   );
   $text("hp", Math.ceil(hp));
   $text(
@@ -1609,7 +1628,7 @@ function hud() {
     el.style.opacity = n > 0 ? 0.64 : 1;
     el.firstChild.textContent = n > 0 ? Math.ceil(n) + "s" : ["F", "Q", "E"][i];
   });
-  $("pin").hidden = !!opt.mode || dist(player, zone.position) < 3;
+  $("pin").hidden = !!duel || !!opt.mode || dist(player, zone.position) < 3;
   if (!$("pin").hidden) {
     point.copy(zone.position);
     point.y = 2.45;
@@ -1647,7 +1666,7 @@ function hud() {
     ctx.fill();
   }
   for (let { o } of pickups) if (o.visible) dot(o.position, 0.38, "#77ffce");
-  if (!opt.mode) dot(zone.position, 3, "#d9ff426e");
+  if (!duel && !opt.mode) dot(zone.position, 3, "#d9ff426e");
   for (let e of enemies) {
     if (e.hp > 0 && (e.seen || sight > 0)) dot(e.p, 0.58, "#ff4b54");
     point.copy(e.p);
@@ -1731,6 +1750,10 @@ function resume() {
   keys.clear();
   fire = zoom = false;
   lock();
+  if (duel && !locked)
+    setTimeout(() => {
+      if (state === "play" && !locked) feed("Click the arena to capture mouse");
+    }, 400);
 }
 // Capture the fitted 3D pilot in the lobby lighting once per match.
 function badge() {
@@ -1762,6 +1785,180 @@ function badge() {
   hero.root.visible = true;
   renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
+
+let duel = null;
+const stopTeam = teams(
+  modal,
+  close,
+  (room) => {
+    duel = room;
+    room.round = 0;
+    room.next = 0;
+    room.dest = new V();
+    room.freeze = 0;
+    start();
+  },
+  receiveDuel,
+  () => {
+    if (duel) leave();
+  },
+);
+function roundStart() {
+  const e = enemies[0];
+  respawn();
+  if (!duel.host) {
+    player.z = -16.4;
+    yaw = PI;
+  }
+  for (const b of enemies) {
+    b.hp = 0;
+    b.root.visible = b.shadow.visible = false;
+    b.scan.hidden = true;
+  }
+  spawn(e, true);
+  e.p.set(0, 0, -player.z);
+  duel.dest.copy(e.p);
+  e.root.rotation.y = duel.host ? 0 : PI;
+  e.name = "Rival";
+  e.crouch = 0;
+  hp = e.hp = 150;
+  duel.freeze = 2;
+  duel.ready = false;
+  duel.next = 0;
+}
+function syncRound(home, away, left, right) {
+  if (!duel) return;
+  const e = enemies[0],
+    host = duel.host;
+  score = host ? left : right;
+  enemyScore = host ? right : left;
+  const life = host ? home : away;
+  if (life < hp) {
+    hurt = 0.38;
+    sound("hurt");
+  }
+  hp = life;
+  e.hp = host ? away : home;
+  e.bar.visible = e.hp < 150;
+  e.bar.scale.x = e.hp / 150;
+  if (home > 0 && away > 0) return;
+  const won = hp > 0;
+  if (won) {
+    kills++;
+    sound("kill");
+  } else losses++;
+  if (score >= 5 || enemyScore >= 5) {
+    state = "end";
+    $("ally").textContent = score;
+    $("rival").textContent = enemyScore;
+    stopTeam();
+    if (document.pointerLockElement) document.exitPointerLock();
+    modal(
+      '<div class="tag">Team duel</div><h2>' +
+        (won ? "Victory" : "Defeat") +
+        "</h2><p>Final score · " +
+        score +
+        " — " +
+        enemyScore +
+        "</p>",
+      leave,
+    );
+    $("back").textContent = "Main menu";
+    return;
+  }
+  feed(won ? "Round won" : "Round lost", !won);
+  duel.round++;
+  for (const o of orbs) map.remove(o.m);
+  orbs = [];
+  roundStart();
+}
+function adjudicate(value, remote) {
+  if (!duel?.host || duel.freeze > 0) return;
+  const home = Math.max(0, hp - (remote ? value : 0)),
+    away = Math.max(0, enemies[0].hp - (remote ? 0 : value));
+  const packet = [
+    home,
+    away,
+    score + Number(!away),
+    enemyScore + Number(!home),
+  ];
+  duel.send(["result", duel.round, ...packet]);
+  syncRound(...packet);
+}
+function receiveDuel(m) {
+  if (!duel || m[1] !== duel.round || state === "end") return;
+  const e = enemies[0];
+  if (m[0] === "move" && m.length === 10) {
+    duel.dest.set(
+      clamp(m[2], -21, 21),
+      clamp(m[3], 0, 10),
+      clamp(m[4], -21, 21),
+    );
+    e.root.rotation.y = m[5] + PI;
+    e.crouch = clamp(m[6], 0, 1);
+    e.aim = m[7];
+    e.air = m[8] ? 1 : 0;
+    duel.ready = true;
+    if (m[9] && e.flash <= 0) {
+      e.flash = 0.12;
+      sound("bot", 0, e.p);
+      effect(
+        e.p.clone().add(new V(0, 1.3, 0)),
+        eye.clone().lerp(e.p, 0.17),
+        0xff6449,
+        0.012,
+        0.065,
+      );
+    }
+  }
+  if (m[0] === "hit" && m.length === 3 && m[2] > 0)
+    adjudicate(Math.min(m[2], 270), true);
+  if (
+    !duel.host &&
+    m[0] === "result" &&
+    m.length === 6 &&
+    m.slice(2).every((v) => v >= 0 && v <= 150)
+  )
+    syncRound(...m.slice(2));
+}
+function duelTick(dt) {
+  const e = enemies[0];
+  if (duel.ready) duel.freeze = Math.max(0, duel.freeze - dt);
+  duel.next -= dt;
+  if (duel.next <= 0) {
+    duel.next = 1 / 30;
+    duel.send([
+      "move",
+      duel.round,
+      player.x,
+      player.y,
+      player.z,
+      yaw,
+      crouch,
+      pitch,
+      +!ground,
+      +(kick > 0.51),
+    ]);
+  }
+  const a = e.p.clone();
+  e.p.lerp(duel.dest, 1 - Math.exp(-dt * 28));
+  e.shadow.position.set(e.p.x, 0.026, e.p.z);
+  e.marker.quaternion.copy(e.root.quaternion).invert().multiply(cam.quaternion);
+  e.seen =
+    trace(
+      eye,
+      e.p
+        .clone()
+        .add(new V(0, 1.3, 0))
+        .sub(eye)
+        .normalize(),
+      70,
+    ) >=
+    dist(e.p, player) - 0.2;
+  e.flash = Math.max(0, e.flash - dt);
+  pose(e, dt, elapsed, (e.p.x - a.x) / dt, (e.p.z - a.z) / dt, e.aim || 0);
+}
+
 function start() {
   badge();
   drills = false;
@@ -1784,12 +1981,24 @@ function start() {
   for (let o of orbs) map.remove(o.m);
   orbs = [];
   respawn();
-  enemies.forEach((e) => spawn(e, true));
+  if (duel) roundStart();
+  else
+    enemies.forEach((e) => {
+      e.name = names[e.j];
+      e.air = undefined;
+      e.crouch = 0;
+      spawn(e, true);
+    });
   resume();
   sound("ui");
 }
 $("start").onclick = start;
 function leave() {
+  if (duel) {
+    stopTeam();
+    duel = null;
+    document.exitPointerLock?.();
+  }
   state = "home";
   legsRig.root.visible = false;
   renderer.shadowMap.needsUpdate = true;
@@ -1817,6 +2026,14 @@ function pauseMenu() {
   $("back").textContent = "Main menu";
   $("resume").onclick = resume;
   $("restart").onclick = start;
+  if (duel) {
+    $("restart").hidden = true;
+    $("panel").querySelector(".tag").textContent = "Team " + duel.code;
+    $("panel").querySelector("h2").textContent = "Duel in progress";
+    $("panel").querySelector("p").textContent =
+      "The match continues while this menu is open.";
+    $("back").textContent = "Leave team";
+  }
   $("guide").onclick = $("help").onclick;
   $("pref").onclick = $("settings").onclick;
 }
@@ -1924,8 +2141,8 @@ window.onkeydown = (e) => {
     sight = 4.5;
     sound("ui");
   }
-  if (k === "KeyE") launch();
-  if (k === "KeyT" && opt.mode === 2) {
+  if (k === "KeyE" && !duel?.freeze) launch();
+  if (!duel && k === "KeyT" && opt.mode === 2) {
     drills = !drills;
     feed(drills ? "Runners moving" : "Runners stationary");
   }
@@ -1954,6 +2171,7 @@ $("resetBody").onclick = () => {
   applyPhoto(null);
   reshape({ ...standard });
   fitMode(true);
+  profile.persist();
   $("fitNote").textContent = "Outfit, face and proportions cleared.";
 };
 function fitMode(body) {
@@ -1973,8 +2191,14 @@ function fitMode(body) {
   $("fitNote").textContent = body ? guide : privacyNote;
   closeView(false);
 }
-$("bodyMode").onclick = () => fitMode(true);
-$("faceMode").onclick = () => fitMode(false);
+$("bodyMode").onclick = () => {
+  fitMode(true);
+  profile.persist();
+};
+$("faceMode").onclick = () => {
+  fitMode(false);
+  profile.persist();
+};
 const privacyNote = $("fitNote").textContent;
 function closeView(on) {
   closePortrait = on;
@@ -2008,7 +2232,7 @@ function applyPhoto(face) {
   $("faceTools").hidden = !face;
   $("chooseFace").textContent = face ? "Replace photo" : "Use a photo";
   $("fitNote").textContent = face
-    ? "Fitted locally to Vega. Remove the photo or reload to clear it."
+    ? "Fitted locally to Vega. Open Profile to manage saving."
     : privacyNote;
   if (bodyPanel) closeView(true);
 }
@@ -2016,6 +2240,7 @@ let ticket = 0;
 $("forgetFace").onclick = () => {
   ticket++;
   applyPhoto(null);
+  profile.persist();
 };
 $("localImage").onchange = async (e) => {
   const file = e.target.files[0];
@@ -2055,6 +2280,7 @@ $("localImage").onchange = async (e) => {
   } catch (err) {
     if (id === ticket) $("fitNote").textContent = err.message;
   } finally {
+    profile.persist();
     $("resetBody").disabled =
       $("bodyMode").disabled =
       $("faceMode").disabled =
@@ -2118,10 +2344,10 @@ function loop(now) {
   clock += dt;
   for (let rotor of rotors) rotor.rotation.z += dt * 0.293;
   if (state === "home") drawLobby(dt);
-  else if (state === "play") {
+  else if (state === "play" || (duel && state === "pause")) {
     for (
       let remaining = dt;
-      remaining > 0 && state === "play";
+      remaining > 0 && (state === "play" || (duel && state === "pause"));
       remaining -= 1 / 90
     )
       step(Math.min(1 / 90, remaining));
@@ -2141,6 +2367,43 @@ function loop(now) {
   }
   requestAnimationFrame(loop);
 }
+const profile = profiles(
+  modal,
+  () => ({
+    face: portraitFace,
+    outfit: wardrobeData,
+    shape: bodyShape,
+    full: fullFit,
+  }),
+  (data, prefs) => {
+    if (prefs) {
+      Object.assign(opt, prefs);
+      save();
+      menu();
+      document.body.style.setProperty("--reticle", tint[opt.color]);
+    }
+    wardrobeData = data.outfit;
+    bodyShape = data.shape;
+    applyPhoto(data.face);
+    if (data.face) {
+      $("faceWidth").value = data.face.scale.x * 100;
+      $("faceDepth").value = data.face.scale.z * 100;
+    }
+    for (const k in bodyShape) $(k).value = Math.round(bodyShape[k] * 100);
+    fitMode(data.full);
+  },
+  opt,
+);
+$("locker").addEventListener("change", (event) => {
+  if (event.target.type === "range") profile.persist();
+});
 leave();
-loop(last);
-$("boot").hidden = true;
+profile
+  .load()
+  .catch(() => {
+    $("profile").textContent = "Profile !";
+  })
+  .finally(() => {
+    loop(performance.now());
+    $("boot").hidden = true;
+  });

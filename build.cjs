@@ -43,7 +43,12 @@ fs.writeFileSync(
 );
 
 const credits =
-  ["three", "@fontsource/barlow-condensed", "@fontsource/space-grotesk"]
+  [
+    "peerjs",
+    "three",
+    "@fontsource/barlow-condensed",
+    "@fontsource/space-grotesk",
+  ]
     .map((key) => read("node_modules/" + key + "/LICENSE"))
     .join("\n\n") +
   "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +

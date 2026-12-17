@@ -2,9 +2,21 @@
 
 [Play in your browser](https://eben-siyabalapitiya.github.io/sunbreak-arena/)
 
-A single-player desktop arcade FPS against five animated competitors on a coastal solar station. The arena, pilots, equipment, effects and sounds are generated locally. There are no accounts, external asset requests or online multiplayer services.
+A desktop arcade FPS on a coastal solar station with solo matches against five bots and private two-player duels.
 
 Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish and starting item, then click **Deploy**. The game captures the mouse during play. Use a keyboard and mouse. Progress and preferences are local to this browser.
+
+## Play with a friend
+
+Choose **Create team** and give the eight-digit number to one trusted friend. They choose **Join team** and enter it. Both players click **Ready to play**. Click the arena to capture the mouse if needed. First to five points wins. The match continues while the menu is open. Closing the host tab ends the room.
+
+Duels use [PeerJS](https://peerjs.com/client/getting-started) with public signaling and a direct WebRTC connection. Players may learn each other’s network address. Restricted networks may prevent a connection. Each player sees a standard rival. The connection carries game events and position updates without sharing personal images. This is a casual peer-hosted mode that trusts hit reports.
+
+## Saving a pilot
+
+**Profile → Save character here** remembers the fitted character on this browser, including the face texture, mesh and outfit panels. Character autosave starts after you choose this option. Avoid it on shared computers. Delete the saved character and reload to clear the appearance. Game preferences are automatically stored separately.
+
+**Download backup** saves a private .sunbreak file with the fitted appearance, settings, loadout and best score. Use **Load backup** on a second device. The backup is unencrypted. Keep it private. This version has no Google account connection or automatic cloud sync.
 
 ## Character and armory
 
@@ -16,9 +28,9 @@ The **Armory** holds eight ranged energy designs and four blades. Choose a finis
 
 Go to **Character → Face mask → Use a photo** and select a single, front-facing portrait in JPEG, PNG or WebP format up to 20 MB. Use your own image or ask the other person first. For the best fit, use even lighting, a neutral expression and a clear view of both eyes. Drag the pilot to check the profile. Adjust width and depth, then switch between **Full body** and **Close-up**. During matches the custom pilot appears next to health on desktop screens wider than 960 pixels.
 
-For a complete fit, choose **Character → Full body → Fit body**. Include your shoes. The game estimates proportions from the outline of clothing and the relative positions of joints. It tries to fit the face from the same image. You can replace the face separately with a close-up. Four sliders adjust the build even without a photo. **Clear full body and face** removes the fitted appearance. Full body samples your visible top, sleeves, pants and shoes and wraps those panels around animated clothing. Use a fully clothed, front-facing picture with your arms slightly apart. Sides, hair and the back are approximate. First-person hands still wear game gloves. **Face mask** switches back to the original equipment. You can switch between these looks until reload. Collision size, movement and camera height in matches stay the same for all builds.
+For a complete fit, choose **Character → Full body → Fit body**. Include your shoes. The game estimates proportions from the outline of clothing and the relative positions of joints. It tries to fit the face from the same image. You can replace the face separately with a close-up. Four sliders adjust the build even without a photo. **Clear full body and face** removes the fitted appearance. Full body samples your visible top, sleeves, pants and shoes and wraps those panels around animated clothing. Use a fully clothed, front-facing picture with your arms slightly apart. Sides, hair and the back are approximate. First-person hands still wear game gloves. **Face mask** switches back to the original equipment. You can switch between these looks at any time. Collision size, movement and camera height in matches stay the same for all builds.
 
-The fitting step runs in your browser. No photo, face shape or file name is sent to a server or saved in game preferences. Use **Remove photo** or reload the page to clear the custom appearance. On the hosted version the first fit requests the game’s static model package from this site. The standalone Play.html includes that package. Use a recent browser with WebGL 2, WebAssembly SIMD and gzip decompression.
+The fitting step runs in your browser. Photo fitting runs locally. The original files stay on your device. See the profile options above for saving or clearing a fitted character. On the hosted version the first fit requests the game’s static model package from this site. The standalone Play.html includes that package. Use a recent browser with WebGL 2, WebAssembly SIMD and gzip decompression.
 
 A single picture gives approximate depth. Face mask keeps the helmet, suit and body. Hair, hidden features and the back of the head cannot be reconstructed from a front view.
 

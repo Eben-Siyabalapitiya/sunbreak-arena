@@ -1057,3 +1057,62 @@ body {
   padding: 8px;
   font-size: 12px;
 }
+
+.teamBtns {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.teamBtns button {
+  flex: 1;
+  border: 1px solid #e6ba717d;
+  background: #171e27cf;
+}
+.teamBtns button:hover {
+  background: #415165;
+}
+.onlineNote {
+  display: block;
+  font-size: 12px;
+  margin-top: 9px;
+  color: #ccd5de;
+}
+#number,
+#teamInput {
+  display: block;
+  user-select: text;
+  text-align: center;
+  background: #060e15aa;
+  font: 700 40px monospace;
+  letter-spacing: 4px;
+  padding: 15px;
+  margin-top: 12px;
+  color: var(--acid);
+  width: 100%;
+  border: 0;
+}
+#teamInput {
+  cursor: text;
+}
+#panel button:disabled {
+  opacity: 0.5;
+}
+@media (max-height: 740px) {
+  #menu {
+    zoom: 0.87;
+  }
+}
+@media (max-height: 605px) {
+  #menu {
+    zoom: 0.72;
+  }
+}
+@media (max-width: 950px) {
+  header {
+    gap: 4px;
+  }
+  header button {
+    font-size: 10px;
+    padding: 10px;
+  }
+}
