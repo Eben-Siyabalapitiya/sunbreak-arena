@@ -27,6 +27,12 @@ export const kit = [
   ["ARP-9", "Submachine gun", 30, 0.064, 19, 1.2, 1.3, 0.024, 1],
   ["VSS", "Suppressed marksman", 20, 0.16, 42, 1.6, 2, 0.009, 1],
   ["G28", "Marksman rifle", 10, 0.5, 95, 1.85, 3.4, 0.005, 1],
+  ["Comet", "Pulse launcher", 3, 0.76, 118, 2, 1.3, 0.008, 1],
+  ["Tanto", "Quick blade", 0, 0.31, 56, 0, 1.08, 0, 1],
+  ["Cyclone", "Spiral blade", 0, 0.44, 82, 0, 1.08, 0, 1],
+  ["Falcon", "Field blade", 0, 0.38, 69, 0, 1.08, 0, 1],
+  ["Hawk", "Heavy axe", 0, 0.67, 128, 0, 1.08, 0, 1],
+  ["Bastion", "Shield · guard vs bots", 0, 0.64, 74, 0, 1.06, 0, 1],
 ];
 export const isBlade = (id) => kit[id][2] === 0;
 // Where the hands sit on each real gun: support hand z and height change,
@@ -36,6 +42,7 @@ export const holds = [
   [-0.28, 0.004, 0.11, -0.17],
   [-0.36, 0.044, -0.03, -0.12],
   [-0.42, 0.004, 0.03, -0.12],
+  [-0.45, -0.01, 0.02, -0.16],
 ];
 export const keysForKit = [
   "1",
@@ -59,7 +66,7 @@ export const optics = [
   ["Ranger", 3.4],
   ["Horizon", 5],
 ];
-export const factory = [1, 0, 2, 4];
+export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -191,11 +198,26 @@ export function bake(p, shadow = false, surface = metal) {
   return p;
 }
 // Real gun models: "Weapon Pack of 10/100 Part 7" by OBUR Games (CC BY 4.0).
-const modelNames = ["Korean_K2", "ARP-9", "VSS_Vintorez", "HK_G28"];
+const modelNames = [
+  "Korean_K2",
+  "ARP-9",
+  "VSS_Vintorez",
+  "HK_G28",
+  "MK_153_SMAW",
+  "Kabar_Tanto",
+  "M48_Cyclone",
+  "M48_Falcon",
+  "SOG_HAWK",
+  "Riot_Shield",
+  "MK_153_SMAW_Rocket",
+];
 let models = null;
 const pending = [];
 new GLTFLoader().parse(
-  packData.buffer.slice(packData.byteOffset, packData.byteOffset + packData.byteLength),
+  packData.buffer.slice(
+    packData.byteOffset,
+    packData.byteOffset + packData.byteLength,
+  ),
   "",
   (gltf) => {
     // Mute the pack's bright palette toward real gunmetal and furniture.
@@ -212,7 +234,22 @@ new GLTFLoader().parse(
       t.image = c;
       t.needsUpdate = true;
     });
-    models =modelNames.map((n) => fitModel(gltf.scene.getObjectByName(n)));
+    models = modelNames.map((n, i) => {
+      const o = fitModel(gltf.scene.getObjectByName(n));
+      if (i < 5 || i === 10) return o;
+      const frame = new T.Group();
+      frame.add(o);
+      o.rotation.x = i === 8 ? 0 : Math.PI / 2;
+      if (i === 9) o.rotation.y = Math.PI / 2;
+      const bounds = new T.Box3().setFromObject(frame, true);
+      const scale =
+        [0.65, 0.72, 0.64, 0.82, 1.1][i - 5] / bounds.getSize(new V()).y;
+      o.position.copy(bounds.getCenter(new V())).multiplyScalar(-1);
+      o.position.y += [0.135, 0.16, 0.135, 0.19, 0][i - 5] / scale;
+      if (i === 9) o.position.z = -0.14 / scale;
+      frame.scale.setScalar(scale);
+      return frame;
+    });
     pending.splice(0).forEach((f) => f());
   },
   (e) => console.error("Gun models failed to load", e),
@@ -251,6 +288,9 @@ function fitModel(node) {
   });
   inner.position.add(new V(0, -(lo + hi) / 2, 0.343 - box.max.z));
   return holder;
+}
+export function pulse() {
+  return models?.[10].clone();
 }
 export function gun(id, skin, detail = true, optic = factory[id]) {
   if (id < modelNames.length) {

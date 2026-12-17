@@ -107,9 +107,24 @@ export function light(p, sun = false) {
   }
   return d;
 }
-export function arena(s) {
+export const arenas = ["Sol Station", "Breakwater", "Frostline"];
+export function arena(s, id = 0) {
+  seed = 123 + id * 79;
+  const [sand, teal, clay, gold, stone] = [
+    [0xc4bbaa, 0x516569, 0x7a5a4a, 0x8c7a5a, 0x676966],
+    [0xc99772, 0x204354, 0xa3391c, 0xf19c22, 0x574541],
+    [0xd1e1ef, 0x215783, 0x16767f, 0xe05016, 0x536981],
+  ][id];
   s.fog = new T.FogExp2(0xc4c8ca, 0.019);
-  light(s, true);
+  const sun = light(s, true);
+  if (id) {
+    sun.color.set(id === 1 ? 0xffba7a : 0xc1deff);
+    sun.intensity = id === 1 ? 3.6 : 2.95;
+    s.fog = new T.FogExp2(
+      id === 1 ? 0xeeb88f : 0xc3e8ff,
+      id === 1 ? 0.024 : 0.031,
+    );
+  }
 
   let far = group(s);
   box(far, 0x1498bd, 0, -4.5, 0, 300, 1, 300);
@@ -605,15 +620,68 @@ export function arena(s) {
     }
   }
   for (let i of [-1, 1]) {
-    tower(i * 8, -i * 7, 6, 7, 6.6, i > 0 ? clay : teal, i > 0 ? "02" : "01");
-    tower(i * 17, -i * 16, 7, 6, 8.3, i > 0 ? teal : clay, "S");
-    tower(i * 7, i * 17.6, 6, 5, 5.3, i > 0 ? teal : clay, "03");
-    crate(i * 3.9, i * 2.3, 2.6, 2.5, 2.36, teal);
-    crate(i * 10.2, i * 2, 3.4, 2.4, 1.27, gold);
-    crate(i * 17.6, i * 1, 3.4, 3.8, 2.62, clay);
-    crate(i * 16.8, i * 13, 3.4, 2.5, 2.1, teal);
-    crate(i * 2, -i * 12, 2.5, 2.6, 1.37, clay);
-    crate(i * 11.2, i * 10.2, 2.25, 2.6, 2.06, gold);
+    if (!id) {
+      tower(i * 8, -i * 7, 6, 7, 6.6, i > 0 ? clay : teal, i > 0 ? "02" : "01");
+      tower(i * 17, -i * 16, 7, 6, 8.3, i > 0 ? teal : clay, "S");
+      tower(i * 7, i * 17.6, 6, 5, 5.3, i > 0 ? teal : clay, "03");
+      crate(i * 3.9, i * 2.3, 2.6, 2.5, 2.36, teal);
+      crate(i * 10.2, i * 2, 3.4, 2.4, 1.27, gold);
+      crate(i * 17.6, i * 1, 3.4, 3.8, 2.62, clay);
+      crate(i * 16.8, i * 13, 3.4, 2.5, 2.1, teal);
+      crate(i * 2, -i * 12, 2.5, 2.6, 1.37, clay);
+      crate(i * 11.2, i * 10.2, 2.25, 2.6, 2.06, gold);
+    } else if (id === 1) {
+      // Two long warehouses with a gantry crossing the loading yard.
+      tower(i * 9, -i * 7, 4.2, 10, 6.2, teal, "B");
+      tower(i * 18, i * 13, 5, 7, 4.8, clay, "D");
+      tower(i * 6, i * 17.5, 5, 5, 5.2, clay, "7");
+      crate(i * 4.6, i * 3, 3, 2.5, 2.4, teal);
+      crate(i * 10, i * 7, 6, 2.5, 2.7, clay);
+      crate(i * 17, -i * 2, 5, 2.2, 2.3, gold);
+      crate(i * 16, -i * 14, 3.2, 4, 2.6, teal);
+      crate(i * 2.9, -i * 7.8, 2.7, 3, 1.15, gold);
+      const crane = group(geo, i * 9, 6.2, -i * 7);
+      for (let a of [-1, 1])
+        for (let b of [-1, 1]) box(crane, gold, a * 1.1, 2, b, 0.25, 4, 0.25);
+      box(crane, gold, -i * 6, 4, 0, 18, 0.72, 1.9);
+      box(crane, ink, -i * 6, 3.6, 0, 18, 0.14, 1.4);
+      for (let j = 0; j < 23; j++)
+        box(
+          crane,
+          carbon,
+          -i * 6 - 8 + j * 0.72,
+          4,
+          0,
+          0.22,
+          0.72,
+          1.93,
+        ).rotation.z = 0.32;
+      for (let a of [-1, 1])
+        box(crane, ink, -i * 9, 2, a * 0.58, 0.05, 3.2, 0.05);
+      box(crane, clay, -i * 9, 0.34, 0, 2.4, 0.63, 1.6);
+    } else {
+      // Central relay courtyard, four isolated labs and stepped perimeter.
+      tower(i * 8, i * 9, 5, 5, 6, teal, "N");
+      tower(i * 16, -i * 15, 5, 6, 8, clay, "F");
+      tower(i * 17, i * 2, 5, 6, 5, teal, "9");
+      crate(i * 4.6, -i * 1.5, 2.1, 5, 2.6, clay);
+      crate(i * 8, -i * 6, 3.4, 3, 1.3, gold);
+      crate(i * 11, i * 3, 2.4, 3.3, 2.1, teal);
+      crate(i * 6, i * 16, 5, 3, 2.2, teal);
+      crate(i * 16, i * 13, 5, 3, 1.2, gold);
+      crate(i * 2.9, -i * 13, 2.6, 4, 2.4, clay);
+      for (const [x, z, h] of [
+        [8, 9, 6],
+        [16, -15, 8],
+      ]) {
+        const dome = group(geo, i * x, h, i * z);
+        cyl(dome, carbon, 0, 0.36, 0, 2, 2.1, 0.72, 20);
+        ball(dome, ice, 0, 0.78, 0, 2.08, 2.08, 2.08, 2);
+        cyl(dome, gold, 0, 0.95, 0, 2.1, 2.1, 0.18, 24);
+        cyl(dome, ink, 0, 3, 0, 0.055, 0.1, 2, 8);
+        ball(dome, red, 0, 4, 0, 0.13, 0.13, 0.13);
+      }
+    }
     // Paired loading platforms, one jump per elevation change.
     const deck = (x, z, w, d, h) => {
       wall(x, z, w, d, h);
@@ -667,26 +735,40 @@ export function arena(s) {
       for (let k = -3; k <= 3; k++)
         box(p, ink, k * 0.225, h + 0.003, 0, 0.034, 0.008, d * 0.53);
     };
-    deck(i * 2.72, i * 12.64, 2.22, 2.3, 0.88);
-    deck(i * 3.66, i * 9.56, 2.34, 2.77, 1.94);
-    deck(i * 3.91, i * 6.39, 2.22, 2.46, 2.91);
-    deck(i * 13.93, i * 2.03, 2.05, 2.13, 1.86);
-    deck(i * 17.5, i * 4.37, 2.47, 1.84, 1.01);
-    for (let j = 0; j < 18; j++) {
-      let v = (k) =>
-        new V(
-          i * (8 + k / 2),
-          7.74 + (1.68 * k) / 18 - Math.sin((PI * k) / 18) * 2,
-          -i * (7 + k / 2),
+    if (id) {
+      const x = id === 1 ? 13.2 : 3.85;
+      for (let j = 0; j < 3; j++)
+        deck(
+          i * x,
+          i * (id === 1 ? 14.4 - j * 2.42 : 12.55 - j * 2.46),
+          2.18,
+          2.31,
+          0.95 + j * 0.97,
         );
-      bar(props, ink, v(j), v(j + 1), 0.034);
-      bar(
-        props,
-        ink,
-        v(j).add(new V(0, -0.3, 0.21)),
-        v(j + 1).add(new V(0, -0.3, 0.21)),
-        0.017,
-      );
+      deck(i * 13.5, -i * 2.6, 2, 2, 1.1);
+      deck(i * 13.5, -i * 0.35, 2, 2, 2.05);
+    } else {
+      deck(i * 2.72, i * 12.64, 2.22, 2.3, 0.88);
+      deck(i * 3.66, i * 9.56, 2.34, 2.77, 1.94);
+      deck(i * 3.91, i * 6.39, 2.22, 2.46, 2.91);
+      deck(i * 13.93, i * 2.03, 2.05, 2.13, 1.86);
+      deck(i * 17.5, i * 4.37, 2.47, 1.84, 1.01);
+      for (let j = 0; j < 18; j++) {
+        let v = (k) =>
+          new V(
+            i * (8 + k / 2),
+            7.74 + (1.68 * k) / 18 - Math.sin((PI * k) / 18) * 2,
+            -i * (7 + k / 2),
+          );
+        bar(props, ink, v(j), v(j + 1), 0.034);
+        bar(
+          props,
+          ink,
+          v(j).add(new V(0, -0.3, 0.21)),
+          v(j + 1).add(new V(0, -0.3, 0.21)),
+          0.017,
+        );
+      }
     }
     let arch = group(geo, 0, 0, i * 21.65);
     for (let x of [-3.8, 3.8]) {
@@ -695,7 +777,16 @@ export function arena(s) {
     }
     box(arch, teal, 0, 5.6, 0, 9, 1.47, 1.26);
     box(arch, white, 0, 6.4, 0, 9.42, 0.24, 1.47);
-    label(s, "SOL", 0, 5.62, i * 20.995, 3, 1.55, i === 1 ? PI : 0);
+    label(
+      s,
+      ["SOL", "BAY", "ICE"][id],
+      0,
+      5.62,
+      i * 20.995,
+      3,
+      1.55,
+      i === 1 ? PI : 0,
+    );
   }
   const markings = new T.BufferGeometry();
   markings.setAttribute("position", new T.Float32BufferAttribute(tags, 3));

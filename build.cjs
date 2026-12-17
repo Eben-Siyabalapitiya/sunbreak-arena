@@ -51,7 +51,7 @@ const credits =
   ]
     .map((key) => read("node_modules/" + key + "/LICENSE"))
     .join("\n\n") +
-  '\n"Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
+  '\n"Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b), resized and recolored, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
   "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +
   read("assets/MediaPipe-LICENSE");
 fs.appendFileSync("Play.html", "\n<!--\n" + credits + "\n-->\n");

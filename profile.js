@@ -1,5 +1,5 @@
 import { cloud } from "./cloud";
-import { kit } from "./art";
+import { kit, factory } from "./art";
 import * as T from "three";
 import { makeFace } from "./portrait";
 const $ = (id) => document.getElementById(id);
@@ -126,21 +126,25 @@ function preferences(p) {
   for (const k of ["optics", "finishes"]) {
     check(
       Array.isArray(p[k]) &&
-        (p[k].length === kit.length || p[k].length === 12) &&
+        (p[k].length === 4 ||
+          p[k].length === kit.length ||
+          p[k].length === 12) &&
         p[k].every(
           (v) =>
             Number.isInteger(v) &&
             valid(v, k === "optics" ? 0 : -1, k === "optics" ? 5 : 4),
         ),
     );
-    out[k] = p[k].slice(0, kit.length);
+    out[k] = kit.map((_, i) => p[k][i] ?? (k === "optics" ? factory[i] : -1));
   }
   if (out.gear >= kit.length) out.gear = 0;
   out.fps = !!p.fps;
   out.crouchToggle = !!p.crouchToggle;
   // Added later, so older profiles fall back to the defaults.
+  out.arenaId = [0, 1, 2].includes(p.arenaId) ? p.arenaId : 0;
+  out.fullClock = p.fullClock === true;
   out.minutes =
-    Number.isInteger(p.minutes) && valid(p.minutes, 0, 20) ? p.minutes : 10;
+    Number.isFinite(p.minutes) && valid(p.minutes, 0, 99.99) ? p.minutes : 10;
   out.damageNumbers = p.damageNumbers !== false;
   return out;
 }

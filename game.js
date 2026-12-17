@@ -22,6 +22,7 @@ import {
   PI,
   skins,
   kit,
+  pulse,
   isBlade,
   keysForKit,
   optics,
@@ -32,7 +33,16 @@ import {
   red,
   ink,
 } from "./art";
-import { arena, light, blob, rotors, walls, limit, zones } from "./world";
+import {
+  arenas,
+  arena,
+  light,
+  blob,
+  rotors,
+  walls,
+  limit,
+  zones,
+} from "./world";
 const $ = (id) => document.getElementById(id),
   cv = $("world"),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -59,6 +69,8 @@ let opt = {
   crouchToggle: false,
   best: 0,
   minutes: 10,
+  arenaId: 0,
+  fullClock: false,
   damageNumbers: true,
 };
 try {
@@ -70,6 +82,9 @@ if (!opt.version3) {
   opt.optics = [...factory];
   opt.version3 = true;
 }
+opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
+opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
+if (![0, 1, 2].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -108,7 +123,24 @@ const map = new T.Scene(),
   fp = new T.PerspectiveCamera(58, 1, 0.015, 6),
   portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
 environment(renderer, map, front, lobby);
-arena(map);
+const stages = [];
+let current;
+function loadStage(id) {
+  if (current) map.remove(current.root);
+  if (!stages[id]) {
+    walls.length = rotors.length = 0;
+    const root = new T.Group();
+    arena(root, id);
+    stages[id] = { root, id, obstacles: [...walls], fans: [...rotors] };
+  }
+  current = stages[id];
+  walls.splice(0, walls.length, ...current.obstacles);
+  rotors.splice(0, rotors.length, ...current.fans);
+  map.add(current.root);
+  map.fog = current.root.fog;
+  renderer.shadowMap.needsUpdate = true;
+}
+loadStage(opt.arenaId);
 const keyLight = light(lobby);
 const studio = group(lobby);
 const stage = new T.Mesh(
@@ -295,11 +327,72 @@ function dyes() {
 }
 function menu() {
   buttons("modes", modes, "mode", menu);
-  $("explain").textContent = rules[opt.mode];
+  $("matchSetup").textContent =
+    "Map & time   /   " +
+    arenas[opt.arenaId] +
+    "   /   " +
+    (opt.mode === 2
+      ? "Practice"
+      : opt.minutes
+        ? clockText(Math.round(opt.minutes * 60))
+        : "No timer") +
+    "   ▾";
+  $("explain").textContent = matchRule();
   buttons("diff", ["Chill", "Normal", "Expert"], "skill", menu);
   $("diff").parentElement.style.visibility = opt.mode === 2 ? "hidden" : "";
   dyes();
 }
+function matchRule() {
+  if (!opt.fullClock || opt.mode === 2) return rules[opt.mode];
+  return (
+    (opt.mode ? "Score knockouts" : "Hold relays and score knockouts") +
+    (opt.minutes
+      ? ". Highest score at time wins."
+      : " in endless play. Leave from Pause.")
+  );
+}
+$("matchSetup").onclick = () => {
+  let choice = opt.arenaId;
+  const seconds = Math.round(opt.minutes * 60);
+  modal(
+    '<div class="tag">Match setup</div><h2>Choose arena</h2><div id="arenas"></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
+  );
+  $("mm").value = Math.floor(seconds / 60);
+  $("ss").value = seconds % 60;
+  $("fullClock").checked = opt.fullClock;
+  arenas.forEach((name, i) => {
+    const b = document.createElement("button");
+    b.innerHTML =
+      "0" +
+      (i + 1) +
+      " &nbsp; " +
+      name +
+      "<small>" +
+      [
+        "Split lanes · high decks",
+        "Warehouses · open gantries",
+        "Relay labs · tight corners",
+      ][i] +
+      "</small>";
+    b.classList.toggle("on", choice === i);
+    b.onclick = () => {
+      choice = i;
+      Array.from($("arenas").children).forEach((a, j) =>
+        a.classList.toggle("on", i === j),
+      );
+    };
+    $("arenas").append(b);
+  });
+  $("applyMatch").onclick = () => {
+    if (!$("mm").reportValidity() || !$("ss").reportValidity()) return;
+    opt.minutes = +$("mm").value + +$("ss").value / 60;
+    opt.arenaId = choice;
+    opt.fullClock = $("fullClock").checked;
+    save();
+    menu();
+    close();
+  };
+};
 function modal(s, back) {
   $("panel").className = "";
   $("dialog").hidden = false;
@@ -326,7 +419,6 @@ $("settings").onclick = () => {
         ["motion", "Camera motion", 0, 1, 0.05],
         ["fov", "Field of view", 60, 100, 1],
         ["volume", "Sound", 0, 100, 1],
-        ["minutes", "Match length (min, 0 = no limit)", 0, 20, 1],
       ]
         .map(
           ([k, n, a, b, s]) =>
@@ -378,7 +470,6 @@ $("settings").onclick = () => {
     "motion",
     "fov",
     "volume",
-    "minutes",
     "fps",
   ])
     $(k).oninput = () => {
@@ -399,7 +490,7 @@ $("help").onclick = () =>
         Dash: "F",
         "Move • Jump": "W A S D  /  Space",
         "Fire • Hold to aim": "Left  /  Right mouse",
-        "Switch gear": "1–0 • − • = / Wheel",
+        "Switch gear": "1–0 / Wheel",
         Reload: "R",
         Inspect: "V",
         "Practice movement": "T",
@@ -431,7 +522,7 @@ function inspect() {
   model = gun(opt.gear, gearSkin(opt.gear), true, opt.optics[opt.gear]);
   previewScene.add(model);
   spin = 0;
-  if (isBlade(opt.gear)) model.rotation.z = -1.35;
+  if (isBlade(opt.gear)) model.rotation.z = opt.gear === 9 ? 0 : -1.35;
   else model.rotation.y = -1.3;
   $("gearName").textContent = kit[opt.gear][0];
   $("gearType").textContent = kit[opt.gear][1];
@@ -439,7 +530,11 @@ function inspect() {
     k = kit[i],
     blade = isBlade(i);
   $("gearInfo").textContent = blade
-    ? k[4] + " power  /  " + k[3] + "s recovery"
+    ? k[4] +
+      " power  /  " +
+      k[3] +
+      "s recovery" +
+      (i === 9 ? " · Hold right click against frontal bot hits" : "")
     : k[2] +
       " cells   /   " +
       k[4] +
@@ -591,12 +686,14 @@ function drawLobby(lobbyStep) {
       isBlade(opt.gear) ? 0.34 : opt.gear === 3 || opt.gear === 8 ? 0.37 : 0.26,
       0.105,
       Math.max(
-        1.43,
+        opt.gear === 9 ? 2.4 : 1.43,
         (opt.gear === 3 || opt.gear === 8 ? 3.99 : 3.28) / (w / h),
       ),
     );
     previewCam.rotation.x = -0.061;
-    if (isBlade(opt.gear)) model.rotation.y = spin + Math.sin(clock) * 0.22;
+    if (isBlade(opt.gear))
+      model.rotation.y =
+        (opt.gear === 9 ? -0.25 : -1.2) + spin + Math.sin(clock) * 0.22;
     else model.rotation.y = -1.32 + spin + Math.sin(clock) * 0.19;
     preview.render(previewScene, previewCam);
   }
@@ -751,17 +848,16 @@ const N = 43,
     { length: N * N },
     (_, i) => new V((i % N) - 21, 0, Math.floor(i / N) - 21),
   ),
-  walk = grid.map(
-    (p) =>
-      Math.max(Math.abs(p.x), Math.abs(p.z)) < 21 &&
-      !walls.some(
-        (w) =>
-          p.x > w.x1 - 0.46 &&
-          p.x < w.x2 + 0.46 &&
-          p.z > w.z1 - 0.46 &&
-          p.z < w.z2 + 0.46,
-      ),
-  );
+  walkable = (p) =>
+    Math.max(Math.abs(p.x), Math.abs(p.z)) < 21 &&
+    !walls.some(
+      (w) =>
+        p.x > w.x1 - 0.46 &&
+        p.x < w.x2 + 0.46 &&
+        p.z > w.z1 - 0.46 &&
+        p.z < w.z2 + 0.46,
+    ),
+  walk = grid.map(walkable);
 function flow(p) {
   let first = cell(p),
     q = [first],
@@ -898,6 +994,18 @@ function spawn(e, first = false) {
       [1, 8],
     ][e.j];
   e.p.set(pair[0], 0, pair[1]);
+  if (!walkable(e.p)) {
+    let best = Infinity,
+      closest;
+    grid.forEach((p, i) => {
+      const d = p.distanceToSquared(e.p);
+      if (walk[i] && d < best) {
+        best = d;
+        closest = p;
+      }
+    });
+    e.p.copy(closest);
+  }
   e.hp = 100;
   e.vx = e.vz = e.vy = e.landing = 0;
   e.nextJump = elapsed + 1.2 + e.j * 0.875;
@@ -913,10 +1021,10 @@ function spawn(e, first = false) {
   e.root.rotation.y = 0;
 }
 const pickups = [
-  [-6, -2],
-  [6, 2],
-  [-10, 12],
-  [10, -12],
+  [-7, -2],
+  [7, 2],
+  [-9, 13.5],
+  [9, -13.5],
 ].map(([x, z]) => {
   let o = group(map, x, 1, z);
   let r = ring(o, lit(0x2dfcba), 0, 0, 0, 0.377, 0.023);
@@ -968,8 +1076,12 @@ function effects(dt) {
     f.time -= dt;
     if (f.time <= 0) {
       map.remove(f.m);
-      beamPool.push(f.m);
+      if (!f.projectile) beamPool.push(f.m);
       fx.splice(i, 1);
+      continue;
+    }
+    if (f.projectile) {
+      f.m.position.lerpVectors(f.from, f.to, 1 - f.time / f.life);
       continue;
     }
     f.m.visible = f.m.position.distanceToSquared(eye) > 0.65;
@@ -1033,7 +1145,7 @@ function popup(at, value, crit) {
   });
 }
 function popupStep(dt) {
-  for (let i = popups.length; i--; ) {
+  for (let i = popups.length; i--;) {
     const p = popups[i];
     p.t += dt;
     if (p.t > 0.85 || state !== "play") {
@@ -1041,7 +1153,10 @@ function popupStep(dt) {
       popups.splice(i, 1);
       continue;
     }
-    const s = p.at.clone().setY(p.at.y + p.t * 0.7).project(cam);
+    const s = p.at
+      .clone()
+      .setY(p.at.y + p.t * 0.7)
+      .project(cam);
     p.el.style.opacity = s.z < 1 ? Math.min(1, (0.85 - p.t) * 4) : 0;
     p.el.style.transform =
       "translate(" +
@@ -1094,7 +1209,7 @@ function damage(e, value, crit, source) {
     (streak > 1 ? "   /   ×" + streak : "");
 }
 function change(j) {
-  if (j === gunId) return;
+  if (!kit[j] || j === gunId) return;
   gunId = j;
   swap = 0.27;
   reload = 0;
@@ -1170,6 +1285,24 @@ function shoot() {
         }
       }
     let p = eye.clone().addScaledVector(d, near);
+    if (gunId === 4) {
+      const m = pulse();
+      if (m) {
+        m.position.copy(origin);
+        m.scale.setScalar(0.65);
+        m.lookAt(p);
+        m.rotateY(PI);
+        map.add(m);
+        fx.push({
+          m,
+          projectile: true,
+          from: origin,
+          to: p,
+          time: 0.14,
+          life: 0.14,
+        });
+      }
+    }
     if (!slash && near > 1.7 && ads < 0.93)
       effect(
         origin,
@@ -1200,7 +1333,10 @@ function hostile(e, to, distance) {
   e.flash = 0.087;
   sound("bot", 0, e.p);
   if (!hit) return;
-  hp -= [8, 11, 15][opt.skill];
+  hp -=
+    gunId === 9 && ads > 0.6 && dir.dot(to) < -0.42
+      ? 2
+      : [8, 11, 15][opt.skill];
   regen = 4;
   hurt = 0.42;
   lastHit = Math.atan2(-to.x, -to.z) + yaw;
@@ -1569,6 +1705,7 @@ function step(dt) {
   }
   if (
     opt.mode !== 2 &&
+    !opt.fullClock &&
     (score >= (opt.mode ? 20 : 60) || enemyScore >= (opt.mode ? 8 : 60))
   )
     finish();
@@ -1601,7 +1738,9 @@ function hud() {
           ? "T • Stop runners"
           : "T • Moving targets"
         : opt.mode
-          ? "First to 20  •  " + (8 - losses) + " lives"
+          ? opt.fullClock
+            ? "Knockouts · " + kills
+            : "First to 20  •  " + (8 - losses) + " lives"
           : control +
             "   /   " +
             "ABC"[zoneIndex] +
@@ -1863,6 +2002,7 @@ const stopTeam = teams(
   () => {
     if (duel) leave();
   },
+  () => opt.arenaId,
 );
 function roundStart() {
   const e = enemies[0];
@@ -2021,6 +2161,13 @@ function duelTick(dt) {
 }
 
 function start() {
+  const selected = duel?.arenaId ?? opt.arenaId;
+  if (selected !== current.id) {
+    loadStage(selected);
+    grid.forEach((p, i) => (walk[i] = walkable(p)));
+    zonePaths = zones.map(([x, z]) => flow(new V(x, 0, z)));
+    path = null;
+  }
   badge();
   drills = false;
   elapsed =
@@ -2036,7 +2183,7 @@ function start() {
   for (let item of pickups) item.wait = 0;
   for (let f of fx) {
     map.remove(f.m);
-    beamPool.push(f.m);
+    if (!f.projectile) beamPool.push(f.m);
   }
   fx = [];
   for (let o of orbs) map.remove(o.m);
@@ -2077,10 +2224,12 @@ function pauseMenu() {
   keys.clear();
   if (document.pointerLockElement) document.exitPointerLock();
   modal(
-    '<div class="tag">Sol Station / ' +
+    '<div class="tag">' +
+      arenas[current.id] +
+      " / " +
       modes[opt.mode] +
       "</div><h2>Paused</h2><p>" +
-      rules[opt.mode] +
+      matchRule() +
       '</p><button class="go" id="resume">Resume »</button><button id="pref">Settings</button><button id="guide">Controls</button><button id="restart">Restart</button>',
     leave,
   );
@@ -2089,7 +2238,8 @@ function pauseMenu() {
   $("restart").onclick = start;
   if (duel) {
     $("restart").hidden = true;
-    $("panel").querySelector(".tag").textContent = "Team " + duel.code;
+    $("panel").querySelector(".tag").textContent =
+      "Team " + duel.code + " / " + arenas[current.id];
     $("panel").querySelector("h2").textContent = "Duel in progress";
     $("panel").querySelector("p").textContent =
       "The match continues while this menu is open.";
@@ -2100,14 +2250,18 @@ function pauseMenu() {
 }
 // Matches outside Practice and duels end when the chosen match length runs out.
 const timed = () => opt.mode !== 2 && !duel && opt.minutes > 0;
-const clockText = (t) =>
-  String(Math.floor(t / 60)).padStart(2, "0") +
-  ":" +
-  String(Math.floor(t % 60)).padStart(2, "0");
+function clockText(t) {
+  return (
+    String(Math.floor(t / 60)).padStart(2, "0") +
+    ":" +
+    String(Math.floor(t % 60)).padStart(2, "0")
+  );
+}
 function finish(timeUp = false) {
   state = "end";
-  let win =
-    score >= (opt.mode ? 20 : 60) || (timeUp && score > enemyScore);
+  let win = timeUp
+    ? Math.floor(score) > Math.floor(enemyScore)
+    : score >= (opt.mode ? 20 : 60);
   if (document.pointerLockElement) document.exitPointerLock();
   opt.best = Math.max(opt.best, kills);
   save();
@@ -2116,7 +2270,11 @@ function finish(timeUp = false) {
     '<div class="tag">Match complete / ' +
       modes[opt.mode] +
       "</div><h2>" +
-      (win ? "Victory" : "Defeat") +
+      (timeUp && Math.floor(score) === Math.floor(enemyScore)
+        ? "Draw"
+        : win
+          ? "Victory"
+          : "Defeat") +
       '</h2><div class="line">Score<kbd>' +
       Math.floor(score) +
       " — " +
@@ -2171,7 +2329,10 @@ window.onkeyup = (e) => keys.delete(e.code);
 // so crouching or combos never close or change the tab.
 const blockKeys = (e) =>
   state === "play" &&
-  (e.ctrlKey || e.metaKey || e.altKey || /^(F\d|Tab|Space|Backspace|Arrow)/.test(e.code));
+  (e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    /^(F\d|Tab|Space|Backspace|Arrow)/.test(e.code));
 window.addEventListener("keyup", (e) => blockKeys(e) && e.preventDefault());
 // Ask before leaving if a shortcut still slips through outside fullscreen.
 window.addEventListener("beforeunload", (e) => {

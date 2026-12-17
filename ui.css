@@ -1137,3 +1137,57 @@ body {
     padding: 10px;
   }
 }
+
+#matchSetup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #121e28ce;
+  color: var(--acid);
+  border-left: 3px solid currentColor;
+  padding: 9px 14px;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+#matchSetup:hover {
+  background: #30424a;
+}
+#arenas {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0;
+}
+#arenas button {
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px;
+  border-left: 5px solid #94b5ad;
+}
+#arenas button:nth-child(2) {
+  border-color: #fa9053;
+}
+#arenas button:nth-child(3) {
+  border-color: #78cfff;
+}
+#arenas small {
+  font-size: 12px;
+  color: inherit;
+  opacity: 0.85;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#arenaTime input {
+  width: 74px;
+  padding: 7px;
+  font: inherit;
+  background: #142232;
+  border: 1px solid #61707c;
+  color: white;
+}
+#arenaTime {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

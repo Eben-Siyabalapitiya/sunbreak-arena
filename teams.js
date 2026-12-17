@@ -2,7 +2,7 @@ import { Peer } from "peerjs";
 const $ = (id) => document.getElementById(id);
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
 const prefix = "sunbreak-duel-v1-";
-export function teams(modal, close, start, receive, quit) {
+export function teams(modal, close, start, receive, quit, selectedMap) {
   let active = null;
   function stop() {
     const old = active;
@@ -23,6 +23,7 @@ export function teams(modal, close, start, receive, quit) {
     stop();
     const room = (active = {
       host,
+      arenaId: selectedMap(),
       code,
       peer: new Peer(
         host ? prefix + code : prefix + "p-" + rand() + "-" + rand(),
@@ -99,7 +100,7 @@ export function teams(modal, close, start, receive, quit) {
           room.here = true;
           $("ready").disabled = true;
           status("Waiting for your friend to press Ready…");
-          room.send(["ready"]);
+          room.send(["ready", room.arenaId]);
           begin();
         };
       });
@@ -107,6 +108,7 @@ export function teams(modal, close, start, receive, quit) {
         if (active !== room || !Array.isArray(m) || m.length > 18) return;
         room.last = performance.now();
         if (m[0] === "ready") {
+          if (!host) room.arenaId = [0, 1, 2].includes(m[1]) ? m[1] : 0;
           room.there = true;
           begin();
         } else if (

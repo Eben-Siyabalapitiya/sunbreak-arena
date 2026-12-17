@@ -2,9 +2,15 @@
 
 [Play in your browser](https://eben-siyabalapitiya.github.io/sunbreak-arena/)
 
-A desktop arcade FPS on a coastal solar station with solo matches against five bots and private two-player duels.
+A desktop arcade FPS with three arenas with solo matches against five bots and private two-player duels.
 
 Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish and starting item, then click **Deploy**. The game captures the mouse during play. Use a keyboard and mouse. Progress and preferences are local to this browser.
+
+## Map and time
+
+Choose **Map & time** above the lobby title. Sol Station has stepped decks, Breakwater has warehouses and overhead cranes, and Frostline has a relay courtyard and radar labs. Set minutes and seconds for Relay Rush or Blitz. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The host chooses the duel map.
+
+Use keys 1 through 0 for all ten items. Hold right click with Bastion to reduce frontal bot damage. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Play with a friend
 
@@ -58,7 +64,7 @@ Scan reveals opponents for 4.5 seconds. Shock orbs burst on impact. Green crosse
 | WASD, Space | Move, jump |
 | Mouse | Look |
 | Left, right mouse | Fire, aim. Hold both to fire while aiming |
-| 1–9, 0, minus, equals or wheel | Switch equipment |
+| 1–9, 0 or wheel | Switch equipment |
 | R | Reload the fictional flux pack, even at full charge |
 | Shift | Sprint while moving forward. Aiming slows you down |
 | F | Dash |
@@ -82,7 +88,7 @@ Run `npm test` with Chrome installed for a Playwright smoke test and ten-second 
 - **portrait.js** fits a local face, texture and blinking eyelids to Vega.
 - **runner.js** builds the competitors and solves elbow, knee and foot positions.
 - **surface.js** configures the environment, surface maps and procedural finishes.
-- **world.js** creates Sol Station and defines its collision bounds.
+- **world.js** builds the three arenas and defines their collision bounds.
 - **shell.html** and **ui.css** define the menu and HUD.
 - **build.cjs** bundles the game and embeds fonts and third-party notices.
 

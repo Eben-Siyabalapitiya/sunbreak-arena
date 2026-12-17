@@ -277,17 +277,25 @@ export function animate(m, ctx) {
       impact * 0.11) *
     ready;
   if (isBlade(id)) {
-    const slash =
-      Math.sin(kick * PI) * (id === 9 ? 0.86 : id === 11 ? 1.14 : 1);
+    const slash = Math.sin(kick * PI);
+    if (id === 9) {
+      m.position.set(
+        0.46 - 0.22 * ads + drift,
+        -0.52 + 0.19 * ads + bob - 0.05 * sprint,
+        -0.71 - 0.19 * slash,
+      );
+      m.rotation.set(-0.06, -0.36 + 0.27 * ads, roll - 0.14 + 0.08 * slash);
+      return;
+    }
     m.position.set(
-      0.344 - ads * 0.126 - slash * 0.47 + drift - inspect * 0.196,
+      0.344 - ads * 0.126 - slash * 0.29 + drift - inspect * 0.196,
       -0.241 + bob - slash * 0.051 + inspect * 0.039,
       -0.724 - slash * 0.16,
     );
     m.rotation.set(
-      -0.43 - sprint * 0.55 - ads * 0.37 - slash * 0.6 - air * 0.45,
-      -1.12 + inspect * 1.76,
-      0.29 + slash * 1.4 + roll + inspect * 0.84,
+      -0.31 - sprint * 0.27 - ads * 0.26 - slash * 0.34 - air * 0.2,
+      -0.86 + inspect * 1.44 + slash * 0.4,
+      0.21 + slash * 0.8 + roll + inspect * 0.48,
     );
     return;
   }
