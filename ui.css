@@ -1191,3 +1191,299 @@ body {
   gap: 8px;
   align-items: center;
 }
+#menu h1 {
+  font-size: clamp(72px, 7.6vw, 136px);
+  margin: 0 0 1.6vh;
+}
+#matchSetup {
+  padding: 0;
+  width: 100%;
+  height: clamp(62px, 9vh, 91px);
+  margin-bottom: 12px;
+  text-align: left;
+  color: white;
+  gap: 16px;
+  background: linear-gradient(105deg, #111d25, #27383c);
+  border-left: 4px solid var(--acid);
+  overflow: hidden;
+}
+#matchSetup img {
+  width: 32%;
+  object-fit: cover;
+  height: 100%;
+}
+#matchSetup span {
+  display: grid;
+  gap: 5px;
+}
+#matchSetup small {
+  color: var(--acid);
+  font-size: 11px;
+}
+#matchSetup b {
+  font: italic 800 clamp(21px, 1.65vw, 30px)/1 Display;
+}
+#matchSetup em {
+  margin-left: auto;
+  margin-right: 14px;
+  font-style: normal;
+}
+#matchSetup:hover {
+  background: #344c54;
+  outline: 1px solid var(--acid);
+}
+.mapPanel {
+  width: min(94vw, 920px);
+}
+.mapGrid {
+  display: grid;
+  grid-template-columns: minmax(195px, 31%) 1fr;
+  gap: 22px;
+  margin-bottom: 15px;
+}
+#arenas {
+  margin: 0;
+  gap: 6px;
+}
+#arenas button {
+  padding: 0 6px 0 0;
+  gap: 10px;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  border: none;
+}
+#arenas button img {
+  width: 32%;
+  height: 48px;
+  object-fit: cover;
+}
+#mapView {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+#mapView img {
+  width: 100%;
+  aspect-ratio: 2;
+  object-fit: cover;
+}
+#mapTitle {
+  font-size: 29px;
+}
+#mapDesc {
+  color: var(--acid);
+  font-size: 12px;
+}
+.mapPanel h2 {
+  font-size: 36px;
+  margin-bottom: 12px;
+}
+.mapPanel p {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.mapPanel > button {
+  width: 48%;
+  height: 44px;
+}
+.mapPanel #back {
+  margin-left: 4%;
+}
+#carry {
+  display: flex;
+  gap: 5px;
+  margin: 7px 0 14px;
+}
+#carry button {
+  flex: 1;
+  border-bottom: 2px solid var(--acid);
+}
+#carry button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#items {
+  max-height: clamp(310px, 57vh, 600px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#items small {
+  font-size: 11px;
+  letter-spacing: 1.3px;
+  color: var(--acid);
+  margin-top: 7px;
+}
+#items button {
+  padding: 5px 10px;
+}
+.armory h2 {
+  display: inline-block;
+  margin-right: 18px;
+  margin-bottom: 7px;
+}
+#quickKeys summary {
+  cursor: pointer;
+  padding: 12px 0;
+  color: var(--acid);
+}
+#quickKeys .line {
+  padding: 4px 0;
+}
+#rack {
+  width: 180px;
+  position: relative;
+}
+#rack #ammo {
+  width: 100%;
+}
+#belt {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  width: 100%;
+  display: grid;
+  gap: 4px;
+}
+#belt > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #09121fc9;
+  padding: 6px 10px;
+  font: 700 13px UI;
+  text-transform: uppercase;
+  border-right: 3px solid #ffffff42;
+  text-shadow: none;
+}
+#belt .active {
+  background: var(--acid);
+  color: #151e25;
+  border-color: #fff;
+}
+#belt kbd {
+  border: 1px solid currentColor;
+  padding: 1px 5px;
+  color: inherit;
+  font: inherit;
+}
+#belt small {
+  margin-left: auto;
+  color: inherit;
+}
+#energy {
+  margin-bottom: 8px;
+}
+#energy small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 1px;
+  margin: 4px 0;
+}
+#energy span {
+  display: block;
+  background: #0a1526bd;
+  height: 5px;
+  transform: skew(-17deg);
+}
+#energy i {
+  display: block;
+  background: var(--acid);
+  height: 100%;
+  transform-origin: left;
+}
+#energy.empty i {
+  background: #ff8b60;
+}
+@media (max-height: 680px) {
+  #menu {
+    zoom: 0.76;
+  }
+  .mapPanel {
+    padding: 15px;
+  }
+  .mapPanel .line {
+    padding: 6px 0;
+  }
+  #arenas button img {
+    height: 38px;
+  }
+  #mapView img {
+    max-height: 192px;
+  }
+  #menu h1 {
+    font-size: 76px;
+  }
+}
+@media (max-width: 950px) {
+  #rack {
+    width: 135px;
+  }
+  #belt > div {
+    font-size: 11px;
+  }
+  #matchSetup {
+    gap: 8px;
+  }
+}
+.mapPanel #applyMatch {
+  display: inline-flex;
+  vertical-align: top;
+}
+.mapPanel #back {
+  vertical-align: top;
+}
+#belt svg {
+  width: 48px;
+  flex: none;
+}
+#rack {
+  width: 208px;
+}
+#belt > div {
+  gap: 8px;
+}
+#items button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#items svg {
+  width: 38px;
+}
+#items button:focus-visible {
+  outline: 1px solid var(--acid);
+}
+.armory #back {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+@media (max-height: 820px) {
+  .armory {
+    padding: 13px 25px;
+  }
+  .armory #display {
+    height: clamp(130px, 23vh, 186px);
+  }
+  .armory .pick {
+    margin: 4px 0 8px;
+  }
+  .armory #back {
+    margin-top: 6px;
+    height: 38px;
+    padding: 6px;
+  }
+  #items {
+    max-height: 56vh;
+  }
+  .armory #carry button {
+    padding: 9px;
+  }
+}
+@media (max-width: 950px) {
+  #belt svg {
+    display: none;
+  }
+  #rack {
+    width: 130px;
+  }
+}

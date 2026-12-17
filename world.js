@@ -25,8 +25,7 @@ export const rotors = [],
     [0, 0],
     [-14, -8],
     [14, 8],
-  ],
-  limit = 21;
+  ];
 const sand = 0xc4bbaa,
   teal = 0x516569,
   clay = 0x7a5a4a,
@@ -107,9 +106,16 @@ export function light(p, sun = false) {
   }
   return d;
 }
-export const arenas = ["Sol Station", "Breakwater", "Frostline"];
+export const arenas = [
+  "Sol Station",
+  "Breakwater",
+  "Frostline",
+  "Sunken Court",
+  "Night Circuit",
+];
 export function arena(s, id = 0) {
   seed = 123 + id * 79;
+  if (id >= 3) return district(s, id === 4);
   const [sand, teal, clay, gold, stone] = [
     [0xc4bbaa, 0x516569, 0x7a5a4a, 0x8c7a5a, 0x676966],
     [0xc99772, 0x204354, 0xa3391c, 0xf19c22, 0x574541],
@@ -811,4 +817,300 @@ export function arena(s, id = 0) {
     }
     bake(p);
   }
+}
+
+function district(s, night) {
+  const R = night ? 21 : 28,
+    geo = group(s),
+    floor = group(s);
+  const sun = light(s, true);
+  sun.color.set(night ? 0x91acff : 0xffc392);
+  sun.intensity = night ? 1.25 : 3.45;
+  s.fog = new T.FogExp2(night ? 0x241745 : 0xffc492, night ? 0.026 : 0.019);
+  const sky = mesh(
+    s,
+    new T.SphereGeometry(115, 32, 16),
+    new T.MeshBasicMaterial({
+      side: T.BackSide,
+      color: night ? 0x14112e : 0xffddba,
+      fog: false,
+    }),
+    0,
+    0,
+    0,
+  );
+  const neon = [lit(0xff3385), lit(0x40f7ff), lit(0xffb331)];
+  const rock = [0xbc663f, 0xc88250, 0xe1a46e, 0xbf7546];
+  const tile = night ? 3 : 4;
+  for (let x = -7; x < 7; x++)
+    for (let z = -7; z < 7; z++) {
+      box(
+        floor,
+        night
+          ? (x + z) % 2
+            ? 0x34334e
+            : 0x2a2943
+          : rock[1 + Math.floor(rand() * 2)],
+        tile * (x + 0.5),
+        -0.16,
+        tile * (z + 0.5),
+        tile - 0.012,
+        0.32,
+        tile - 0.012,
+      );
+    }
+  function block(x, z, w, d, h, k = 0) {
+    walls.push({
+      x,
+      z,
+      w,
+      d,
+      h,
+      x1: x - w / 2,
+      x2: x + w / 2,
+      z1: z - d / 2,
+      z2: z + d / 2,
+    });
+    blob(s, x, z, w * 1.6 + 1, d * 1.6 + 1);
+    const p = group(geo, x, 0, z);
+    if (night) {
+      const c = neon[k % 3];
+      box(p, 0x292746, 0, h / 2, 0, w, h, d);
+      box(p, c, 0, h - 0.16, 0, w + 0.04, 0.075, d + 0.04);
+      box(p, 0x625478, 0, h - 0.06, 0, w + 0.12, 0.12, d + 0.12);
+      for (const j of [-1, 1]) {
+        box(
+          p,
+          c,
+          j * (w / 2 - 0.1),
+          h * 0.47,
+          d / 2 + 0.011,
+          0.045,
+          h * 0.8,
+          0.025,
+        );
+        if (h < 3) continue;
+        box(p, 0x12132a, 0, 1.52, j * (d / 2 + 0.01), w * 0.85, 2.85, 0.05);
+        for (let l = 0; l < 9; l++)
+          box(
+            p,
+            0x54496c,
+            0,
+            0.2 + l * 0.31,
+            j * (d / 2 + 0.051),
+            w * 0.82,
+            0.035,
+            0.035,
+          );
+        box(p, c, 0, 3.17, j * (d / 2 + 0.08), w * 0.96, 0.13, 0.23);
+        label(
+          s,
+          ["NOVA", "24/7", "KAI"][k % 3],
+          x,
+          3.92,
+          z + j * (d / 2 + 0.05),
+          w * 0.86,
+          1.13,
+          j < 0 ? PI : 0,
+        );
+        for (let l = 0; l < 5; l++)
+          box(
+            p,
+            0x605679,
+            j * (w / 2 + 0.02),
+            h / 2,
+            (l - 2) * d * 0.19,
+            0.06,
+            h * 0.96,
+            0.1,
+          );
+      }
+    } else {
+      const n = Math.ceil(h / 0.78);
+      for (let j = 0; j < n; j++) {
+        box(
+          p,
+          rock[(j + k) % 4],
+          0,
+          ((j + 0.5) * h) / n,
+          0,
+          w - 0.04,
+          h / n - 0.012,
+          d - 0.04,
+        );
+        for (let a of [-1, 1])
+          box(
+            p,
+            0x82442d,
+            (j % 2 ? 0.19 : -0.19) * w,
+            ((j + 0.5) * h) / n,
+            a * (d / 2 - 0.02),
+            0.025,
+            h / n,
+            0.015,
+          );
+      }
+      box(p, 0xf4be7e, 0, h - 0.09, 0, w, 0.18, d);
+      if (h > 3) {
+        box(p, 0x3c7976, 0, h - 0.46, 0, w + 0.01, 0.27, d + 0.01);
+        for (let a of [-1, 1])
+          for (let j = -2; j <= 2; j++)
+            box(
+              p,
+              0xfcc565,
+              j * w * 0.16,
+              h - 0.46,
+              a * (d / 2 + 0.012),
+              0.13,
+              0.13,
+              0.03,
+            ).rotation.z = PI / 4;
+      }
+    }
+  }
+  for (let j = 0; j < 4; j++) {
+    const outer = group(geo);
+    outer.rotation.y = (j * PI) / 2;
+    box(
+      outer,
+      night ? 0x16142a : 0xb56338,
+      0,
+      1.25,
+      -R - 0.45,
+      2 * R + 2,
+      2.5,
+      1,
+    );
+    box(
+      outer,
+      night ? neon[j % 2] : 0xffc589,
+      0,
+      2.5,
+      -R - 0.45,
+      2 * R + 2,
+      0.13,
+      1.14,
+    );
+    for (let k = -5; k <= 5; k++) {
+      const x = k * 6,
+        h = 6 + rand() * 23;
+      if (night) {
+        box(outer, 0x16162f, x, h / 2, -R - 6, 5.6, h, 6);
+        for (let a = 0; a < 4; a++)
+          for (let l = 4; l < h; l += 1.4)
+            if (rand() > 0.42)
+              box(
+                outer,
+                rand() > 0.85 ? neon[j % 2] : lit(0x505791),
+                x - 1.9 + a * 1.25,
+                l,
+                -R - 2.97,
+                0.71,
+                0.38,
+                0.06,
+              );
+        box(outer, neon[j % 2], x, h, -R - 6, 5.65, 0.12, 6.05);
+      } else {
+        const mesa = group(outer, x, 0, -R - 10);
+        for (let l = 0; l < 5; l++)
+          cyl(
+            mesa,
+            rock[l % 4],
+            0,
+            (h * (l + 0.5)) / 5,
+            0,
+            7 - l * 0.65,
+            8 - l * 0.65,
+            h * 0.21,
+            7,
+          );
+        if (k % 2 === 0) {
+          const tree = group(outer, x, 0, -R - 1.8);
+          cyl(tree, 0x784731, 0, 3.5, 0, 0.19, 0.37, 7, 9);
+          for (let a = 0; a < 10; a++) {
+            const leaf = group(tree, 0, 7, 0);
+            leaf.rotation.y = a * 2.4;
+            ball(
+              leaf,
+              a % 2 ? 0x3d7642 : 0x729246,
+              1.75,
+              0.15,
+              0,
+              2.34,
+              0.15,
+              0.54,
+              1,
+            ).rotation.z = rand() * 0.55 - 0.35;
+          }
+        }
+      }
+    }
+  }
+  for (const i of [-1, 1]) {
+    if (night) {
+      block(i * 8, -i * 8, 6, 6, 5.3, 0);
+      block(i * 16, i * 12, 5, 9, 6.2, 1);
+      block(i * 6, i * 17, 5, 5, 4.9, 2);
+      block(i * 17, -i * 15, 5, 7, 7, 0);
+      block(i * 4.8, i * 2.6, 2, 5, 2.4, 1);
+      block(i * 11, i * 4, 3, 2, 1.12, 2);
+      block(i * 16, -i * 2, 5, 3, 2.5, 0);
+      block(i * 3, -i * 10, 2, 3, 1.12, 0);
+      for (let k = 0; k < 3; k++)
+        block(i * 6, i * (12.5 - k * 2.4), 2.3, 2.2, 1 + k, 1);
+      for (let k = 0; k < 3; k++) {
+        const z = i * (3 + k * 6);
+        for (let j = -10; j <= 10; j++) {
+          const y = 6.6 + 0.022 * j * j;
+          bar(
+            geo,
+            ink,
+            new V(j * 2, y, z),
+            new V((j + 1) * 2, 6.6 + 0.022 * (j + 1) ** 2, z),
+            0.022,
+          );
+          cyl(
+            geo,
+            neon[(j + 10 + k) % 3],
+            j * 2,
+            y - 0.42,
+            z,
+            0.24,
+            0.24,
+            0.68,
+            10,
+          );
+          cyl(geo, ink, j * 2, y - 0.8, z, 0.17, 0.17, 0.1, 8);
+        }
+      }
+      for (const x of [2.2, 2.45])
+        box(floor, neon[i > 0 ? 1 : 0], i * x, 0.008, 0, 0.043, 0.015, 42);
+      const glow = new T.PointLight(i > 0 ? 0xff2491 : 0x35caff, 64, 17);
+      glow.position.set(5 * i, 3.8, 5 * i);
+      s.add(glow);
+    } else {
+      block(i * 6, -i * 6, 3.7, 4.2, 5.9, 2);
+      block(i * 15, -i * 6, 3.7, 4.2, 5.9, 2);
+      box(geo, 0xe0a162, i * 10.5, 6.45, -i * 6, 13, 1.2, 4.2);
+      box(geo, 0x427d70, i * 10.5, 6.47, -i * 6, 13.1, 0.34, 4.3);
+      block(i * 10, i * 8, 4.3, 6, 3.4);
+      block(i * 19, i * 14, 4, 10, 4.5);
+      block(i * 21, -i * 18, 7, 4, 4.3);
+      block(i * 5, i * 22, 6, 5, 3.1);
+      block(i * 14, i * 21, 4, 4, 1.3);
+      block(i * 4, i * 1, 2.1, 4, 2.5);
+      block(i * 22, -i * 1, 4, 6, 2.3);
+      block(i * 9, -i * 15, 3, 5, 2.3);
+      block(i * 14, -i * 20, 3, 4, 1.23);
+      block(i * 3, -i * 12, 2.6, 3, 1.21);
+      for (let j = 0; j < 4; j++)
+        block(i * (5 + j * 2.65), i * 13, 2.6, 3.3, 0.97 + j * 0.92, j);
+      for (let j = -1; j <= 1; j++)
+        block(i * 24, i * (13 + j * 5), 2.2, 2.2, 4 + 2 * Math.cos(j * 2), 1);
+    }
+  }
+  bake(floor, false, road);
+  bake(geo, true, slab);
+  for (const [x, z] of zones)
+    ring(s, lit(0xffeb97), x, 0.032, z, 3, 0.033).rotation.x = PI / 2;
 }

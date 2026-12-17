@@ -33,6 +33,14 @@ window.checks={
     gunId=9;inv=0;yaw=0;hp=150;
     for(let i=0;i<100;i++)hostile(e,new V(0,0,1),5);
     check(hp===150&&blockTime>0,"bot guard");
+    staminaTick(6,true); check(!stamina && exhausted,"exhaustion");
+    staminaTick(3,false);check(stamina===0,"rest");
+    staminaTick(1,false);check(stamina===.25&&!exhausted,"recovery");
+    e.crouch=0;e.p.set(0,0,0);e.hp=150;
+    const other=enemies[1];other.hp=100;other.p.set(1.8,0,0);
+    gunId=4;trigger=0;dir.set(0,-.62,-5).normalize();shoot();
+    check(e.hp===150,"early explosion");effects(.16);
+    check(blasts.length&&e.hp<150&&other.hp<100,"blast damage");
     return pairs.length;
   }
 };`;
@@ -68,7 +76,7 @@ const html = read("shell.html")
   }
   try {
     const a = await page();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       await a.click("#matchSetup");
       await a.click("#arenas button:nth-child(" + (i + 1) + ")");
       await a.click("#applyMatch");
@@ -84,6 +92,12 @@ const html = read("shell.html")
       await a.click("#back");
     }
     const c = await page();
+    for (const p of [a, c]) {
+      await p.click("#gear");
+      await p.click('[data-item="9"]');
+      await p.click("#carry button:nth-child(2)");
+      await p.click("#back");
+    }
     await a.click("#createTeam");
     await a.waitForSelector("#copyTeam");
     const code = await a.textContent("#number");
@@ -102,13 +116,14 @@ const html = read("shell.html")
     const status = (p) => p.evaluate(() => checks.inspect());
     await wait(0);
     const [host, guest] = await both(status);
+    assert.equal(host.spawns, guest.spawns);
     assert.deepEqual(host.position, guest.rival);
     assert.deepEqual(guest.position, host.rival);
     for (const [defender, attacker] of [
       [c, a],
       [a, c],
     ]) {
-      await defender.keyboard.press("0");
+      await defender.keyboard.press("2");
       await attacker.waitForFunction(() => checks.inspect().guard === 1);
       await attacker.evaluate(() => checks.hit(52));
       await defender.waitForFunction(() => checks.inspect().block > 0);

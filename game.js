@@ -1,3 +1,10 @@
+import { icon, classes, slots, bindings, letters, melee } from "./loadout";
+import map0 from "./assets/map0.jpg";
+import map1 from "./assets/map1.jpg";
+import map2 from "./assets/map2.jpg";
+import map3 from "./assets/map3.jpg";
+import map4 from "./assets/map4.jpg";
+const cards = [map0, map1, map2, map3, map4];
 import { profiles } from "./profile";
 import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
@@ -24,7 +31,6 @@ import {
   kit,
   pulse,
   isBlade,
-  keysForKit,
   optics,
   factory,
   gun,
@@ -33,16 +39,7 @@ import {
   red,
   ink,
 } from "./art";
-import {
-  arenas,
-  arena,
-  light,
-  blob,
-  rotors,
-  walls,
-  limit,
-  zones,
-} from "./world";
+import { arenas, arena, light, blob, rotors, walls, zones } from "./world";
 const $ = (id) => document.getElementById(id),
   cv = $("world"),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -84,11 +81,15 @@ if (!opt.version3) {
 }
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
-if (![0, 1, 2].includes(opt.arenaId)) opt.arenaId = 0;
+if (![0, 1, 2, 3, 4].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
 }
+opt.slots = slots(opt);
+opt.gear = opt.slots[0];
+opt.hotkeys = bindings(opt);
+let browsing = opt.gear;
 const tint = ["#ff624e", "#69fff2", "#ffcf57", "#97fc64", "#ffffff"];
 const gearSkin = (i) =>
   skins[opt.finishes[i] === -1 ? opt.skin : opt.finishes[i]];
@@ -124,7 +125,7 @@ const map = new T.Scene(),
   portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
 environment(renderer, map, front, lobby);
 const stages = [];
-let current;
+let current, limit;
 function loadStage(id) {
   if (current) map.remove(current.root);
   if (!stages[id]) {
@@ -134,6 +135,7 @@ function loadStage(id) {
     stages[id] = { root, id, obstacles: [...walls], fans: [...rotors] };
   }
   current = stages[id];
+  limit = id === 3 ? 28 : 21;
   walls.splice(0, walls.length, ...current.obstacles);
   rotors.splice(0, rotors.length, ...current.fans);
   map.add(current.root);
@@ -329,16 +331,18 @@ function dyes() {
 }
 function menu() {
   buttons("modes", modes, "mode", menu);
-  $("matchSetup").textContent =
-    "Map & time   /   " +
+  $("matchSetup").innerHTML =
+    '<img alt="" src="' +
+    cards[opt.arenaId] +
+    '"><span><small>Choose map & time</small><b>' +
     arenas[opt.arenaId] +
-    "   /   " +
+    "</b></span><em>" +
     (opt.mode === 2
       ? "Practice"
       : opt.minutes
         ? clockText(Math.round(opt.minutes * 60))
         : "No timer") +
-    "   ▾";
+    "  ›</em>";
   $("explain").textContent = matchRule();
   buttons("diff", ["Chill", "Normal", "Expert"], "skill", menu);
   $("diff").parentElement.style.visibility = opt.mode === 2 ? "hidden" : "";
@@ -357,31 +361,41 @@ $("matchSetup").onclick = () => {
   let choice = opt.arenaId;
   const seconds = Math.round(opt.minutes * 60);
   modal(
-    '<div class="tag">Match setup</div><h2>Choose arena</h2><div id="arenas"></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
+    '<div class="tag">Match setup</div><h2>Choose arena</h2><div class="mapGrid"><div id="arenas"></div><div id="mapView"><img id="previewMap" alt="Arena preview"><strong id="mapTitle"></strong><small id="mapDesc"></small></div></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
   );
+  $("panel").className = "mapPanel";
+  function view(i) {
+    $("previewMap").src = cards[i];
+    $("mapTitle").textContent = arenas[i];
+    $("mapDesc").textContent =
+      [
+        "Split lanes · high decks",
+        "Warehouses · open gantries",
+        "Relay labs · tight corners",
+        "Sandstone arches · outer flanks",
+        "Lantern market · rooftop steps",
+      ][i] +
+      "   /   " +
+      (i === 3 ? "56 × 56" : "42 × 42") +
+      " m";
+  }
+  view(choice);
   $("mm").value = Math.floor(seconds / 60);
   $("ss").value = seconds % 60;
   $("fullClock").checked = opt.fullClock;
   arenas.forEach((name, i) => {
     const b = document.createElement("button");
-    b.innerHTML =
-      "0" +
-      (i + 1) +
-      " &nbsp; " +
-      name +
-      "<small>" +
-      [
-        "Split lanes · high decks",
-        "Warehouses · open gantries",
-        "Relay labs · tight corners",
-      ][i] +
-      "</small>";
+    b.innerHTML = '<img alt="" src="' + cards[i] + '">' + name;
+
     b.classList.toggle("on", choice === i);
+    b.setAttribute("aria-pressed", String(choice === i));
     b.onclick = () => {
       choice = i;
-      Array.from($("arenas").children).forEach((a, j) =>
-        a.classList.toggle("on", i === j),
-      );
+      view(i);
+      Array.from($("arenas").children).forEach((a, j) => {
+        a.classList.toggle("on", i === j);
+        a.setAttribute("aria-pressed", String(i === j));
+      });
     };
     $("arenas").append(b);
   });
@@ -389,6 +403,7 @@ $("matchSetup").onclick = () => {
     if (!$("mm").reportValidity() || !$("ss").reportValidity()) return;
     opt.minutes = +$("mm").value + +$("ss").value / 60;
     opt.arenaId = choice;
+    prepareArena(choice);
     opt.fullClock = $("fullClock").checked;
     save();
     menu();
@@ -444,6 +459,33 @@ $("settings").onclick = () => {
       '<label class="line">Toggle crouch<input type="checkbox" id="toggleC"></label><label class="line">Show FPS<input type="checkbox" id="fps"></label><label class="line">Damage numbers<input type="checkbox" id="damageNumbers"></label><p>Fast disables sun shadows. Resolution is relative to your screen, with a pixel density cap of 1.6×.</p>',
   );
   $("panel").className = "preferences";
+  const boxKeys = document.createElement("details");
+  boxKeys.id = "quickKeys";
+  boxKeys.innerHTML =
+    "<summary>Weapon shortcuts · 1 / 2 / 3</summary><p>Assign an extra key to any item. Only carried items respond. Assigning a used key moves it.</p>";
+  $("quality").parentElement.after(boxKeys);
+  for (const [j, item] of kit.entries()) {
+    const line = document.createElement("label");
+    line.className = "line";
+    line.textContent = item[0];
+    const select = document.createElement("select");
+    select.dataset.key = j;
+    select.add(new Option("None", ""));
+    letters.forEach((l) => select.add(new Option(l, l)));
+    select.value = opt.hotkeys[j] || "";
+    select.onchange = () => {
+      for (const el of boxKeys.querySelectorAll("select"))
+        if (el !== select && el.value === select.value) {
+          delete opt.hotkeys[el.dataset.key];
+          el.value = "";
+        }
+      opt.hotkeys[j] = select.value;
+      $("belt").dataset.rack = "";
+      save();
+    };
+    line.append(select);
+    boxKeys.append(line);
+  }
   $("quality").selectedIndex = opt.quality;
   $("fps").checked = opt.fps;
   $("damageNumbers").checked = opt.damageNumbers;
@@ -492,7 +534,7 @@ $("help").onclick = () =>
         Dash: "F",
         "Move • Jump": "W A S D  /  Space",
         "Fire • Hold to aim": "Left  /  Right mouse",
-        "Switch gear": "1–0 / Wheel",
+        "Switch gear": "1 / 2 / 3 or Wheel",
         Reload: "R",
         Inspect: "V",
         "Practice movement": "T",
@@ -521,14 +563,14 @@ document.addEventListener("fullscreenchange", () => {
 });
 function inspect() {
   release(model);
-  model = gun(opt.gear, gearSkin(opt.gear), true, opt.optics[opt.gear]);
+  model = gun(browsing, gearSkin(browsing), true, opt.optics[browsing]);
   previewScene.add(model);
   spin = 0;
-  if (isBlade(opt.gear)) model.rotation.z = opt.gear === 9 ? 0 : -1.35;
+  if (isBlade(browsing)) model.rotation.z = browsing === 9 ? 0 : -1.35;
   else model.rotation.y = -1.3;
-  $("gearName").textContent = kit[opt.gear][0];
-  $("gearType").textContent = kit[opt.gear][1];
-  const i = opt.gear,
+  $("gearName").textContent = kit[browsing][0];
+  $("gearType").textContent = kit[browsing][1];
+  const i = browsing,
     k = kit[i],
     blade = isBlade(i);
   $("gearInfo").textContent = blade
@@ -544,12 +586,45 @@ function inspect() {
       " power   /   " +
       magnify(i) +
       "× zoom";
-  buttons(
-    "items",
-    kit.map((k, i) => keysForKit[i] + "  " + k[0]),
-    "gear",
-    inspect,
-  );
+  $("items").replaceChildren();
+  for (const [name, list] of classes) {
+    const head = document.createElement("small");
+    head.textContent = name;
+    $("items").append(head);
+    for (const j of list) {
+      const b = document.createElement("button");
+      b.dataset.item = j;
+      b.innerHTML =
+        icon(j) +
+        kit[j][0] +
+        (opt.slots.includes(j)
+          ? "   [" + (opt.slots.indexOf(j) + 1) + "]"
+          : "");
+      b.classList.toggle("on", j === i);
+      b.onclick = () => {
+        browsing = j;
+        inspect();
+      };
+      $("items").append(b);
+    }
+  }
+  $("carry").replaceChildren();
+  opt.slots.forEach((id, index) => {
+    const b = document.createElement("button");
+    b.textContent = index + 1 + " · " + kit[id][0];
+    b.disabled = melee(i) !== (index === 2);
+    b.classList.toggle("on", i === id);
+    b.onclick = () => {
+      const old = opt.slots.indexOf(i);
+      if (old >= 0) opt.slots[old] = id;
+      opt.slots[index] = i;
+      opt.gear = opt.slots[0];
+      save();
+      inspect();
+      sound("ui");
+    };
+    $("carry").append(b);
+  });
   const picker = (id, labels, selected, onPick) => {
     const el = $(id);
     el.replaceChildren();
@@ -600,11 +675,12 @@ function inspect() {
   $("sample").hidden = blade;
 }
 $("gear").onclick = () => {
+  browsing = opt.gear;
   modal(
-    '<h2>Armory</h2><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Finish</small><div class="pick" id="coating"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div><small>Reticle • all optics</small><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></section><small>Drag to rotate</small></div></div>',
+    '<h2>Armory</h2><small>Select an item, then choose its slot</small><div id="carry"></div><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Finish</small><div class="pick" id="coating"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div><small>Reticle • all optics</small><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></section><small>Drag to rotate</small></div></div>',
   );
   $("panel").className = "armory";
-  $("back").textContent = "Equip & return";
+  $("back").textContent = "Done";
   if (!preview) {
     preview = new T.WebGLRenderer({ antialias: true, alpha: true });
     preview.setPixelRatio(1.5);
@@ -685,17 +761,17 @@ function drawLobby(lobbyStep) {
       previewCam.updateProjectionMatrix();
     }
     previewCam.position.set(
-      isBlade(opt.gear) ? 0.34 : opt.gear === 3 || opt.gear === 8 ? 0.37 : 0.26,
+      isBlade(browsing) ? 0.34 : browsing === 3 || browsing === 8 ? 0.37 : 0.26,
       0.105,
       Math.max(
-        opt.gear === 9 ? 2.4 : 1.43,
-        (opt.gear === 3 || opt.gear === 8 ? 3.99 : 3.28) / (w / h),
+        browsing === 9 ? 2.4 : 1.43,
+        (browsing === 3 || browsing === 8 ? 3.99 : 3.28) / (w / h),
       ),
     );
     previewCam.rotation.x = -0.061;
-    if (isBlade(opt.gear))
+    if (isBlade(browsing))
       model.rotation.y =
-        (opt.gear === 9 ? -0.25 : -1.2) + spin + Math.sin(clock) * 0.22;
+        (browsing === 9 ? -0.25 : -1.2) + spin + Math.sin(clock) * 0.22;
     else model.rotation.y = -1.32 + spin + Math.sin(clock) * 0.19;
     preview.render(previewScene, previewCam);
   }
@@ -755,6 +831,12 @@ function sound(type, j = 0, source = null) {
     g.connect(destination);
     n.start(t);
     n.stop(t + d);
+  }
+  if (type === "boom") {
+    tone(146, 33, 0.55, 0.88, "triangle");
+    tone(3600, 50, 0.6, 0.67, "noise");
+    tone(104, 32, 0.69, 0.54, "sine", 0.05);
+    return;
   }
   if (type === "gun") {
     let f = [520, 810, 270, 1370, 360, 770, 395, 615, 1140, 440, 530, 220][j],
@@ -844,14 +926,14 @@ function trace(p, d, max = 70) {
   }
   return max;
 }
-const N = 43,
-  cell = (p) => Math.round(p.x) + 21 + (Math.round(p.z) + 21) * N,
+const N = 57,
+  cell = (p) => Math.round(p.x) + 28 + (Math.round(p.z) + 28) * N,
   grid = Array.from(
     { length: N * N },
-    (_, i) => new V((i % N) - 21, 0, Math.floor(i / N) - 21),
+    (_, i) => new V((i % N) - 28, 0, Math.floor(i / N) - 28),
   ),
   walkable = (p) =>
-    Math.max(Math.abs(p.x), Math.abs(p.z)) < 21 &&
+    Math.max(Math.abs(p.x), Math.abs(p.z)) < limit &&
     !walls.some(
       (w) =>
         p.x > w.x1 - 0.46 &&
@@ -1025,8 +1107,8 @@ function spawn(e, first = false) {
 const pickups = [
   [-7, -2],
   [7, 2],
-  [-9, 13.5],
-  [9, -13.5],
+  [-11, 13.5],
+  [11, -13.5],
 ].map(([x, z]) => {
   let o = group(map, x, 1, z);
   let r = ring(o, lit(0x2dfcba), 0, 0, 0, 0.377, 0.023);
@@ -1072,7 +1154,110 @@ function launch() {
   m.position.copy(eye);
   orbs.push({ m, v: dir.clone().multiplyScalar(24), life: 1.25 });
 }
+const flashTexture = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 192;
+  const ctx = c.getContext("2d");
+  for (let j = 0; j < 180; j++) {
+    const a = j * 2.4,
+      r = rand() ** 1.5 * 64,
+      x = 96 + r * Math.cos(a),
+      y = 96 + r * Math.sin(a),
+      w = 12 + rand() * 24;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, w);
+    g.addColorStop(0, "rgba(255,255,255,.54)");
+    g.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - w, y - w, 2 * w, 2 * w);
+  }
+  return new T.CanvasTexture(c);
+})();
+const ringGeo = new T.TorusGeometry(1, 0.024, 6, 36);
+const blasts = [];
+function explode(at, local = false) {
+  const root = group(map, at.x, at.y, at.z);
+  for (let j = 0; j < 10; j++) {
+    const m =
+      j === 1
+        ? new T.Mesh(
+            ringGeo,
+            new T.MeshBasicMaterial({
+              color: 0xffab37,
+              transparent: true,
+              depthWrite: false,
+            }),
+          )
+        : new T.Sprite(
+            new T.SpriteMaterial({
+              map: flashTexture,
+              rotation: rand() * PI,
+              color: j === 0 ? 0xffc652 : j < 6 ? 0xff4c0a : 0x292430,
+              depthWrite: false,
+              transparent: true,
+              blending: j < 6 ? T.AdditiveBlending : T.NormalBlending,
+            }),
+          );
+    root.add(m);
+    if (j === 1) m.rotation.x = PI / 2;
+    else if (j > 1)
+      m.position
+        .set(Math.cos(j * 2.4), rand() * 0.9, Math.sin(j * 2.4))
+        .multiplyScalar(0.77);
+  }
+  blasts.push({ root, t: 0 });
+  burst(at, 0xff9526, 34);
+  sound("boom", 0, at);
+  shake = Math.max(shake, 0.1 * Math.max(0, 1 - eye.distanceTo(at) / 15));
+  if (!local) return;
+  duel?.send(["blast", duel.round, at.x, at.y, at.z]);
+  for (const e of enemies) {
+    if (e.hp <= 0) continue;
+    const delta = e.p
+        .clone()
+        .add(new V(0, 1, 0))
+        .sub(at),
+      d = delta.length();
+    if (d > 4.6 || trace(at, delta.normalize(), d) < d - 0.05) continue;
+    damage(
+      e,
+      Math.round(118 * (1 - (0.82 * Math.max(0, d - 1)) / 3.6)),
+      false,
+      "Comet blast",
+    );
+  }
+}
+function advanceBlasts(dt) {
+  for (let i = blasts.length - 1; i >= 0; i--) {
+    const b = blasts[i],
+      t = (b.t += dt);
+    if (t >= 0.86) {
+      b.root.removeFromParent();
+      b.root.children.forEach((o) => o.material.dispose());
+      blasts.splice(i, 1);
+      continue;
+    }
+    b.root.children.forEach((o, j) => {
+      const smoke = j >= 6;
+      o.scale.setScalar(
+        j === 1
+          ? Math.min(4.6, t * 16)
+          : j === 0
+            ? Math.min(6.3, t * 54)
+            : Math.min(3.6, 0.35 + t * 12),
+      );
+      if (j > 1) {
+        o.position.y += dt * (smoke ? 2.7 : 1);
+        o.material.rotation += dt * 0.82;
+        o.position.x += dt * Math.cos(j * 2.4) * 2.2;
+      }
+      o.material.opacity = smoke
+        ? 0.34 * Math.min(1, t * 5) * (1 - t / 0.86)
+        : 0.94 * Math.max(0, 1 - t / (j === 1 ? 0.42 : 0.31));
+    });
+  }
+}
 function effects(dt) {
+  advanceBlasts(dt);
   for (let i = fx.length - 1; i >= 0; i--) {
     let f = fx[i];
     f.time -= dt;
@@ -1080,6 +1265,8 @@ function effects(dt) {
       map.remove(f.m);
       if (!f.projectile) beamPool.push(f.m);
       fx.splice(i, 1);
+      if (f.projectile && (!duel || f.round === duel.round))
+        explode(f.impact, true);
       continue;
     }
     if (f.projectile) {
@@ -1191,7 +1378,8 @@ function blocked() {
 function damage(e, value, crit, source) {
   if (duel) {
     if (duel.freeze > 0) return;
-    const bullet = source !== "Shock orb" && !isBlade(gunId);
+    const bullet =
+      source === "Comet blast" || (source !== "Shock orb" && !isBlade(gunId));
     if (duel.host) adjudicate(value, false, bullet, crit);
     else duel.send(["hit", duel.round, value, +bullet, +crit]);
     return;
@@ -1228,7 +1416,7 @@ function damage(e, value, crit, source) {
     (streak > 1 ? "   /   ×" + streak : "");
 }
 function change(j) {
-  if (!kit[j] || j === gunId) return;
+  if (!opt.slots.includes(j) || !kit[j] || j === gunId) return;
   gunId = j;
   swap = 0.27;
   reload = 0;
@@ -1322,7 +1510,7 @@ function shoot() {
     }
     let p = eye.clone().addScaledVector(d, near);
     if (gunId === 4) {
-      const m = pulse();
+      const m = pulse() || new T.Group();
       if (m) {
         m.position.copy(origin);
         m.scale.setScalar(0.65);
@@ -1332,12 +1520,15 @@ function shoot() {
         fx.push({
           m,
           projectile: true,
+          round: duel?.round,
+          impact: p.clone().addScaledVector(d, -0.06),
           from: origin,
           to: p,
           time: 0.14,
           life: 0.14,
         });
       }
+      continue;
     }
     if (!slash && near > 1.7 && ads < 0.93)
       effect(
@@ -1498,6 +1689,27 @@ function bots(dt) {
       sound("step", 0, p);
   }
 }
+let stamina = 1,
+  recovery = 0,
+  exhausted = false,
+  running = false;
+function staminaTick(dt, wants) {
+  running = wants && !exhausted && stamina > 0;
+  if (running) {
+    stamina = Math.max(0, stamina - dt / 6);
+    recovery = 3;
+    if (stamina <= 0.00001) {
+      stamina = 0;
+      exhausted = true;
+      running = false;
+    }
+  } else {
+    const rest = Math.max(0, dt - recovery);
+    recovery = Math.max(0, recovery - dt);
+    stamina = Math.min(1, stamina + rest / 4);
+    if (stamina >= 0.25) exhausted = false;
+  }
+}
 let sprint = 0,
   drills = false;
 let air = 0,
@@ -1535,12 +1747,17 @@ function respawn() {
     swap =
     toast =
       0;
+  stamina = 1;
+  recovery = 0;
+  running = exhausted = false;
   blockTime = 0;
   boost = healed = 0;
   hp = 150;
   ground = true;
   fire = zoom = false;
   inv = 2;
+  $("belt").dataset.rack = "";
+  $("ammo").dataset.a = "";
   gunId = opt.gear;
   ammo = kit.map((k) => k[2]);
 }
@@ -1625,7 +1842,8 @@ function step(dt) {
     !dead &&
     !reload &&
     !inspectTime;
-  sprint = mix(sprint, fast ? 1 : 0, 1 - Math.exp(-dt * (fast ? 9 : 17)));
+  staminaTick(dt, fast);
+  sprint = mix(sprint, running ? 1 : 0, 1 - Math.exp(-dt * (running ? 9 : 17)));
   let power =
     ((isBlade(gunId) ? 7.4 : 5.8) *
       (1 - 0.54 * crouch) *
@@ -1787,6 +2005,18 @@ function hud() {
             Math.ceil(zoneLeft) +
             "s",
   );
+  $text(
+    "runLabel",
+    running
+      ? "SPRINTING"
+      : recovery > 0
+        ? "REST  " + recovery.toFixed(1) + "s"
+        : stamina < 1
+          ? "RECOVERING"
+          : "SPRINT READY",
+  );
+  $("energy").classList.toggle("empty", exhausted);
+  $("energy").querySelector("i").style.transform = "scaleX(" + stamina + ")";
   $text("hp", Math.ceil(hp));
   $text(
     "posture",
@@ -1855,11 +2085,29 @@ function hud() {
   $("respawn").hidden = !dead;
   if (dead) $text("respawn", "Rebooting   /   " + dead.toFixed(1));
   let a = gunId + "-" + ammo[gunId];
+  if ($("belt").dataset.rack !== String(gunId)) {
+    $("belt").dataset.rack = gunId;
+    $("belt").innerHTML = opt.slots
+      .map(
+        (j, i) =>
+          '<div class="' +
+          (gunId === j ? "active" : "") +
+          '"><kbd>' +
+          (i + 1) +
+          "</kbd>" +
+          icon(j) +
+          kit[j][0] +
+          "<small>" +
+          (opt.hotkeys[j] || "") +
+          "</small></div>",
+      )
+      .join("");
+  }
   if ($("ammo").dataset.a !== a) {
     $("ammo").dataset.a = a;
     $("ammo").innerHTML =
       "<small>" +
-      keysForKit[gunId] +
+      (opt.slots.indexOf(gunId) + 1) +
       " &nbsp; " +
       kit[gunId][0] +
       "</small><br><strong>" +
@@ -1901,7 +2149,7 @@ function hud() {
   ctx.translate(-player.x, -player.z);
   ctx.strokeStyle = "#95cbef";
   ctx.lineWidth = 0.16;
-  ctx.strokeRect(-21, -21, 42, 42);
+  ctx.strokeRect(-limit, -limit, limit * 2, limit * 2);
   ctx.fillStyle = "#45617b";
   for (let w of walls) ctx.fillRect(w.x1, w.z1, w.w, w.d);
   function dot(p, r, c) {
@@ -2046,8 +2294,8 @@ function showGuard(level) {
 // Only use separated, reachable pairs behind cover.
 function spawnPairs(code) {
   const pairs = [];
-  for (let x = -18; x <= 18; x += 3)
-    for (let z = 9; z <= 18; z += 3) {
+  for (let x = 3 - limit; x <= limit - 3; x += 3)
+    for (let z = 9; z <= limit - 3; z += 3) {
       const a = new V(x, 0, z),
         b = new V(-x, 0, -z);
       if (
@@ -2208,15 +2456,21 @@ function adjudicate(value, remote, bullet, crit) {
 function receiveDuel(m) {
   if (!duel || m[1] !== duel.round || state === "end") return;
   const e = enemies[0];
+  if (
+    m[0] === "blast" &&
+    m.length === 5 &&
+    m.slice(2).every((n) => Math.abs(n) < 100)
+  )
+    explode(new V(...m.slice(2)));
   if (m[0] === "block" && !duel.host) blocked();
   if (m[0] === "move" && m.length === 11) {
     duel.guard = m[10] === 2 ? 2 : m[10] === 1 ? 1 : 0;
     duel.facing = m[5];
     showGuard(duel.guard);
     duel.dest.set(
-      clamp(m[2], -21, 21),
+      clamp(m[2], -limit, limit),
       clamp(m[3], 0, 10),
-      clamp(m[4], -21, 21),
+      clamp(m[4], -limit, limit),
     );
     e.root.rotation.y = m[5] + PI;
     e.crouch = clamp(m[6], 0, 1);
@@ -2286,14 +2540,16 @@ function duelTick(dt) {
   pose(e, dt, elapsed, (e.p.x - a.x) / dt, (e.p.z - a.z) / dt, e.aim || 0);
 }
 
-function start() {
-  const selected = duel?.arenaId ?? opt.arenaId;
+function prepareArena(selected) {
   if (selected !== current.id) {
     loadStage(selected);
     grid.forEach((p, i) => (walk[i] = walkable(p)));
     zonePaths = zones.map(([x, z]) => flow(new V(x, 0, z)));
     path = null;
   }
+}
+function start() {
+  prepareArena(duel?.arenaId ?? opt.arenaId);
   badge();
   drills = false;
   elapsed =
@@ -2311,6 +2567,7 @@ function start() {
     map.remove(f.m);
     if (!f.projectile) beamPool.push(f.m);
   }
+  advanceBlasts(1);
   fx = [];
   for (let o of orbs) map.remove(o.m);
   orbs = [];
@@ -2332,6 +2589,7 @@ function leave() {
     stopTeam();
     showGuard(0);
     duel = null;
+    prepareArena(opt.arenaId);
     document.exitPointerLock?.();
   }
   state = "home";
@@ -2342,6 +2600,7 @@ function leave() {
   for (let e of enemies) e.root.visible = e.shadow.visible = false;
   zone.visible = false;
   for (let item of pickups) item.o.visible = false;
+  advanceBlasts(1);
   for (let f of fx) f.m.visible = false;
   for (let o of orbs) o.m.visible = false;
 }
@@ -2449,7 +2708,7 @@ window.onmousemove = (e) => {
 };
 window.onwheel = (e) => {
   if (state === "play" && !dead)
-    change((gunId + (e.deltaY > 0 ? 1 : kit.length - 1)) % kit.length);
+    change(opt.slots[(opt.slots.indexOf(gunId) + (e.deltaY > 0 ? 1 : 2)) % 3]);
 };
 window.onkeyup = (e) => keys.delete(e.code);
 // While playing, stop the browser acting on game keys (Ctrl+W/S/D, Alt, F-keys…)
@@ -2521,8 +2780,11 @@ window.onkeydown = (e) => {
     if (isBlade(gunId)) inspectTime = 2.1;
     else charge(true);
   }
-  if (/^Digit[0-9]$/.test(k)) change((+k.slice(-1) + 9) % 10);
-  if (k === "Minus" || k === "Equal") change(k === "Minus" ? 10 : 11);
+  if (/^Digit[123]$/.test(k)) change(opt.slots[+k.slice(-1) - 1]);
+  const assigned = opt.slots.find(
+    (i) => opt.hotkeys[i] && k === "Key" + opt.hotkeys[i],
+  );
+  if (assigned !== undefined) change(assigned);
 };
 const guide =
   "Use a fully clothed, front-facing photo from head to shoes with arms slightly apart. Use your own or get permission. Fitting stays on this device.";
@@ -2748,6 +3010,7 @@ const profile = profiles(
   (data, prefs) => {
     if (prefs) {
       Object.assign(opt, prefs);
+      prepareArena(opt.arenaId);
       save();
       menu();
       document.body.style.setProperty("--reticle", tint[opt.color]);

@@ -27,12 +27,13 @@ export const kit = [
   ["ARP-9", "Submachine gun", 30, 0.064, 19, 1.2, 1.3, 0.024, 1],
   ["VSS", "Suppressed marksman", 20, 0.16, 42, 1.6, 2, 0.009, 1],
   ["G28", "Marksman rifle", 10, 0.5, 95, 1.85, 3.4, 0.005, 1],
-  ["Comet", "Pulse launcher", 3, 0.76, 118, 2, 1.3, 0.008, 1],
+  ["Comet", "RPG · blast radius", 3, 0.76, 118, 2, 1.3, 0.008, 1],
   ["Tanto", "Quick blade", 0, 0.31, 56, 0, 1.08, 0, 1],
   ["Cyclone", "Spiral blade", 0, 0.44, 82, 0, 1.08, 0, 1],
   ["Falcon", "Field blade", 0, 0.38, 69, 0, 1.08, 0, 1],
   ["Hawk", "Heavy axe", 0, 0.67, 128, 0, 1.08, 0, 1],
   ["Bastion", "Shield · frontal guard", 0, 0.64, 74, 0, 1.06, 0, 1],
+  ["Tempest", "Scatter shotgun", 7, 0.72, 15, 1.9, 1.25, 0.075, 9],
 ];
 export const isBlade = (id) => kit[id][2] === 0;
 // Where the hands sit on each real gun: support hand z and height change,
@@ -44,20 +45,7 @@ export const holds = [
   [-0.42, 0.004, 0.03, -0.12],
   [-0.45, -0.01, 0.02, -0.16],
 ];
-export const keysForKit = [
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-  "8",
-  "9",
-  "0",
-  "−",
-  "=",
-];
+holds[10] = [-0.46, 0.006, 0.04, -0.13];
 export const optics = [
   ["Reflex", 1.25],
   ["Halo", 1.5],
@@ -66,7 +54,7 @@ export const optics = [
   ["Ranger", 3.4],
   ["Horizon", 5],
 ];
-export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0];
+export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0, 0];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -298,7 +286,8 @@ export function pulse() {
   return models?.[10].clone();
 }
 export function gun(id, skin, detail = true, optic = factory[id]) {
-  if (id < modelNames.length) {
+  if (id === 10) id = 2;
+  else if (id < modelNames.length) {
     const o = group(),
       add = () => o.add(models[id].clone());
     models ? add() : pending.push(add);

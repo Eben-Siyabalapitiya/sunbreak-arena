@@ -1,3 +1,4 @@
+import { slots, bindings } from "./loadout";
 import { cloud } from "./cloud";
 import { kit, factory } from "./art";
 import * as T from "three";
@@ -127,6 +128,7 @@ function preferences(p) {
     check(
       Array.isArray(p[k]) &&
         (p[k].length === 4 ||
+          p[k].length === 10 ||
           p[k].length === kit.length ||
           p[k].length === 12) &&
         p[k].every(
@@ -138,10 +140,13 @@ function preferences(p) {
     out[k] = kit.map((_, i) => p[k][i] ?? (k === "optics" ? factory[i] : -1));
   }
   if (out.gear >= kit.length) out.gear = 0;
+  out.slots = slots(p);
+  out.gear = out.slots[0];
+  out.hotkeys = bindings(p);
   out.fps = !!p.fps;
   out.crouchToggle = !!p.crouchToggle;
   // Added later, so older profiles fall back to the defaults.
-  out.arenaId = [0, 1, 2].includes(p.arenaId) ? p.arenaId : 0;
+  out.arenaId = [0, 1, 2, 3, 4].includes(p.arenaId) ? p.arenaId : 0;
   out.fullClock = p.fullClock === true;
   out.minutes =
     Number.isFinite(p.minutes) && valid(p.minutes, 0, 99.99) ? p.minutes : 10;

@@ -26,8 +26,8 @@
         ><button id="full" title="Fullscreen" aria-label="Fullscreen">⛶</button>
       </header>
       <section id="menu">
-        <button id="matchSetup" title="Choose map and match length"></button>
         <h1>SUN<span>BREAK</span></h1>
+        <button id="matchSetup" title="Choose map and match length"></button>
         <div id="modes"></div>
         <div id="explain"></div>
         <div class="line">
@@ -145,6 +145,9 @@
       <footer>
         <canvas id="identity" width="160" height="160" hidden></canvas>
         <div id="health">
+          <aside id="energy">
+            <small id="runLabel"></small><span><i></i></span>
+          </aside>
           <small id="posture"></small> <strong id="hp"></strong
           ><small> / 150</small>
           <div><i id="life"></i></div>
@@ -152,7 +155,10 @@
         <div class="sp"></div>
         <div id="powers"></div>
         <div class="sp"></div>
-        <div id="ammo"></div>
+        <div id="rack">
+          <div id="belt"></div>
+          <div id="ammo"></div>
+        </div>
       </footer>
       <div id="respawn" hidden></div>
     </div>
