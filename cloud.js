@@ -245,7 +245,7 @@ export function cloud(snapshot, restore) {
       return;
     }
     el.innerHTML =
-      '<div class="tag">Google Drive · Testing</div><p id="driveStatus" role="status"></p><button id="driveConnect" style="width:100%;background:white;color:#202124;text-transform:none">Connect Google Drive</button><div id="driveControls" hidden><small id="driveTime"></small><div class="teamBtns"><button id="driveSave">Save to Drive</button><button id="driveLoad">Load from Drive</button></div><label class="line"><input type="checkbox" id="driveAuto">Autosave during this session</label><button id="driveOut">Disconnect</button></div>';
+      '<div class="tag">Google Drive · Testing &nbsp; <a style="color:inherit;text-decoration:underline" href="./privacy.html" target="_blank" rel="noopener">Privacy</a></div><p id="driveStatus" role="status"></p><button id="driveConnect" style="width:100%;background:white;color:#202124;text-transform:none">Connect Google Drive</button><div id="driveControls" hidden><small id="driveTime"></small><div class="teamBtns"><button id="driveSave">Save to Drive</button><button id="driveLoad">Load from Drive</button></div><label class="line"><input type="checkbox" id="driveAuto">Autosave during this session</label><button id="driveOut">Disconnect</button></div>';
     field("driveConnect").onclick = connect;
     field("driveOut").onclick = () =>
       disconnect("Disconnected. Your cloud copy stays in Drive.");
