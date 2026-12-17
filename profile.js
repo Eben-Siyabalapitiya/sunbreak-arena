@@ -1,3 +1,5 @@
+import { cloud } from "./cloud";
+import { kit } from "./art";
 import * as T from "three";
 import { makeFace } from "./portrait";
 const $ = (id) => document.getElementById(id);
@@ -102,7 +104,7 @@ function preferences(p) {
     mode: [0, 2],
     skill: [0, 2],
     skin: [0, 4],
-    gear: [0, 3],
+    gear: [0, p.optics?.length === 12 ? 11 : kit.length - 1],
     quality: [0, 2],
     fov: [60, 100],
     sense: [0.1, 4],
@@ -124,15 +126,16 @@ function preferences(p) {
   for (const k of ["optics", "finishes"]) {
     check(
       Array.isArray(p[k]) &&
-        p[k].length === 12 &&
+        (p[k].length === kit.length || p[k].length === 12) &&
         p[k].every(
           (v) =>
             Number.isInteger(v) &&
             valid(v, k === "optics" ? 0 : -1, k === "optics" ? 5 : 4),
         ),
     );
-    out[k] = p[k];
+    out[k] = p[k].slice(0, kit.length);
   }
+  if (out.gear >= kit.length) out.gear = 0;
   out.fps = !!p.fps;
   out.crouchToggle = !!p.crouchToggle;
   // Added later, so older profiles fall back to the defaults.
@@ -149,7 +152,17 @@ export function profiles(modal, get, put, opt) {
   const label = () => {
     $("profile").textContent = enabled ? "Profile ✓" : "Profile";
   };
+  const snapshot = () => ({ pilot: capture(get()), options: preferences(opt) });
+  const drive = cloud(snapshot, async (backup, active) => {
+    const prefs = preferences(backup.options);
+    const decoded = await unpack(backup.pilot);
+    if (!active()) throw Error("cancelled");
+    put(decoded, prefs);
+    persist();
+  });
+  window.addEventListener("sunbreak-options", drive.change);
   function persist(force = false) {
+    drive.change();
     if (!enabled && !force) return;
     try {
       localStorage.setItem(key, JSON.stringify(capture(get())));
@@ -175,8 +188,9 @@ export function profiles(modal, get, put, opt) {
   }
   $("profile").onclick = () => {
     modal(
-      '<div class="tag">Pilot / This browser</div><h2>Profile</h2><p id="profileStatus"></p><p>Settings and gear save automatically. Saving your character includes fitted face and clothing images. Anyone using this browser profile can see them.</p><button id="remember" class="go">Save character here</button><button id="forget">Delete saved character</button><p>Moving computers? Keep the backup private. It includes appearance, gear, settings and best score.</p><div class="teamBtns"><button id="export">Download backup</button><button id="import">Load backup</button></div><input type="file" id="backup" accept=".sunbreak" hidden>',
+      '<h2>Profile</h2><div id="driveBox" style="border-bottom:1px solid #ffffff35;padding:0 0 16px;margin-bottom:18px"></div><div class="tag">This browser</div><p id="profileStatus"></p><p>Settings and gear save automatically. Saving your character includes fitted face and clothing images. Anyone using this browser profile can see them.</p><button id="remember" class="go">Save character here</button><button id="forget">Delete saved character</button><p>Moving computers? Keep the backup private. It includes appearance, gear, settings and best score.</p><div class="teamBtns"><button id="export">Download backup</button><button id="import">Load backup</button></div><input type="file" id="backup" accept=".sunbreak" hidden>',
     );
+    drive.mount($("driveBox"));
     status(
       enabled
         ? "Character autosave is on."
@@ -196,10 +210,9 @@ export function profiles(modal, get, put, opt) {
       }
     };
     $("export").onclick = () => {
-      const blob = new Blob(
-        [JSON.stringify({ pilot: capture(get()), options: opt })],
-        { type: "application/octet-stream" },
-      );
+      const blob = new Blob([JSON.stringify(snapshot())], {
+        type: "application/octet-stream",
+      });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = "Vega.sunbreak";

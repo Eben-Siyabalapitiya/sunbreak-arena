@@ -80,6 +80,7 @@ const gearSkin = (i) =>
 const glass = (i) => !isBlade(i) && opt.optics[i] >= 3;
 const magnify = (i) => (isBlade(i) ? kit[i][6] : optics[opt.optics[i]][1]);
 function save() {
+  window.dispatchEvent(new Event("sunbreak-options"));
   try {
     localStorage.sunbreak1 = JSON.stringify(opt);
   } catch {}

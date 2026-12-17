@@ -16,7 +16,18 @@ Duels use [PeerJS](https://peerjs.com/client/getting-started) with public signal
 
 **Profile → Save character here** remembers the fitted character on this browser, including the face texture, mesh and outfit panels. Character autosave starts after you choose this option. Avoid it on shared computers. Delete the saved character and reload to clear the appearance. Game preferences are automatically stored separately.
 
-**Download backup** saves a private .sunbreak file with the fitted appearance, settings, loadout and best score. Use **Load backup** on a second device. The backup is unencrypted. Keep it private. This version has no Google account connection or automatic cloud sync.
+**Download backup** saves a private .sunbreak file with the fitted appearance, settings, loadout and best score. Use **Load backup** on a second device. The backup is unencrypted. Keep it private.
+
+### Google Drive saves
+
+On the hosted game, use **Profile → Connect Google Drive**. During testing only accounts on the project's tester list can connect. Sign in, then choose **Load from Drive** to restore an existing pilot or **Save to Drive** to store the current one. Connecting alone never uploads your character. Keep a backup before replacing either copy.
+
+**Autosave during this session** saves the current pilot immediately and updates it after changes. It stops if another device has changed the cloud copy. Reconnect after reloading or when the Google session expires. **Disconnect** clears the in-memory session. It leaves the save in Google Drive.
+
+The game requests only [Drive app data](https://developers.google.com/workspace/drive/api/guides/appdata). The private save includes fitted face geometry, image textures, clothing, settings, gear and best score. Original image files and account tokens are excluded. Only save images you have permission to use. The game does not send this data to your opponent. To remove cloud data, manage Sunbreak's hidden data in Google Drive settings. The offline build supports local saves and backup transfer.
+
+Run `node cloud-test.cjs` with the local server on port 4173 to exercise cloud saves against simulated Google responses.
+
 
 ## Character and armory
 
@@ -30,7 +41,7 @@ Go to **Character → Face mask → Use a photo** and select a single, front-fac
 
 For a complete fit, choose **Character → Full body → Fit body**. Include your shoes. The game estimates proportions from the outline of clothing and the relative positions of joints. It tries to fit the face from the same image. You can replace the face separately with a close-up. Four sliders adjust the build even without a photo. **Clear full body and face** removes the fitted appearance. Full body samples your visible top, sleeves, pants and shoes and wraps those panels around animated clothing. Use a fully clothed, front-facing picture with your arms slightly apart. Sides, hair and the back are approximate. First-person hands still wear game gloves. **Face mask** switches back to the original equipment. You can switch between these looks at any time. Collision size, movement and camera height in matches stay the same for all builds.
 
-The fitting step runs in your browser. Photo fitting runs locally. The original files stay on your device. See the profile options above for saving or clearing a fitted character. On the hosted version the first fit requests the game’s static model package from this site. The standalone Play.html includes that package. Use a recent browser with WebGL 2, WebAssembly SIMD and gzip decompression.
+The fitting step runs in your browser. Photo fitting runs locally. The original files stay on your device. Saving to Drive uploads fitted images and geometry. See the profile options above for saving or clearing a fitted character. On the hosted version the first fit requests the game’s static model package from this site. The standalone Play.html includes that package. Use a recent browser with WebGL 2, WebAssembly SIMD and gzip decompression.
 
 A single picture gives approximate depth. Face mask keeps the helmet, suit and body. Hair, hidden features and the back of the head cannot be reconstructed from a front view.
 
