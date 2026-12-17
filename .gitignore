@@ -8,3 +8,4 @@ test.cjs
 record.cjs
 Movement.mp4
 !assets/*.jpg
+!assets/arenas/*.jpg

@@ -7,10 +7,24 @@ const extra = `
 window.checks={
   inspect:()=>({hp,guard:duel?.guard,round:duel?.round,freeze:duel?.freeze,position:player.toArray(),rival:duel?.dest.toArray(),block:blockTime,spawns:duel?.spawns.length}),
   hit:(v)=>damage(enemies[0],v,true,"K2"),
+  collect:()=>{player.copy(pickups[1].o.position);player.y=0},
   down:()=>{pitch=-1.4},
   solo:()=>{
     const check=(v,m)=>{if(!v)throw Error(m)};
     check(!legsRig.g.visible,"duplicate weapon");
+    for(const [x,z] of [...current.plan.bots,...current.plan.spots,...zones,current.plan.start]){
+      check(walkable({x,z})&&zonePaths.every(path=>path[cell({x,z})]>=0),"unreachable "+x+","+z);
+    }
+    for(const axis of ['x','z'])for(const sign of [-1,1]){
+      const test=new V(0,0,0);
+      for(let j=0;j<350;j++)move(test,axis==='x'?sign*.18:0,axis==='z'?sign*.18:0);
+      check(Math.abs(test[axis])<=limit-.38,"out of bounds");
+      check(!walls.some(w=>w.low===0&&test.x>w.x1&&test.x<w.x2&&test.z>w.z1&&test.z<w.z2),"walked through cover");
+    }
+    hp=60;player.copy(pickups[1].o.position);suppliesTick(.01);check(stock[1]===1&&hp===60,"collect");
+    startAid(1);fire=true;suppliesTick(.1);fire=false;check(!treatment&&stock[1]===1,"cancel");
+    startAid(1);suppliesTick(2.95);check(hp===60,"early heal");
+    suppliesTick(.06);check(hp===145&&!stock[1],"medkit");
     const pairs=spawnPairs("78340176");
     check(pairs.length>=9,"spawn count "+pairs.length);
     check(new Set(pairs.map(p=>p[0].toArray().join())).size===pairs.length,"duplicate spawns");
@@ -76,7 +90,7 @@ const html = read("shell.html")
   }
   try {
     const a = await page();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 3; i++) {
       await a.click("#matchSetup");
       await a.click("#arenas button:nth-child(" + (i + 1) + ")");
       await a.click("#applyMatch");
@@ -133,6 +147,14 @@ const html = read("shell.html")
     }
     await c.evaluate(() => checks.hit(52));
     await a.waitForFunction(() => checks.inspect().hp === 98);
+    await a.evaluate(() => checks.hit(52));
+    await c.waitForFunction(() => checks.inspect().hp === 98);
+    await c.evaluate(() => checks.collect());
+    await c.waitForFunction(
+      () => document.querySelector("#kitCount").textContent === "×1",
+    );
+    await c.keyboard.press("5");
+    await c.waitForFunction(() => checks.inspect().hp === 150);
     await a.evaluate(() => checks.hit(190));
     await wait(1);
     const [h, g] = await both(status);

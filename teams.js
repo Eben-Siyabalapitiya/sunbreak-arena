@@ -1,7 +1,7 @@
 import { Peer } from "peerjs";
 const $ = (id) => document.getElementById(id);
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const prefix = "sunbreak-duel-v3-";
+const prefix = "sunbreak-duel-v4-";
 export function teams(modal, close, start, receive, quit, selectedMap) {
   let active = null;
   function stop() {
@@ -108,7 +108,7 @@ export function teams(modal, close, start, receive, quit, selectedMap) {
         if (active !== room || !Array.isArray(m) || m.length > 18) return;
         room.last = performance.now();
         if (m[0] === "ready") {
-          if (!host) room.arenaId = [0, 1, 2, 3, 4].includes(m[1]) ? m[1] : 0;
+          if (!host) room.arenaId = [0, 1, 2].includes(m[1]) ? m[1] : 0;
           room.there = true;
           begin();
         } else if (

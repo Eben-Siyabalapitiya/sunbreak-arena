@@ -2,13 +2,13 @@
 
 [Play in your browser](https://eben-siyabalapitiya.github.io/sunbreak-arena/)
 
-A desktop arcade FPS with five arenas, solo matches against five bots and private two-player duels.
+A desktop arcade FPS with three arenas, solo matches against five bots and private two-player duels.
 
 Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish and starting item, then click **Deploy**. The game captures the mouse during play. Use a keyboard and mouse. Progress and preferences are local to this browser.
 
 ## Map and time
 
-Choose **Map & time** below the lobby title. Sol Station has stepped decks, Breakwater has warehouses and overhead cranes, and Frostline has a relay courtyard and radar labs. Sunken Court has wider perimeter routes and sandstone arches. Night Circuit has close-range market lanes. Set minutes and seconds for Relay Rush or Blitz. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The host chooses the duel map.
+Choose **Map & time** below the lobby title. Dustline has sandstone alleys and a domed market square. Frostport has long open lanes between snowy shipping containers. Blackout has connected rooftop heights and a rain-slick courtyard. Your choice is saved in this browser. Set minutes and seconds for Relay Rush or Blitz. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The host chooses the duel map.
 
 In **Armory**, click an item and then its slot. Slots 1 and 2 hold two different guns or a gun and Bastion. Slot 3 holds a knife or axe. Assign extra keys in **Settings → Weapon shortcuts**. Comet explodes on impact, damaging nearby rivals within 4.6 m with a clear line to the blast. Bastion automatically blocks frontal shots in bot matches and duels. Hold right click to widen the guard. Melee and shock orbs bypass it. Direct firearm headshots deal double damage. Duel starts rotate through separated positions behind cover. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
@@ -57,7 +57,7 @@ A single picture gives approximate depth. Face mask keeps the helmet, suit and b
 - **Blitz** gives you eight lives to score 20 knockouts.
 - **Practice** has passive opponents and no score limit. Press T to toggle running and jumping.
 
-Scan reveals opponents for 4.5 seconds. Shock orbs burst on impact. Green crosses restore 60 health. Health regenerates after four seconds without damage. Every third knockout in a streak resets ability cooldowns and grants five seconds of Overdrive.
+Scan reveals opponents for 4.5 seconds. Shock orbs burst on impact. Walk over supplies to store them, even at full health. Press 4 for a wrap (+35 HP in 1.5 seconds) or 5 for a medkit (+85 HP in 3 seconds). Firing or changing weapons cancels use and keeps the item. Carry up to four wraps and two medkits. Six supplies spawn per match and reappear at random open spots after 12–21 seconds. Every third knockout in a streak resets ability cooldowns and grants five seconds of Overdrive.
 
 | Input | Action |
 | --- | --- |
@@ -74,9 +74,11 @@ Scan reveals opponents for 4.5 seconds. Shock orbs burst on impact. Green crosse
 | Q, E | Scan, shock orb |
 | P or Escape | Pause and release mouse |
 
-Try the three yellow-edged platforms to the right of the starting lane in Practice. Jump onto each in turn for a view above the relay.
+Try the stepped ventilation units on Blackout to reach the roofs.
 
 ## Build and check
+
+Run `node previews.cjs` to render the comparison JPGs and refresh the three picker pictures before building. Run `node bench-arenas.cjs` for a 10-second firing sample per arena and `node combat-test.cjs` for navigation, items, hit detection and the two-browser duel test. The duel test requires access to PeerJS.
 
 Use Node.js and npm. Run `npm ci` then `npm run build`. Play.html contains the whole game in one file. The hosted docs/index.html loads docs/portrait-data.js on first photo fit and docs/body-data.js on first body fit. The docs directory is served by GitHub Pages from main. No server is needed locally. For local HTTP testing, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs`.
 
@@ -88,7 +90,7 @@ Run `npm test` with Chrome installed for a Playwright smoke test and ten-second 
 - **portrait.js** fits a local face, texture and blinking eyelids to Vega.
 - **runner.js** builds the competitors and solves elbow, knee and foot positions.
 - **surface.js** configures the environment, surface maps and procedural finishes.
-- **world.js** builds the five arenas and defines their collision bounds.
+- **world.js** builds the three arenas and defines their collision bounds.
 - **shell.html** and **ui.css** define the menu and HUD.
 - **build.cjs** bundles the game and embeds fonts and third-party notices.
 
@@ -97,12 +99,6 @@ Built with Three.js, Space Grotesk and Barlow Condensed. Their licenses are incl
 
 ## Art credits
 
-The bundled HDR panorama and texture maps are from [Poly Haven](https://polyhaven.com/license) under CC0. The standalone build embeds them for offline play.
-
-- [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky)
-- [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004)
-- [Asphalt 02](https://polyhaven.com/a/asphalt_02)
-
-The competitors, equipment and movement curves are original procedural designs.
+The three bundled HDR panoramas and six sets of diffuse, normal and roughness textures are [CC0 assets from Poly Haven](assets/arenas/SOURCES.md). The standalone build embeds them for offline play.
 
 Photo fitting uses [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google LLC and the [Pose Landmarker Lite model](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task) and the [Face Landmarker model](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker). See the [Apache 2.0 license](assets/MediaPipe-LICENSE). The build compresses the WebAssembly runtime, loader and [original v1 model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) for local use.

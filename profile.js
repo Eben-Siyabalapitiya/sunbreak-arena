@@ -146,7 +146,7 @@ function preferences(p) {
   out.fps = !!p.fps;
   out.crouchToggle = !!p.crouchToggle;
   // Added later, so older profiles fall back to the defaults.
-  out.arenaId = [0, 1, 2, 3, 4].includes(p.arenaId) ? p.arenaId : 0;
+  out.arenaId = [0, 1, 2].includes(p.arenaId) ? p.arenaId : 0;
   out.fullClock = p.fullClock === true;
   out.minutes =
     Number.isFinite(p.minutes) && valid(p.minutes, 0, 99.99) ? p.minutes : 10;

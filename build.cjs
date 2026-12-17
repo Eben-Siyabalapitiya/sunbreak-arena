@@ -35,12 +35,9 @@ for (let [name, font, weight, style] of [
     fs.readFileSync(path).toString("base64") +
     ') format("woff2")}';
 }
-fs.writeFileSync(
-  "Play.html",
-  read("shell.html")
+const gamePage = read("shell.html")
     .replace("/*CSS*/", () => fonts + read("ui.css"))
-    .replace("/*GAME*/", () => js.replace(/<\/script/gi, "<\\/script")),
-);
+    .replace("/*GAME*/", () => js.replace(/<\/script/gi, "<\\/script"));
 
 const credits =
   [
@@ -54,9 +51,9 @@ const credits =
   '\n"Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b), resized and recolored, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
   "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +
   read("assets/MediaPipe-LICENSE");
-fs.appendFileSync("Play.html", "\n<!--\n" + credits + "\n-->\n");
+const page = gamePage + "\n<!--\n" + credits + "\n-->\n";
 fs.mkdirSync("docs", { recursive: true });
-fs.copyFileSync("Play.html", "docs/index.html");
+fs.writeFileSync("docs/index.html", page);
 
 const pack = (p) =>
   require("node:zlib")
@@ -77,7 +74,7 @@ const pose =
 fs.writeFileSync("docs/body-data.js", pose);
 fs.writeFileSync(
   "Play.html",
-  read("Play.html").replace(
+  page.replace(
     "<script>",
     () => "<script>" + data + pose + "</script><script>",
   ),

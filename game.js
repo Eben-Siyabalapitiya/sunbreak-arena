@@ -1,10 +1,9 @@
+import { aid, supplyMeshes, casings } from "./supplies";
 import { icon, classes, slots, bindings, letters, melee } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
 import map2 from "./assets/map2.jpg";
-import map3 from "./assets/map3.jpg";
-import map4 from "./assets/map4.jpg";
-const cards = [map0, map1, map2, map3, map4];
+const cards = [map0, map1, map2];
 import { profiles } from "./profile";
 import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
@@ -39,7 +38,7 @@ import {
   red,
   ink,
 } from "./art";
-import { arenas, arena, light, blob, rotors, walls, zones } from "./world";
+import { arenas, arena, light, blob, plans, walls, zones } from "./world";
 const $ = (id) => document.getElementById(id),
   cv = $("world"),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -81,7 +80,7 @@ if (!opt.version3) {
 }
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
-if (![0, 1, 2, 3, 4].includes(opt.arenaId)) opt.arenaId = 0;
+if (![0, 1, 2].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -116,28 +115,35 @@ try {
 }
 renderer.autoClear = false;
 renderer.shadowMap.type = T.PCFShadowMap;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.autoUpdate = true;
 const map = new T.Scene(),
   front = new T.Scene(),
   lobby = new T.Scene(),
   cam = new T.PerspectiveCamera(65, 1, 0.045, 300),
   fp = new T.PerspectiveCamera(58, 1, 0.015, 6),
   portrait = new T.PerspectiveCamera(33, 1, 0.01, 10);
-environment(renderer, map, front, lobby);
+
 const stages = [];
 let current, limit;
 function loadStage(id) {
   if (current) map.remove(current.root);
   if (!stages[id]) {
-    walls.length = rotors.length = 0;
+    walls.length = 0;
     const root = new T.Group();
     arena(root, id);
-    stages[id] = { root, id, obstacles: [...walls], fans: [...rotors] };
+    stages[id] = {
+      root,
+      id,
+      obstacles: [...walls],
+      plan: plans[id],
+      sun: root.children.find((c) => c.isDirectionalLight),
+    };
   }
   current = stages[id];
-  limit = id === 3 ? 28 : 21;
+  limit = current.plan.radius;
+  environment(renderer, map, front, lobby, id);
   walls.splice(0, walls.length, ...current.obstacles);
-  rotors.splice(0, rotors.length, ...current.fans);
+  zones.splice(0, zones.length, ...current.plan.sites);
   map.add(current.root);
   map.fog = current.root.fog;
   renderer.shadowMap.needsUpdate = true;
@@ -176,14 +182,16 @@ const incoming = new T.Quaternion(),
   skyAngle = new T.Quaternion().setFromAxisAngle(new V(0, 1, 0), 0.58);
 let daylight = 1;
 function lightHands(dt) {
+  sunDir.copy(current.sun.position).normalize();
+  viewSun.color.copy(current.sun.color);
   incoming.copy(cam.quaternion).invert();
   viewSun.position.copy(sunDir).applyQuaternion(incoming);
   daylight +=
     ((trace(eye, sunDir, 14) < 14 ? 0 : 1) - daylight) *
     (1 - Math.exp(-dt * 16));
-  viewSun.intensity = 0.17 + 3.46 * daylight;
+  viewSun.intensity = 0.17 + current.sun.intensity * daylight;
   bounce.position.set(-1, 1, 2);
-  bounce.intensity = 0.93 + daylight * 0.38;
+  bounce.intensity = (current.id === 2 ? 0.45 : 0.93) + daylight * 0.38;
   front.environmentIntensity = 0.52 + 0.32 * daylight;
   front.environmentRotation.setFromQuaternion(incoming.multiply(skyAngle));
 }
@@ -257,6 +265,7 @@ function paint() {
   legsRig.body.traverse((part) => {
     if (part.isMesh) part.material = shadowOnly;
   });
+  legsRig.root.traverse((part) => (part.castShadow = false));
   legsRig.root.visible = false;
   legsRig.local = true;
   hero = pilot(
@@ -369,14 +378,12 @@ $("matchSetup").onclick = () => {
     $("mapTitle").textContent = arenas[i];
     $("mapDesc").textContent =
       [
-        "Split lanes · high decks",
-        "Warehouses · open gantries",
-        "Relay labs · tight corners",
-        "Sandstone arches · outer flanks",
-        "Lantern market · rooftop steps",
+        "Market alleys · midday",
+        "Freight lanes · blue hour",
+        "Stepped roofs · midnight rain",
       ][i] +
       "   /   " +
-      (i === 3 ? "56 × 56" : "42 × 42") +
+      (plans[i].radius * 2 + " × " + plans[i].radius * 2) +
       " m";
   }
   view(choice);
@@ -548,7 +555,7 @@ $("help").onclick = () =>
           ([n, v]) => '<div class="line">' + n + "<kbd>" + v + "</kbd></div>",
         )
         .join("") +
-      "<p>Aim and fire together to shoot while zoomed. Green crosses restore 60 HP. Every third knockout in a streak resets abilities and grants 5 seconds of faster fire.</p>",
+      "<p>Aim and fire together to shoot while zoomed. Walk over supplies to collect them. Press 4 for a wrap (+35 HP in 1.5s) or 5 for a medkit (+85 HP in 3s). Firing cancels healing without spending the item. Every third knockout in a streak resets abilities and grants 5 seconds of faster fire.</p>",
   );
 $("full").onclick = () =>
   document.fullscreenElement
@@ -704,8 +711,8 @@ $("gear").onclick = () => {
   inspect();
 };
 function drawLobby(lobbyStep) {
-  cam.position.set(-6, 6.06, 3);
-  cam.rotation.set(0.102, 0.22 + 0.04 * Math.sin(clock * 0.14), 0, "YXZ");
+  cam.position.set(0, 3.4, 16);
+  cam.rotation.set(0.14, 0.04 + 0.04 * Math.sin(clock * 0.14), 0, "YXZ");
   cam.fov = 53;
   cam.updateProjectionMatrix();
   renderer.clear();
@@ -893,6 +900,7 @@ function move(p, x, z, r = 0.39) {
     for (let w of walls)
       if (
         p.y < w.h - 0.01 &&
+        p.y + 1.78 > w.low &&
         p.x > w.x1 - r &&
         p.x < w.x2 + r &&
         p.z > w.z1 - r &&
@@ -910,7 +918,7 @@ function trace(p, d, max = 70) {
     let start = Math.max(
       ((a > 0 ? w.x1 : w.x2) - p.x) * a,
       ((c > 0 ? w.z1 : w.z2) - p.z) * c,
-      ((b > 0 ? 0 : w.h) - p.y) * b,
+      ((b > 0 ? w.low : w.h) - p.y) * b,
       0,
     );
     if (
@@ -919,7 +927,7 @@ function trace(p, d, max = 70) {
         Math.min(
           ((a > 0 ? w.x2 : w.x1) - p.x) * a,
           ((c > 0 ? w.z2 : w.z1) - p.z) * c,
-          ((b > 0 ? w.h : 0) - p.y) * b,
+          ((b > 0 ? w.h : w.low) - p.y) * b,
         )
     )
       max = start;
@@ -936,6 +944,7 @@ const N = 57,
     Math.max(Math.abs(p.x), Math.abs(p.z)) < limit &&
     !walls.some(
       (w) =>
+        w.low < 1.8 &&
         p.x > w.x1 - 0.46 &&
         p.x < w.x2 + 0.46 &&
         p.z > w.z1 - 0.46 &&
@@ -943,8 +952,19 @@ const N = 57,
     ),
   walk = grid.map(walkable);
 function flow(p) {
-  let first = cell(p),
-    q = [first],
+  let first = cell(p);
+  if (!walk[first]) {
+    let best = Infinity;
+    for (let n = 0; n < grid.length; n++)
+      if (walk[n]) {
+        let d = grid[n].distanceToSquared(p);
+        if (d < best) {
+          best = d;
+          first = n;
+        }
+      }
+  }
+  let q = [first],
     next = new Int16Array(grid.length).fill(-1);
   next[first] = first;
   for (let j = 0; j < q.length; j++)
@@ -965,17 +985,7 @@ const player = new V(),
   eye = cam.position,
   dir = new V(),
   keys = new Set(),
-  enemies = [],
-  spawns = [
-    [0, -17],
-    [-12, -15],
-    [12, -14],
-    [-18, 8],
-    [18, -7],
-    [12, 17],
-    [-11, 15],
-    [0, 17],
-  ];
+  enemies = [];
 let yaw,
   pitch,
   ads,
@@ -992,7 +1002,6 @@ let yaw,
   hp,
   inv,
   hurt,
-  regen,
   dead,
   walkTime,
   ground,
@@ -1038,6 +1047,7 @@ const enemyColors = [0xb9533a, 0xb46f43, 0x9f433d, 0xad5d4c, 0xb95944],
   names = ["Flint", "Nova", "Lynx", "Echo", "Vex"];
 for (let j = 0; j < 5; j++) {
   let o = pilot(map, ["", enemyColors[j], 0x715e43, 0xff9734], false, j % 4);
+  o.root.traverse((part) => (part.castShadow = false));
   let shadow = blob(map, 0, 0, 1.85, 1.39);
   let marker = group(o.root, 0, 1.936, 0);
   box(marker, lit(0xf05647), 0, 0, 0, 0.1, 0.1, 0.027).rotation.z = PI / 4;
@@ -1059,14 +1069,8 @@ for (let j = 0; j < 5; j++) {
 }
 function spawn(e, first = false) {
   let pair = first
-    ? [
-        [0, 0],
-        [-4, -4],
-        [7, 1],
-        [12, 13],
-        [-13, 8],
-      ][e.j]
-    : spawns
+    ? current.plan.bots[e.j]
+    : current.plan.bots
         .filter(([x, z]) => dist(player, { x, z }) > 11)
         .sort(() => rand() - 0.5)[0];
   if (opt.mode === 2)
@@ -1090,6 +1094,9 @@ function spawn(e, first = false) {
     });
     e.p.copy(closest);
   }
+  e.checkpoint = e.p.clone();
+  e.checkTime = 0;
+  e.recover = 0;
   e.hp = 100;
   e.vx = e.vz = e.vy = e.landing = 0;
   e.nextJump = elapsed + 1.2 + e.j * 0.875;
@@ -1104,19 +1111,132 @@ function spawn(e, first = false) {
   e.scan.hidden = true;
   e.root.rotation.y = 0;
 }
-const pickups = [
-  [-7, -2],
-  [7, 2],
-  [-11, 13.5],
-  [11, -13.5],
-].map(([x, z]) => {
-  let o = group(map, x, 1, z);
-  let r = ring(o, lit(0x2dfcba), 0, 0, 0, 0.377, 0.023);
-  box(o, lit(white), 0, 0, 0, 0.39, 0.123, 0.1);
-  box(o, lit(white), 0, 0, 0, 0.123, 0.39, 0.1);
-  blob(map, x, z, 1.33, 1.33);
-  return { o, r, wait: 0 };
-});
+const pickups = supplyMeshes(map),
+  shells = casings(map, walls);
+let stock = [0, 0],
+  remoteStock = [0, 0],
+  treatment = null;
+function placeSupply(index, spot) {
+  const item = pickups[index];
+  item.spot = spot;
+  item.o.visible = spot >= 0;
+  if (spot >= 0) {
+    const [x, z] = current.plan.spots[spot];
+    item.o.position.set(x, 0.43, z);
+  }
+}
+function scatter() {
+  stock = [0, 0];
+  remoteStock = [0, 0];
+  treatment = null;
+  shells.reset();
+  let seed = duel ? Number(duel.code) + duel.round : Math.floor(rand() * 1e8);
+  const choices = current.plan.spots.map((_, i) => i);
+  pickups.forEach((item, i) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    placeSupply(
+      i,
+      choices.splice(Math.floor((seed / 4294967296) * choices.length), 1)[0],
+    );
+    item.wait = 0;
+  });
+}
+function startAid(type) {
+  if (dead || duel?.freeze || reload || fire || treatment || state !== "play")
+    return;
+  if (!stock[type] || hp >= 150) {
+    feed(!stock[type] ? "Collect a " + aid[type].name : "Health full");
+    return;
+  }
+  zoom = false;
+  treatment = { type, time: aid[type].seconds };
+  sound("cloth");
+}
+function applyAid(type, guest = false) {
+  const bag = guest ? remoteStock : stock;
+  if (!bag[type]) return;
+  const target = guest ? enemies[0] : null;
+  const life = guest ? target.hp : hp;
+  if (life <= 0 || life >= 150) return;
+  bag[type]--;
+  const next = Math.min(150, life + aid[type].value);
+  if (guest) target.hp = next;
+  else {
+    hp = next;
+    healed = 1.3;
+    sound("orb");
+  }
+  if (duel?.host) duel.send(["aid", duel.round, +guest, type, next]);
+}
+function suppliesTick(dt) {
+  if (treatment) {
+    if (fire || dead || reload) treatment = null;
+    else if ((treatment.time -= dt) <= 0) {
+      const type = treatment.type;
+      treatment = null;
+      if (duel && !duel.host) duel.send(["use", duel.round, type]);
+      else applyAid(type);
+    }
+  }
+  pickups.forEach(({ o, type, spot }, i) => {
+    const item = pickups[i];
+    if (spot < 0) {
+      if ((!duel || duel.host) && (item.wait -= dt) <= 0) {
+        const free = current.plan.spots
+          .map((_, j) => j)
+          .filter((j) => !pickups.some((p) => p.spot === j));
+        const next = free[Math.floor(rand() * free.length)];
+        placeSupply(i, next);
+        duel?.send(["drop", duel.round, i, next]);
+      }
+      return;
+    }
+    o.rotation.y = elapsed * 0.84 + i;
+    o.position.y = 0.43 + 0.045 * Math.cos(elapsed * 3 + i);
+    if (duel && (!duel.host || duel.freeze)) return;
+    const close = (p) => p.distanceToSquared(o.position) < 1.75;
+    const mine = !dead && stock[type] < aid[type].max && close(player);
+    const theirs =
+      !mine && duel && remoteStock[type] < aid[type].max && close(duel.dest);
+    if (!mine && !theirs) return;
+    (mine ? stock : remoteStock)[type]++;
+    if (mine) {
+      sound("snap");
+      feed("+1 " + aid[type].name + "  ·  " + (4 + type));
+    }
+    placeSupply(i, -1);
+    item.wait = 12 + rand() * 9;
+    duel?.send(["take", duel.round, i, +!!theirs]);
+  });
+}
+function supplyPacket(m) {
+  const [, round, i, j, value] = m;
+  if (duel.host) {
+    if (m[0] === "use" && aid[i]) applyAid(i, true);
+    return;
+  }
+  if (m[0] === "take" && pickups[i]?.spot >= 0) {
+    placeSupply(i, -1);
+    if (j) {
+      const k = pickups[i].type;
+      stock[k]++;
+      feed("+1 " + aid[k].name);
+      sound("snap");
+    }
+  }
+  if (m[0] === "drop" && pickups[i] && current.plan.spots[j]) placeSupply(i, j);
+  if (m[0] === "aid" && aid[j] && value > 0 && value <= 150) {
+    if (i) {
+      hp = value;
+      stock[j] = Math.max(0, stock[j] - 1);
+      healed = 1.3;
+      sound("orb");
+    } else {
+      enemies[0].hp = value;
+      enemies[0].bar.scale.x = value / 150;
+    }
+  }
+}
 let fx = [],
   orbs = [],
   boost = 0,
@@ -1417,6 +1537,7 @@ function damage(e, value, crit, source) {
 }
 function change(j) {
   if (!opt.slots.includes(j) || !kit[j] || j === gunId) return;
+  treatment = null;
   gunId = j;
   swap = 0.27;
   reload = 0;
@@ -1425,7 +1546,12 @@ function change(j) {
   kick = 0;
 }
 function charge(manual = false) {
-  if (!reload && !isBlade(gunId) && (manual || ammo[gunId] < kit[gunId][2])) {
+  if (
+    !treatment &&
+    !reload &&
+    !isBlade(gunId) &&
+    (manual || ammo[gunId] < kit[gunId][2])
+  ) {
     reload = kit[gunId][5];
     sound("reload");
   }
@@ -1461,6 +1587,7 @@ function pickTarget(origin, d, limit, melee = false) {
   }
   return best;
 }
+const detailRay = new T.Raycaster();
 function shoot() {
   const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
     slash = isBlade(gunId);
@@ -1468,6 +1595,7 @@ function shoot() {
     charge();
     return;
   }
+  if (cap && gunId !== 4) shells.toss(cam, ads);
   if (cap) ammo[gunId]--;
   cd += delay * (boost > 0 ? 0.73 : 1);
   kick = 1;
@@ -1502,6 +1630,14 @@ function shoot() {
     let near = trace(eye, d, slash ? 2.88 : 62),
       target = null,
       critical = false;
+    // Resolve openings and exposed rooftop details against the merged triangles.
+    detailRay.set(eye, d);
+    detailRay.far = near;
+    const detail = detailRay.intersectObject(
+      current.root.userData.details,
+      true,
+    )[0];
+    if (detail) near = detail.distance;
     const contact = pickTarget(eye, d, near, slash);
     if (contact) {
       near = contact.distance;
@@ -1565,7 +1701,7 @@ function hostile(e, to, distance) {
     return;
   }
   hp -= [8, 11, 15][opt.skill];
-  regen = 4;
+
   hurt = 0.42;
   lastHit = Math.atan2(-to.x, -to.z) + yaw;
   sound("hurt");
@@ -1610,6 +1746,13 @@ function bots(dt) {
       dx = 0,
       dz = 0;
     if (opt.mode !== 2) {
+      e.checkTime += dt;
+      e.recover -= dt;
+      if (e.checkTime > 0.8) {
+        if (dist(e.checkpoint, p) < 0.35) e.recover = 0.96;
+        e.checkTime = 0;
+        e.checkpoint.copy(p);
+      }
       let defend = opt.mode === 0 && e.j % 2 === 0,
         heading = defend ? zonePaths[zoneIndex] : path;
       if (canSee && range < 18 && e.cool <= 0) {
@@ -1625,9 +1768,32 @@ function bots(dt) {
         dx = v.z * strafe + v.x * advance;
         dz = -v.x * strafe + v.z * advance;
       } else {
-        let next = heading[cell(p)],
-          dest = grid[next] || player;
-        if (!defend && canSee) dest = player;
+        let index = cell(p);
+        if (heading[index] < 0) {
+          let best = Infinity;
+          for (const delta of [1, -1, N, -N, N + 1, N - 1, -N + 1, -N - 1]) {
+            const n = cell(p) + delta;
+            if (heading[n] >= 0 && dist(grid[n], p) < best) {
+              best = dist(grid[n], p);
+              index = n;
+            }
+          }
+        }
+        let dest = grid[heading[index]] || grid[index] || player;
+        const center = grid[index];
+        if (e.recover > 0 && center && dist(center, p) > 0.26) dest = center;
+        if (
+          !defend &&
+          canSee &&
+          e.recover <= 0 &&
+          trace(
+            new V(p.x, 0.25, p.z),
+            new V(player.x - p.x, 0, player.z - p.z).normalize(),
+            range,
+          ) >=
+            range - 0.01
+        )
+          dest = player;
         let speed =
           [2.52, 3.49, 4.47][opt.skill] / Math.max(0.3, dist(dest, p));
         dx = (dest.x - p.x) * speed;
@@ -1650,7 +1816,10 @@ function bots(dt) {
     const follow = 1 - Math.exp(-dt * 10);
     e.vx = mix(e.vx, dx, follow);
     e.vz = mix(e.vz, dz, follow);
+    const elevation = p.y;
+    p.y = 0;
     move(p, e.vx * dt, e.vz * dt, 0.383);
+    p.y = elevation;
     dx = (p.x - oldX) / dt;
     dz = (p.z - oldZ) / dt;
     if (
@@ -1723,7 +1892,7 @@ function respawn() {
   low = false;
   crouch = 0;
   sprint = air = impact = lean = vertical = dashing = pace = inspectTime = 0;
-  player.set(0, 0, 16.4);
+  player.set(current.plan.start[0], 0, current.plan.start[1]);
   vel.set(0, 0, 0);
   yaw =
     pitch =
@@ -1734,7 +1903,6 @@ function respawn() {
     cd =
     dead =
     hurt =
-    regen =
     dash =
     dashTime =
     scan =
@@ -1766,32 +1934,18 @@ function step(dt) {
   popupStep(dt);
   boost -= dt;
   healed -= dt;
-  for (let item of pickups) {
-    item.wait -= dt;
-    let o = item.o;
-    o.visible = !duel && item.wait <= 0;
-    o.rotation.y = elapsed * 1.81;
-    o.position.y = 0.98 + 0.102 * Math.cos(elapsed * 3);
-    if (o.visible && hp > 0 && hp < 150 && dist(player, o.position) < 1.19) {
-      hp = Math.min(150, hp + 60);
-      item.wait = 14;
-      healed = 1;
-      o.visible = false;
-      sound("kill");
-      burst(o.position, 0x41ffde, 9);
-    }
-  }
+  suppliesTick(dt);
   if (dead > 0) {
     dead -= dt;
     if (dead <= 0) respawn();
   }
   inv -= dt;
-  regen -= dt;
+
   hurt = Math.max(0, hurt - dt);
   toast -= dt;
   hitTime -= dt;
   blockTime -= dt;
-  if (!duel && regen <= 0 && hp > 0) hp = Math.min(150, hp + 28 * dt);
+
   dash -= dt;
   dashTime -= dt;
   scan -= dt;
@@ -1834,6 +1988,7 @@ function step(dt) {
     1 - Math.exp(-dt * 15),
   );
   const fast =
+    !treatment &&
     crouch < 0.12 &&
     (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
     z < 0 &&
@@ -1861,17 +2016,24 @@ function step(dt) {
   }
   if (!dead) {
     move(player, vel.x * dt, vel.z * dt);
-    let floor = 0;
+    let floor = 0,
+      ceiling = Infinity;
     for (let w of walls)
       if (
         player.x > w.x1 - 0.39 &&
         player.x < w.x2 + 0.39 &&
         player.z > w.z1 - 0.39 &&
         player.z < w.z2 + 0.39
-      )
-        floor = Math.max(floor, w.h);
+      ) {
+        if (w.low > player.y) ceiling = Math.min(ceiling, w.low - 1.78);
+        else floor = Math.max(floor, w.h);
+      }
     vel.y -= 22 * dt;
     player.y += vel.y * dt;
+    if (player.y > ceiling) {
+      player.y = ceiling;
+      vel.y = Math.min(0, vel.y);
+    }
     if (!ground && player.y <= floor && vel.y < -1.5) {
       impact = Math.min(1.25, -vel.y / 8);
       sound("land");
@@ -1975,6 +2137,17 @@ function hud() {
     s = String(s);
     if ($(id).textContent !== s) $(id).textContent = s;
   };
+  $text("wrapCount", "×" + stock[0]);
+  $text("kitCount", "×" + stock[1]);
+  $("treat").hidden = !treatment;
+  if (treatment) {
+    $text(
+      "healingText",
+      aid[treatment.type].name + "  ·  " + treatment.time.toFixed(1) + "s",
+    );
+    $("healingFill").style.transform =
+      "scaleX(" + (1 - treatment.time / aid[treatment.type].seconds) + ")";
+  }
   $text("ally", Math.floor(score));
   $text("rival", Math.floor(enemyScore));
   $text(
@@ -2144,20 +2317,30 @@ function hud() {
   ctx.fillStyle = "#071a2d";
   ctx.fillRect(0, 0, 336, 336);
   ctx.translate(168, 168);
-  ctx.scale(8.6, 8.6);
+  ctx.scale(114 / limit, 114 / limit);
   ctx.rotate(yaw);
-  ctx.translate(-player.x, -player.z);
+
   ctx.strokeStyle = "#95cbef";
   ctx.lineWidth = 0.16;
   ctx.strokeRect(-limit, -limit, limit * 2, limit * 2);
-  ctx.fillStyle = "#45617b";
-  for (let w of walls) ctx.fillRect(w.x1, w.z1, w.w, w.d);
+  ctx.fillStyle = current.plan.tone;
+  for (let w of walls) if (!w.low) ctx.fillRect(w.x1, w.z1, w.w, w.d);
   function dot(p, r, c) {
     ctx.beginPath();
     ctx.arc(p.x, p.z, r, 0, PI * 2);
     ctx.fillStyle = c;
     ctx.fill();
   }
+  if (!opt.mode && !duel)
+    zones.forEach(([x, z], i) => {
+      ctx.save();
+      ctx.translate(x, z);
+      ctx.rotate(-yaw);
+      ctx.fillStyle = i === zoneIndex ? "#fff4bc" : "#e3eced";
+      ctx.font = "bold 3px Arial";
+      ctx.fillText("ABC"[i], -1, 1);
+      ctx.restore();
+    });
   for (let { o } of pickups) if (o.visible) dot(o.position, 0.38, "#77ffce");
   if (!duel && !opt.mode) dot(zone.position, 3, "#d9ff426e");
   for (let e of enemies) {
@@ -2186,8 +2369,8 @@ $("powers").innerHTML = ["Dash", "Scan", "Shock orb"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
 function drawMatch(dt = 1 / 60) {
+  shells.advance(dt);
   lightHands(dt);
-  renderer.shadowMap.needsUpdate = true;
   renderer.clear();
   renderer.render(map, cam);
   let m = equip[gunId],
@@ -2218,6 +2401,7 @@ function drawMatch(dt = 1 / 60) {
       0.39,
     ),
   });
+  if (treatment) m.position.y -= 0.44;
   const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
   m.position.x += downView * 0.237;
   m.position.y -= downView * (blade ? 0.16 : 0.235);
@@ -2294,8 +2478,8 @@ function showGuard(level) {
 // Only use separated, reachable pairs behind cover.
 function spawnPairs(code) {
   const pairs = [];
-  for (let x = 3 - limit; x <= limit - 3; x += 3)
-    for (let z = 9; z <= limit - 3; z += 3) {
+  for (let x = 2 - limit; x <= limit - 2; x += 2)
+    for (let z = 9; z <= limit - 2; z += 2) {
       const a = new V(x, 0, z),
         b = new V(-x, 0, -z);
       if (
@@ -2355,6 +2539,7 @@ const stopTeam = teams(
 function roundStart() {
   const e = enemies[0];
   respawn();
+  scatter();
   duel.spawns ??= spawnPairs(duel.code);
   const pair = duel.spawns[duel.round % duel.spawns.length];
   const rival = pair[+duel.host];
@@ -2456,6 +2641,7 @@ function adjudicate(value, remote, bullet, crit) {
 function receiveDuel(m) {
   if (!duel || m[1] !== duel.round || state === "end") return;
   const e = enemies[0];
+  supplyPacket(m);
   if (
     m[0] === "blast" &&
     m.length === 5 &&
@@ -2562,7 +2748,7 @@ function start() {
     routeTimer =
       0;
   $("feed").innerHTML = "";
-  for (let item of pickups) item.wait = 0;
+  if (!duel) scatter();
   for (let f of fx) {
     map.remove(f.m);
     if (!f.projectile) beamPool.push(f.m);
@@ -2597,6 +2783,7 @@ function leave() {
   renderer.shadowMap.needsUpdate = true;
   $("hud").hidden = $("dialog").hidden = true;
   $("home").hidden = false;
+  shells.reset();
   for (let e of enemies) e.root.visible = e.shadow.visible = false;
   zone.visible = false;
   for (let item of pickups) item.o.visible = false;
@@ -2753,7 +2940,7 @@ window.onkeydown = (e) => {
     sound("cloth");
   }
   if ((k === "KeyC" || k.startsWith("Control")) && opt.crouchToggle) low = !low;
-  if (k === "KeyF" && dash <= 0) {
+  if (k === "KeyF" && !treatment && dash <= 0) {
     let x = +keys.has("KeyD") - keys.has("KeyA"),
       z = +keys.has("KeyS") - keys.has("KeyW");
     let v = new V(x, 0, x || z ? z : -1)
@@ -2765,12 +2952,13 @@ window.onkeydown = (e) => {
     dash = 3.3;
     sound("dash");
   }
+  if (k === "Digit4" || k === "Digit5") startAid(k === "Digit4" ? 0 : 1);
   if (k === "KeyQ" && scan <= 0) {
     scan = 12;
     sight = 4.5;
     sound("ui");
   }
-  if (k === "KeyE" && !duel?.freeze) launch();
+  if (k === "KeyE" && !treatment && !duel?.freeze) launch();
   if (!duel && k === "KeyT" && opt.mode === 2) {
     drills = !drills;
     feed(drills ? "Runners moving" : "Runners stationary");
@@ -2974,7 +3162,7 @@ function loop(now) {
   let dt = clamp((now - last) / 1000, 0.00001, 0.08);
   last = now;
   clock += dt;
-  for (let rotor of rotors) rotor.rotation.z += dt * 0.293;
+  current.root.userData.advance?.(dt);
   if (state === "home") drawLobby(dt);
   else if (state === "play" || (duel && state === "pause")) {
     for (

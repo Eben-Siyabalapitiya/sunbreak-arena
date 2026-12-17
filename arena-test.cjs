@@ -37,18 +37,18 @@ const { chromium } = require("playwright"),
     await click("#back");
     await p.reload();
     await p.waitForSelector("#boot", { state: "hidden" });
-    for (const i of [4, 3, 0, 1, 2]) {
+    for (const i of [2, 1, 0]) {
       await click("#matchSetup");
       await click("#arenas button:nth-child(" + (i + 1) + ")");
       await p.fill("#mm", "0");
-      await p.fill("#ss", i === 4 ? "12" : "2");
+      await p.fill("#ss", i === 2 ? "12" : "2");
       await p.check("#fullClock");
-      if (i === 4) await shot("newMap");
+      if (i === 2) await shot("newMap");
       await click("#applyMatch");
       console.log(await p.textContent("#matchSetup"));
       await click("#start");
       await p.waitForSelector("#hud");
-      if (i === 4) {
+      if (i === 2) {
         const held = (k) =>
           p.waitForFunction(
             (k) =>
@@ -85,12 +85,12 @@ const { chromium } = require("playwright"),
         await p.waitForTimeout(200);
         await p.mouse.up();
       }
-      if (i === 3) await shot("newCourt");
+      if (i === 0) await shot("newCourt");
       await p.waitForSelector("#replay", { timeout: 45000 });
       await click("#back");
     }
     assert.deepEqual(errors, []);
-    console.log("Five maps, loadout, custom key, sprint and launcher passed");
+    console.log("Three maps, loadout, custom key, sprint and launcher passed");
   } finally {
     await b.close();
   }

@@ -1,14 +1,14 @@
 const fs = require("fs"),
   { chromium } = require("playwright");
 const extra = `
-window.captureArena=(i)=>{
-loadStage(i);
+window.captureArena=async(i,big=false)=>{
+prepareArena(i);
+await new Promise(resolve=>setTimeout(resolve,900));
+console.log(arenas[i],spawnPairs("12345678").length,JSON.stringify([...current.plan.spots,...current.plan.bots,...zones,current.plan.start].filter(([x,z])=>!walkable({x,z})||zonePaths[0][cell({x,z})]<0)));
 for(const e of enemies)e.root.visible=e.shadow.visible=false;
 zone.visible=false;
-const c=new T.PerspectiveCamera(62,2,.1,200);
-const [x,y,z,dx,dy,dz]=[[1,5.4,15,0,3,-3],[-3,4.8,17,2,4,-6],[1,5.4,16,6,4,-3],[0,5.6,19,8,3,-7],[0,3.8,17,-2,3.8,-5]][i];
-c.position.set(x,y,z);c.lookAt(dx,dy,dz);renderer.setPixelRatio(1);renderer.setSize(840,420,false);
-renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(map,c);return cv.toDataURL("image/jpeg",0.88).split(",")[1];
+const c=new T.PerspectiveCamera(63,big?16/9:2,.1,230);c.position.set(0,2.8,16);c.lookAt(0,6.6,-8);renderer.setPixelRatio(1);renderer.setSize(big?1600:960,big?900:480,false);
+renderer.shadowMap.needsUpdate=true;renderer.clear();renderer.render(map,c);return cv.toDataURL("image/jpeg",0.94).split(",")[1];
 }`;
 const read = (p) => fs.readFileSync(p, "utf8");
 const bundle = require("esbuild").buildSync({
@@ -29,17 +29,30 @@ const html = read("shell.html")
   });
   try {
     const p = await b.newPage();
+    p.on("console", (m) => {
+      if (m.type() === "log" || m.type() === "error")
+        console.log(m.text().slice(0, 200));
+    });
     p.on("pageerror", (e) => console.log(e.message));
     await p.route("http://127.0.0.1:4173/", (r) =>
       r.fulfill({ body: html, contentType: "text/html" }),
     );
     await p.goto("http://127.0.0.1:4173/");
     await p.waitForSelector("#boot", { state: "hidden" });
-    for (let i = 0; i < 5; i++)
+    for (let i = 0; i < 3; i++) {
       fs.writeFileSync(
         "assets/map" + i + ".jpg",
         Buffer.from(await p.evaluate((i) => captureArena(i), i), "base64"),
       );
+      fs.mkdirSync("comparison", { recursive: true });
+      fs.writeFileSync(
+        "comparison/" + ["Dustline", "Frostport", "Blackout"][i] + ".jpg",
+        Buffer.from(
+          await p.evaluate((i) => captureArena(i, true), i),
+          "base64",
+        ),
+      );
+    }
   } finally {
     await b.close();
   }

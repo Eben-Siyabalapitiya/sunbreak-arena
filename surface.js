@@ -1,11 +1,26 @@
 import * as T from "three";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
-import sky from "./assets/kloofendal_48d_partly_cloudy_puresky_2k.hdr";
-import concrete from "./assets/concrete_wall_004_diff_1k.jpg";
-import concreteNormal from "./assets/concrete_wall_004_nor_gl_1k.jpg";
-import pavement from "./assets/asphalt_02_diff_1k.jpg";
-import pavementNormal from "./assets/asphalt_02_nor_gl_1k.jpg";
-
+import diff0 from "./assets/arenas/sand_02_diff_1k.jpg";
+import nor_gl0 from "./assets/arenas/sand_02_nor_gl_1k.jpg";
+import rough0 from "./assets/arenas/sand_02_rough_1k.jpg";
+import diff1 from "./assets/arenas/large_sandstone_blocks_diff_1k.jpg";
+import nor_gl1 from "./assets/arenas/large_sandstone_blocks_nor_gl_1k.jpg";
+import rough1 from "./assets/arenas/large_sandstone_blocks_rough_1k.jpg";
+import diff2 from "./assets/arenas/snow_02_diff_1k.jpg";
+import nor_gl2 from "./assets/arenas/snow_02_nor_gl_1k.jpg";
+import rough2 from "./assets/arenas/snow_02_rough_1k.jpg";
+import diff3 from "./assets/arenas/metal_plate_02_diff_1k.jpg";
+import nor_gl3 from "./assets/arenas/metal_plate_02_nor_gl_1k.jpg";
+import rough3 from "./assets/arenas/metal_plate_02_rough_1k.jpg";
+import diff4 from "./assets/arenas/concrete_floor_02_diff_1k.jpg";
+import nor_gl4 from "./assets/arenas/concrete_floor_02_nor_gl_1k.jpg";
+import rough4 from "./assets/arenas/concrete_floor_02_rough_1k.jpg";
+import diff5 from "./assets/arenas/grey_plaster_diff_1k.jpg";
+import nor_gl5 from "./assets/arenas/grey_plaster_nor_gl_1k.jpg";
+import rough5 from "./assets/arenas/grey_plaster_rough_1k.jpg";
+import dome0 from "./assets/arenas/hausdorf_clear_sky_1k.hdr";
+import dome1 from "./assets/arenas/qwantani_dusk_2_puresky_1k.hdr";
+import dome2 from "./assets/arenas/rooftop_night_1k.hdr";
 const loader = new T.TextureLoader();
 function tiled(src, scale = 1) {
   const tex = loader.load(src);
@@ -27,42 +42,53 @@ function finish(diff, nor, scale, strength, roughness, metalness, gain) {
   m.color.setScalar(gain);
   return m;
 }
-export const slab = finish(
-    concrete,
-    concreteNormal,
-    0.26,
-    1.1,
-    0.85,
-    0.06,
-    1.58,
-  ),
-  road = finish(pavement, pavementNormal, 0.22, 0.9, 0.76, 0.08, 1.15),
-  metal = brushed(),
+export const metal = brushed(),
   cloth = weave();
-export function environment(renderer, map, front, lobby) {
-  const { data, width, height } = new HDRLoader().parse(sky.buffer);
-  const hdri = new T.DataTexture(
-    data,
-    width,
-    height,
-    T.RGBAFormat,
-    T.HalfFloatType,
-  );
-  hdri.mapping = T.EquirectangularReflectionMapping;
-  hdri.flipY = true;
-  hdri.minFilter = hdri.magFilter = T.LinearFilter;
-  hdri.needsUpdate = true;
+const textures = [
+  [diff0, nor_gl0, rough0],
+  [diff1, nor_gl1, rough1],
+  [diff2, nor_gl2, rough2],
+  [diff3, nor_gl3, rough3],
+  [diff4, nor_gl4, rough4],
+  [diff5, nor_gl5, rough5],
+];
+export function surface(i, scale, strength, roughness, metalness, gain) {
+  const [color, norm, rough] = textures[i],
+    m = finish(color, norm, scale, strength, roughness, metalness, gain);
+  m.roughnessMap = tiled(rough, scale);
+  return m;
+}
+const skies = [];
+export function environment(renderer, map, front, lobby, id) {
+  if (!skies[id]) {
+    const { data, width, height } = new HDRLoader().parse(
+      [dome0, dome1, dome2][id].buffer,
+    );
+    const hdri = new T.DataTexture(
+      data,
+      width,
+      height,
+      T.RGBAFormat,
+      T.HalfFloatType,
+    );
+    hdri.mapping = T.EquirectangularReflectionMapping;
+    hdri.flipY = true;
+    hdri.minFilter = hdri.magFilter = T.LinearFilter;
+    hdri.needsUpdate = true;
+    skies[id] = hdri;
+  }
+  const hdri = skies[id];
   // AgX keeps highlights natural and colours less saturated than ACES.
   renderer.toneMapping = T.AgXToneMapping;
   renderer.toneMappingExposure = 1.12;
   map.background = hdri;
-  map.backgroundIntensity = 1.3;
+  map.backgroundIntensity = [1.05, 0.29, 0.105][id];
   for (let s of [map, front, lobby]) {
     s.environment = hdri;
-    s.environmentIntensity = s === map ? 0.38 : 0.95;
+    s.environmentIntensity = s === map ? [0.47, 0.62, 0.22][id] : 0.8;
     s.environmentRotation.y = 0.58;
   }
-  map.backgroundRotation.y = 0.58;
+  map.backgroundRotation.y = [0.58, 2.45, 1.2][id];
 }
 // Planar texture coordinates in object space, independent of primitive size.
 // Each triangle shares a projection so bevels do not stretch across mirrored UVs.

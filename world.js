@@ -1,4 +1,4 @@
-import { slab, road } from "./surface";
+import { surface } from "./surface";
 import * as T from "three";
 import {
   box,
@@ -19,18 +19,8 @@ import {
   red,
   cyan,
 } from "./art";
-export const rotors = [],
-  walls = [],
-  zones = [
-    [0, 0],
-    [-14, -8],
-    [14, 8],
-  ];
-const sand = 0xc4bbaa,
-  teal = 0x516569,
-  clay = 0x7a5a4a,
-  gold = 0x8c7a5a,
-  stone = 0x676966;
+export const walls = [],
+  zones = [];
 let seed = 123;
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 export function shade() {
@@ -86,7 +76,7 @@ export function light(p, sun = false) {
   p.add(d);
   if (sun) {
     d.castShadow = true;
-    d.shadow.mapSize.set(2048, 2048);
+    d.shadow.mapSize.set(1024, 1024);
     Object.assign(d.shadow.camera, {
       left: -31,
       right: 31,
@@ -106,1011 +96,835 @@ export function light(p, sun = false) {
   }
   return d;
 }
-export const arenas = [
-  "Sol Station",
-  "Breakwater",
-  "Frostline",
-  "Sunken Court",
-  "Night Circuit",
-];
-export function arena(s, id = 0) {
-  seed = 123 + id * 79;
-  if (id >= 3) return district(s, id === 4);
-  const [sand, teal, clay, gold, stone] = [
-    [0xc4bbaa, 0x516569, 0x7a5a4a, 0x8c7a5a, 0x676966],
-    [0xc99772, 0x204354, 0xa3391c, 0xf19c22, 0x574541],
-    [0xd1e1ef, 0x215783, 0x16767f, 0xe05016, 0x536981],
-  ][id];
-  s.fog = new T.FogExp2(0xc4c8ca, 0.019);
-  const sun = light(s, true);
-  if (id) {
-    sun.color.set(id === 1 ? 0xffba7a : 0xc1deff);
-    sun.intensity = id === 1 ? 3.6 : 2.95;
-    s.fog = new T.FogExp2(
-      id === 1 ? 0xeeb88f : 0xc3e8ff,
-      id === 1 ? 0.024 : 0.031,
-    );
-  }
 
-  let far = group(s);
-  box(far, 0x1498bd, 0, -4.5, 0, 300, 1, 300);
-  for (let j = 0; j < 42; j++) {
-    let k = j * 2.4,
-      x = Math.cos(k),
-      z = Math.sin(k),
-      r = 52 + rand() * 51,
-      h = 6 + rand() * 17;
-    if (j % 5 === 0) {
-      h = 7;
-      let p = group(far, x * r, h, z * r);
-      cyl(p, white, 0, 4, 0, 0.47, 1, 24);
-      ball(p, teal, 0, 16, 0, 1, 1, 1);
-      let rotor = group(s, x * r, h + 16, z * r);
-      for (let m = 0; m < 3; m++) {
-        let a = group(rotor);
-        a.rotation.z = (2 * PI * m) / 3 + j;
-        cyl(a, white, 0, 6, 0, 0.13, 0.76, 12, 5);
-        cyl(a, clay, 0, 11, 0, 0.2, 0.24, 0.74, 5);
-      }
-      rotors.push(bake(rotor));
-    }
-  }
-  bake(far, false, slab);
-  let geo = group(s),
-    base = group(s),
-    props = group(s);
-  box(base, 0xd5c8b5, 0, -2.53, 0, 44, 5, 44);
-  for (let i = -7; i < 7; i++)
-    for (let j = -7; j < 7; j++) {
-      let lane = Math.abs(i + 0.5) <= 1.5 || Math.abs(j + 0.5) <= 1.5;
-      if (lane && rand() > 0.48) {
-        let p = group(base, i * 3 + 1.5, 0, j * 3 + 1.5);
-        for (let x of [-1.34, 1.34])
-          for (let z of [-1.34, 1.34])
-            box(p, 0x889dae, x, 0.002, z, 0.107, 0.004, 0.052);
-        for (let k = -1; k <= 1; k++)
-          box(p, stone, k * 0.12, 0.002, 1.334, 0.058, 0.004, 0.146);
-      }
-      box(
-        base,
-        lane
-          ? rand() < 0.5
-            ? 0xc1cbd2
-            : 0xc8d1d8
-          : rand() < 0.5
-            ? 0xe3dace
-            : 0xeae1d6,
-        i * 3 + 1.5,
-        -0.051,
-        j * 3 + 1.5,
-        2.982,
-        0.102,
-        2.982,
-      );
-    }
-  for (let a = 0; a < 4; a++) {
-    let p = group(base);
-    p.rotation.y = (a * PI) / 2;
-    for (let x of [-2.8, 2.8]) {
-      box(p, white, x, 0.004, -12, 0.081, 0.006, 16);
-      for (let j = 0; j < 14; j++)
-        box(p, gold, x * 0.94, 0.005, -5 - j * 1.07, 0.12, 0.007, 0.55);
-    }
-    for (let i = 0; i < 3; i++)
-      for (let d of [-1, 1])
-        box(
-          p,
-          white,
-          0.35 * d,
-          0.007,
-          -13 + i * 0.62,
-          0.86,
-          0.008,
-          0.196,
-        ).rotation.y = -d * 0.5;
-    box(p, stone, 0, 0.003, -20.61, 42, 0.008, 0.74);
-    let q = group(geo);
-    q.rotation.y = (a * PI) / 2;
-    box(q, sand, 0, 0.41, -21.45, 43, 0.85, 0.86);
-    box(q, teal, 0, 0.877, -21.45, 43, 0.13, 0.93);
-    for (let j = -20; j <= 20; j += 4) {
-      box(q, ink, j, 1, -21.4, 0.083, 0.93, 0.1);
-      box(q, gold, j, 1.42, -21.4, 0.123, 0.124, 0.14);
-    }
-    box(q, carbon, 0, 1.44, -21.4, 43, 0.056, 0.075);
-  }
-  bake(base, false, road);
-  function wall(x, z, w, d, h) {
-    walls.push({
-      x,
-      z,
-      w,
-      d,
-      h,
-      x1: x - w / 2,
-      x2: x + w / 2,
-      z1: z - d / 2,
-      z2: z + d / 2,
-    });
-    blob(s, x, z, w * 1.55 + 1, d * 1.55 + 1);
-  }
-  function tower(x, z, w, d, h, c, num) {
-    wall(x, z, w, d, h);
-    let p = group(geo, x, 0, z);
-    box(p, sand, 0, h / 2, 0, w, h, d);
-    box(p, c, 0, h * 0.275, 0, w + 0.03, h * 0.55, d + 0.03);
-    box(p, stone, 0, 0.17, 0, w + 0.056, 0.34, d + 0.056);
-    box(p, ink, 0, h - 0.55, 0, w + 0.084, 0.77, d + 0.084);
-    box(p, white, 0, h - 0.02, 0, w + 0.36, 0.33, d + 0.36);
-    for (let a = 0; a < 4; a++) {
-      let q = group(p),
-        u = a % 2 ? d : w,
-        v = a % 2 ? w : d;
-      q.rotation.y = (a * PI) / 2;
-      box(q, c, -u * 0.27, h * 0.57, v / 2 + 0.044, u * 0.31, h * 0.71, 0.09);
-      box(q, gold, -u * 0.27, h * 0.9, v / 2 + 0.103, u * 0.32, 0.15, 0.055);
-      for (let i = 0; i < 5; i++)
-        box(
-          q,
-          0x396078,
-          -u * 0.45 + u * i * 0.2,
-          h - 0.568,
-          v / 2 + 0.05,
-          u * 0.18,
-          0.51,
-          0.05,
-        );
-      // Service runs and brackets follow the exterior corner.
-      const conduit = -u * 0.436;
-      for (let i = 0; i < 2; i++) {
-        const px = conduit + i * 0.139;
-        cyl(
-          q,
-          i ? stone : carbon,
-          px,
-          h * 0.427,
-          v * 0.5 + 0.092,
-          0.046,
-          0.046,
-          h * 0.84,
-          9,
-        );
-        for (let j = 0; j < 5; j++)
-          cyl(
-            q,
-            i ? carbon : stone,
-            px,
-            (j + 0.37) * h * 0.176,
-            v * 0.5 + 0.092,
-            0.058,
-            0.058,
-            0.088,
-            9,
-          );
-      }
-      for (let j = 0; j < 3; j++)
-        box(
-          q,
-          ink,
-          conduit + 0.066,
-          (j + 0.37) * h * 0.29,
-          v * 0.5 + 0.089,
-          0.286,
-          0.046,
-          0.134,
-        );
-      box(
-        q,
-        carbon,
-        conduit + 0.055,
-        1.42,
-        v * 0.5 + 0.105,
-        0.317,
-        0.52,
-        0.207,
-      );
-      box(q, stone, conduit + 0.055, 1.43, v * 0.5 + 0.212, 0.265, 0.46, 0.018);
-      box(q, gold, conduit + 0.055, 1.48, v * 0.5 + 0.224, 0.16, 0.057, 0.012);
-      for (let j = 0; j < 4; j++)
-        box(
-          q,
-          ink,
-          conduit + 0.055,
-          1.32 + 0.024 * j,
-          v * 0.5 + 0.224,
-          0.134,
-          0.012,
-          0.01,
-        );
-      box(q, ink, u * 0.18, 1.33, v / 2 + 0.025, u * 0.33, 2.64, 0.11);
-      box(q, stone, u * 0.18, 1.23, v / 2 + 0.081, u * 0.29, 2.45, 0.04);
-      for (let j = 0; j < 9; j++)
-        box(
-          q,
-          carbon,
-          u * 0.18,
-          0.31 + j * 0.239,
-          v / 2 + 0.11,
-          u * 0.29,
-          0.033,
-          0.02,
-        );
-      for (let j of [-1, 1]) {
-        box(
-          q,
-          stone,
-          j * (u * 0.5 - 0.14),
-          h * 0.42,
-          v / 2 + 0.037,
-          0.12,
-          h * 0.84,
-          0.124,
-        );
-        box(
-          q,
-          gold,
-          j * (u * 0.5 - 0.14),
-          0.84,
-          v / 2 + 0.106,
-          0.133,
-          0.39,
-          0.04,
-        );
-      }
-      for (let j = 0; j < 3; j++)
-        box(
-          q,
-          sand,
-          -u * 0.266 + j * 0.164 - 0.164,
-          0.837,
-          v / 2 + 0.103,
-          0.102,
-          0.414,
-          0.021,
-        ).rotation.z = -0.37;
-      box(q, ice, u * 0.213, 3.174, v / 2 + 0.036, u * 0.292, 0.695, 0.106);
-      for (let j = 0; j < 5; j++)
-        box(
-          q,
-          carbon,
-          u * 0.213,
-          2.966 + j * 0.102,
-          v / 2 + 0.088,
-          u * 0.254,
-          0.054,
-          0.076,
-        );
-      box(
-        q,
-        lit(0x9bffff),
-        u * 0.18,
-        2.54,
-        v / 2 + 0.091,
-        u * 0.205,
-        0.053,
-        0.06,
-      );
-    }
-    for (let i of [-1, 1])
-      for (let j of [-1, 1]) {
-        let k = group(p, i * (w / 2 - 0.4), h + 0.04, j * (d / 2 - 0.38));
-        box(k, ink, 0, 0.149, 0, 0.19, 0.34, 0.19);
-        box(k, lit(0xff9942), 0, 0.337, 0, 0.192, 0.093, 0.192);
-      }
-    let a = z > 0 ? PI : 0;
-    label(
-      s,
-      num,
-      x - Math.cos(a) * w * 0.27,
-      h * 0.674,
-      z + Math.cos(a) * (d / 2 + 0.11),
-      2.88,
-      1.85,
-      a,
-    );
-    box(p, white, 0.33, h + 0.57, 0, w * 0.56, 1.1, d * 0.62);
-    box(p, c, 0.33, h + 1.1, 0, w * 0.59, 0.13, d * 0.65);
-    cyl(p, carbon, -1, h + 1, 0.7, 0.038, 0.085, 4);
-    for (let i = 0; i < 3; i++) {
-      const z = d * 0.36 + i * 0.05;
-      box(p, carbon, 0, h + 0.21 + i * 0.27, z, w * 0.93, 0.048, 0.049);
-      for (let j of [-1, 0, 1])
-        box(p, carbon, j * w * 0.45, h + 0.44, z, 0.062, 0.93, 0.062);
-    }
-    for (let i = 0; i < 9; i++)
-      box(
-        p,
-        ink,
-        0.33,
-        h + 0.18 + i * 0.093,
-        d * 0.31 + 0.01,
-        w * 0.46,
-        0.051,
-        0.08,
-      );
-  }
-  // One atlas and one draw for all cargo decals. Keep wear on the paint,
-  // leaving the engineering labels readable at arm's length.
-  const sheet = document.createElement("canvas");
-  sheet.width = 1024;
-  sheet.height = 1024;
-  const paint = sheet.getContext("2d");
-  for (let row = 0; row < 4; row++) {
-    paint.save();
-    paint.translate(0, row * 256);
-    paint.fillStyle = "#191f22";
-    paint.fillRect(4, 10, 1016, 236);
-    paint.fillStyle = ["#d7d5c1", "#eab356", "#d7d5c1", "#b8c7c8"][row];
-    paint.fillRect(17, 22, 298, 212);
-    paint.fillRect(330, 22, 675, 49);
-    paint.fillStyle = "#191f22";
-    paint.font = "900 165px Arial";
-    paint.fillText(["A7", "B2", "F1", "S4"][row], 41, 184);
-    paint.font = "bold 35px monospace";
-    paint.fillText("SOL  /  TRANSPORT     " + (317 + row * 13) + "-K", 344, 58);
-    paint.fillStyle = "#d2d2c4";
-    paint.font = "bold 63px Arial";
-    paint.fillText(
-      ["POWER MODULE", "HYDRAULICS", "SOLAR ARRAY", "SERVICE UNIT"][row],
-      335,
-      150,
-      640,
-    );
-    for (let x = 340; x < 797; x += 5 + Math.floor(rand() * 9))
-      paint.fillRect(x, 173, 1 + rand() * 6, 50);
-    for (let j = 0; j < 5; j++) {
-      paint.beginPath();
-      let x = 826 + j * 34;
-      paint.moveTo(x, 225);
-      paint.lineTo(x + 24, 169);
-      paint.lineTo(x + 44, 169);
-      paint.lineTo(x + 20, 225);
-      paint.fill();
-    }
-    paint.globalCompositeOperation = "destination-out";
-    for (let j = 0; j < 1100; j++)
-      paint.fillRect(rand() * 1024, rand() * 256, rand() * 6, rand() * 4);
-    paint.restore();
-  }
-  const atlas = new T.CanvasTexture(sheet);
-  atlas.colorSpace = T.SRGBColorSpace;
-  atlas.anisotropy = 8;
-  const tags = [],
-    texcoords = [];
-  const tag = (q, x, y, z, row, width) => {
-    q.updateWorldMatrix(true, false);
-    for (const [u, v] of [
+export const arenas = ["Dustline", "Frostport", "Blackout"];
+export const plans = [
+  {
+    radius: 22,
+    start: [0, 18],
+    sites: [
       [0, 0],
-      [1, 0],
-      [1, 1],
-      [1, 1],
+      [-15, 6],
+      [14, -8],
+    ],
+    bots: [
+      [-10, -19],
+      [11, -18],
+      [-18, -4],
+      [17, 3],
+      [2, -6],
+      [-3, 19],
+      [17, 17],
+      [0, -19],
+    ],
+    spots: [
+      [-18, 15],
+      [10, 17],
+      [-5, 6],
+      [10, -4],
+      [-14, -12],
+      [17, -16],
+      [0, -6],
+      [4, 12],
+      [-10, -2],
+      [-3, -18],
+    ],
+    tone: "#bc9466",
+  },
+  {
+    radius: 28,
+    start: [0, 24],
+    sites: [
+      [0, -2],
+      [18, 12],
+      [-17, -10],
+    ],
+    bots: [
+      [0, -24],
+      [-19, 22],
+      [19, -21],
+      [-25, -2],
+      [12, 4],
+      [-12, -5],
+      [24, 0],
+      [5, 23],
+    ],
+    spots: [
+      [-24, 24],
+      [24, -24],
+      [-13, 0],
+      [12, 1],
+      [-3, 10],
+      [3, -11],
+      [-24, -18],
+      [19, 22],
+      [2, -22],
+      [14, -15],
+    ],
+    tone: "#89a4b8",
+  },
+  {
+    radius: 20,
+    start: [0, 17],
+    sites: [
       [0, 1],
-      [0, 0],
-    ]) {
-      tags.push(
-        ...new V(x + (u - 0.5) * width, y + (v - 0.5) * width * 0.25, z)
-          .applyMatrix4(q.matrixWorld)
-          .toArray(),
-      );
-      texcoords.push(u, (3 - row + v) / 4);
-    }
-  };
-  function crate(x, z, w, d, h, c) {
-    wall(x, z, w, d, h);
-    let p = group(geo, x, 0, z);
-    box(p, c, 0, h / 2, 0, w, h, d, 0.021);
-    for (let sign of [-1, 1]) {
-      box(
-        p,
-        carbon,
-        0,
-        h / 2 + sign * (h / 2 - 0.111),
-        0,
-        w + 0.03,
-        0.172,
-        d + 0.03,
-      );
-      for (let i of [-1, 1]) {
-        box(
-          p,
-          ink,
-          sign * (w / 2 - 0.093),
-          h / 2,
-          i * (d / 2 - 0.093),
-          0.213,
-          h,
-          0.213,
-        );
-        box(
-          p,
-          gold,
-          sign * (w / 2 - 0.093),
-          h - 0.34,
-          i * (d / 2 - 0.093),
-          0.221,
-          0.135,
-          0.221,
-        );
-      }
-    }
-    for (let a = 0; a < 4; a++) {
-      let q = group(p),
-        u = a % 2 ? d : w,
-        v = a % 2 ? w : d;
-      q.rotation.y = (a * PI) / 2;
-      box(q, carbon, 0, h * 0.48, v / 2, u - 0.55, h * 0.65, 0.022);
-      box(q, c, 0, h * 0.48, v / 2 + 0.021, u - 0.68, h * 0.57, 0.029);
-      const face = v * 0.5 + 0.048;
-      for (let j = -3; j <= 3; j++) {
-        const cx = (j * (u - 0.9)) / 7;
-        box(q, ink, cx, 0.485 * h, face - 0.011, 0.08, 0.493 * h, 0.017);
-        box(q, c, cx + 0.018, 0.485 * h, face, 0.079, 0.49 * h, 0.021);
-      }
-      const width = Math.min(1.04, u * 0.39);
-      box(
-        q,
-        carbon,
-        0,
-        h * 0.488,
-        face + 0.022,
-        width + 0.069,
-        width * 0.25 + 0.069,
-        0.041,
-      );
-      tag(
-        q,
-        0,
-        h * 0.488,
-        face + 0.044,
-        (Math.floor(Math.abs(z)) + a) % 4,
-        width,
-      );
-      for (let side of [-1, 1]) {
-        box(
-          q,
-          stone,
-          side * (u * 0.5 - 0.413),
-          h - 0.23,
-          face + 0.004,
-          0.155,
-          0.29,
-          0.053,
-        );
-        box(
-          q,
-          ink,
-          side * (u * 0.5 - 0.413),
-          h - 0.21,
-          face + 0.033,
-          0.089,
-          0.124,
-          0.027,
-        );
-        box(
-          q,
-          gold,
-          side * (u * 0.5 - 0.413),
-          h - 0.25,
-          face + 0.048,
-          0.061,
-          0.025,
-          0.012,
-        );
-      }
-      box(q, ice, 0, h - 0.18, v / 2 + 0.021, 0.5, 0.07, 0.03);
-      for (let i of [-1, 1]) {
-        box(
-          q,
-          ink,
-          i * (u / 2 - 0.28),
-          h / 2,
-          v / 2 + 0.028,
-          0.064,
-          h * 0.76,
-          0.024,
-        );
-        for (let j of [-1, 1])
-          box(
-            q,
-            stone,
-            i * (u / 2 - 0.18),
-            h / 2 + j * (h / 2 - 0.118),
-            v / 2 + 0.039,
-            0.298,
-            0.125,
-            0.04,
-          );
-      }
-      box(q, white, -u * 0.279, h * 0.676, v / 2 + 0.051, 0.217, 0.086, 0.015);
-      box(q, ink, -u * 0.279, h * 0.626, v / 2 + 0.051, 0.214, 0.022, 0.019);
-    }
-  }
-  for (let i of [-1, 1]) {
-    if (!id) {
-      tower(i * 8, -i * 7, 6, 7, 6.6, i > 0 ? clay : teal, i > 0 ? "02" : "01");
-      tower(i * 17, -i * 16, 7, 6, 8.3, i > 0 ? teal : clay, "S");
-      tower(i * 7, i * 17.6, 6, 5, 5.3, i > 0 ? teal : clay, "03");
-      crate(i * 3.9, i * 2.3, 2.6, 2.5, 2.36, teal);
-      crate(i * 10.2, i * 2, 3.4, 2.4, 1.27, gold);
-      crate(i * 17.6, i * 1, 3.4, 3.8, 2.62, clay);
-      crate(i * 16.8, i * 13, 3.4, 2.5, 2.1, teal);
-      crate(i * 2, -i * 12, 2.5, 2.6, 1.37, clay);
-      crate(i * 11.2, i * 10.2, 2.25, 2.6, 2.06, gold);
-    } else if (id === 1) {
-      // Two long warehouses with a gantry crossing the loading yard.
-      tower(i * 9, -i * 7, 4.2, 10, 6.2, teal, "B");
-      tower(i * 18, i * 13, 5, 7, 4.8, clay, "D");
-      tower(i * 6, i * 17.5, 5, 5, 5.2, clay, "7");
-      crate(i * 4.6, i * 3, 3, 2.5, 2.4, teal);
-      crate(i * 10, i * 7, 6, 2.5, 2.7, clay);
-      crate(i * 17, -i * 2, 5, 2.2, 2.3, gold);
-      crate(i * 16, -i * 14, 3.2, 4, 2.6, teal);
-      crate(i * 2.9, -i * 7.8, 2.7, 3, 1.15, gold);
-      const crane = group(geo, i * 9, 6.2, -i * 7);
-      for (let a of [-1, 1])
-        for (let b of [-1, 1]) box(crane, gold, a * 1.1, 2, b, 0.25, 4, 0.25);
-      box(crane, gold, -i * 6, 4, 0, 18, 0.72, 1.9);
-      box(crane, ink, -i * 6, 3.6, 0, 18, 0.14, 1.4);
-      for (let j = 0; j < 23; j++)
-        box(
-          crane,
-          carbon,
-          -i * 6 - 8 + j * 0.72,
-          4,
-          0,
-          0.22,
-          0.72,
-          1.93,
-        ).rotation.z = 0.32;
-      for (let a of [-1, 1])
-        box(crane, ink, -i * 9, 2, a * 0.58, 0.05, 3.2, 0.05);
-      box(crane, clay, -i * 9, 0.34, 0, 2.4, 0.63, 1.6);
-    } else {
-      // Central relay courtyard, four isolated labs and stepped perimeter.
-      tower(i * 8, i * 9, 5, 5, 6, teal, "N");
-      tower(i * 16, -i * 15, 5, 6, 8, clay, "F");
-      tower(i * 17, i * 2, 5, 6, 5, teal, "9");
-      crate(i * 4.6, -i * 1.5, 2.1, 5, 2.6, clay);
-      crate(i * 8, -i * 6, 3.4, 3, 1.3, gold);
-      crate(i * 11, i * 3, 2.4, 3.3, 2.1, teal);
-      crate(i * 6, i * 16, 5, 3, 2.2, teal);
-      crate(i * 16, i * 13, 5, 3, 1.2, gold);
-      crate(i * 2.9, -i * 13, 2.6, 4, 2.4, clay);
-      for (const [x, z, h] of [
-        [8, 9, 6],
-        [16, -15, 8],
-      ]) {
-        const dome = group(geo, i * x, h, i * z);
-        cyl(dome, carbon, 0, 0.36, 0, 2, 2.1, 0.72, 20);
-        ball(dome, ice, 0, 0.78, 0, 2.08, 2.08, 2.08, 2);
-        cyl(dome, gold, 0, 0.95, 0, 2.1, 2.1, 0.18, 24);
-        cyl(dome, ink, 0, 3, 0, 0.055, 0.1, 2, 8);
-        ball(dome, red, 0, 4, 0, 0.13, 0.13, 0.13);
-      }
-    }
-    // Paired loading platforms, one jump per elevation change.
-    const deck = (x, z, w, d, h) => {
-      wall(x, z, w, d, h);
-      const p = group(geo, x, 0, z);
-      box(p, carbon, 0, h * 0.48, 0, w - 0.12, h * 0.96, d - 0.12);
-      for (let j = -3; j <= 3; j++) {
-        box(p, 0x373f43, j * 0.245, h * 0.408, 0, 0.202, h * 0.659, d - 0.116);
-        box(p, ink, j * 0.245, h * 0.41, 0, 0.126, h * 0.481, d - 0.091);
-      }
-      for (let k of [-1, 1])
-        box(p, stone, k * w * 0.438, h * 0.46, 0, 0.129, h * 0.888, d - 0.042);
-      box(p, stone, 0, h - 0.089, 0, w, 0.174, d);
-      for (let side of [-1, 1]) {
-        box(p, gold, 0, h - 0.103, side * (d * 0.5 + 0.001), w, 0.105, 0.018);
-        box(p, gold, side * (w * 0.5 + 0.001), h - 0.103, 0, 0.018, 0.105, d);
-        for (let j = -1; j <= 1; j++) {
-          box(
-            p,
-            white,
-            j * 0.214,
-            h * 0.52,
-            side * (d / 2 - 0.049),
-            0.112,
-            0.26,
-            0.022,
-          ).rotation.z = 0.54;
-          box(
-            p,
-            ink,
-            side * (w * 0.5 - 0.035),
-            h * 0.47,
-            j * d * 0.33,
-            0.069,
-            h * 0.91,
-            0.13,
-          );
-        }
-        for (let j = 0; j < 5; j++) {
-          box(
-            p,
-            ink,
-            (j - 2) * 0.33,
-            h + 0.003,
-            side * (d * 0.5 - 0.11),
-            0.174,
-            0.01,
-            0.151,
-          ).rotation.y = 0.52;
-        }
-      }
-      for (let k = -3; k <= 3; k++)
-        box(p, ink, k * 0.225, h + 0.003, 0, 0.034, 0.008, d * 0.53);
-    };
-    if (id) {
-      const x = id === 1 ? 13.2 : 3.85;
-      for (let j = 0; j < 3; j++)
-        deck(
-          i * x,
-          i * (id === 1 ? 14.4 - j * 2.42 : 12.55 - j * 2.46),
-          2.18,
-          2.31,
-          0.95 + j * 0.97,
-        );
-      deck(i * 13.5, -i * 2.6, 2, 2, 1.1);
-      deck(i * 13.5, -i * 0.35, 2, 2, 2.05);
-    } else {
-      deck(i * 2.72, i * 12.64, 2.22, 2.3, 0.88);
-      deck(i * 3.66, i * 9.56, 2.34, 2.77, 1.94);
-      deck(i * 3.91, i * 6.39, 2.22, 2.46, 2.91);
-      deck(i * 13.93, i * 2.03, 2.05, 2.13, 1.86);
-      deck(i * 17.5, i * 4.37, 2.47, 1.84, 1.01);
-      for (let j = 0; j < 18; j++) {
-        let v = (k) =>
-          new V(
-            i * (8 + k / 2),
-            7.74 + (1.68 * k) / 18 - Math.sin((PI * k) / 18) * 2,
-            -i * (7 + k / 2),
-          );
-        bar(props, ink, v(j), v(j + 1), 0.034);
-        bar(
-          props,
-          ink,
-          v(j).add(new V(0, -0.3, 0.21)),
-          v(j + 1).add(new V(0, -0.3, 0.21)),
-          0.017,
-        );
-      }
-    }
-    let arch = group(geo, 0, 0, i * 21.65);
-    for (let x of [-3.8, 3.8]) {
-      box(arch, white, x, 3, 0, 0.74, 6, 1.26);
-      box(arch, clay, x, 4, 0, 0.78, 1.63, 1.3);
-    }
-    box(arch, teal, 0, 5.6, 0, 9, 1.47, 1.26);
-    box(arch, white, 0, 6.4, 0, 9.42, 0.24, 1.47);
-    label(
-      s,
-      ["SOL", "BAY", "ICE"][id],
-      0,
-      5.62,
-      i * 20.995,
-      3,
-      1.55,
-      i === 1 ? PI : 0,
-    );
-  }
-  const markings = new T.BufferGeometry();
-  markings.setAttribute("position", new T.Float32BufferAttribute(tags, 3));
-  markings.setAttribute("uv", new T.Float32BufferAttribute(texcoords, 2));
-  markings.computeVertexNormals();
-  const stickers = new T.Mesh(
-    markings,
-    new T.MeshStandardMaterial({ map: atlas, alphaTest: 0.4, roughness: 0.66 }),
-  );
-  stickers.receiveShadow = true;
-  s.add(stickers);
-  bake(geo, true, slab);
-  bake(props, true, slab);
-  for (let [i, [x, z]] of zones.entries()) {
-    let p = group(s, x, 0.021, z);
-    for (let r of [2.91, 3.09])
-      ring(p, white, 0, 0, 0, r, 0.036).rotation.x = PI / 2;
-    for (let j = 0; j < 16; j++) {
-      let q = group(p);
-      q.rotation.y = (j * PI) / 8;
-      box(q, teal, 0, 0, 3, 0.26, 0.016, 0.114);
-    }
-    bake(p);
-  }
-}
-
-function district(s, night) {
-  const R = night ? 21 : 28,
-    geo = group(s),
-    floor = group(s);
+      [12, 8],
+      [-13, -8],
+    ],
+    bots: [
+      [-15, 16],
+      [13, -16],
+      [0, -18],
+      [-18, 4],
+      [16, 2],
+      [2, -7],
+      [-9, 1],
+      [14, 11],
+    ],
+    spots: [
+      [-14, 15],
+      [14, -14],
+      [0, -5],
+      [-4, 9],
+      [9, -8],
+      [-11, 1],
+      [-17, -16],
+      [17, 4],
+      [9, 15],
+      [-2, -17],
+    ],
+    tone: "#938da2",
+  },
+];
+export function arena(s, id) {
+  seed = 1221 + id;
+  const R = plans[id].radius,
+    base = group(s),
+    mass = group(s),
+    trim = group(s),
+    far = group(s);
   const sun = light(s, true);
-  sun.color.set(night ? 0x91acff : 0xffc392);
-  sun.intensity = night ? 1.25 : 3.45;
-  s.fog = new T.FogExp2(night ? 0x241745 : 0xffc492, night ? 0.026 : 0.019);
-  const sky = mesh(
-    s,
-    new T.SphereGeometry(115, 32, 16),
-    new T.MeshBasicMaterial({
-      side: T.BackSide,
-      color: night ? 0x14112e : 0xffddba,
-      fog: false,
-    }),
-    0,
-    0,
-    0,
+  sun.position.set(
+    ...[
+      [10, 39, -12],
+      [-28, 12, 14],
+      [8, 20, 4],
+    ][id],
   );
-  const neon = [lit(0xff3385), lit(0x40f7ff), lit(0xffb331)];
-  const rock = [0xbc663f, 0xc88250, 0xe1a46e, 0xbf7546];
-  const tile = night ? 3 : 4;
-  for (let x = -7; x < 7; x++)
-    for (let z = -7; z < 7; z++) {
-      box(
-        floor,
-        night
-          ? (x + z) % 2
-            ? 0x34334e
-            : 0x2a2943
-          : rock[1 + Math.floor(rand() * 2)],
-        tile * (x + 0.5),
-        -0.16,
-        tile * (z + 0.5),
-        tile - 0.012,
-        0.32,
-        tile - 0.012,
-      );
-    }
-  function block(x, z, w, d, h, k = 0) {
+  sun.color.set([0xffe3b3, 0x759fe4, 0x94b3d4][id]);
+  sun.intensity = [4.0, 1.62, 0][id];
+  sun.castShadow = id !== 2;
+  sun.shadow.autoUpdate = false;
+  sun.shadow.needsUpdate = true;
+  const hemi = s.children.find((c) => c.isHemisphereLight);
+  hemi.intensity = [0.85, 0.82, 0.19][id];
+  hemi.color.set([0xfff6dd, 0x97bbeb, 0x86a1cb][id]);
+  s.fog = new T.FogExp2(
+    [0xe6c49c, 0x7d92af, 0x142035][id],
+    [0.013, 0.025, 0.021][id],
+  );
+  const ground = surface(
+    2 * id,
+    [0.2, 0.21, 0.19][id],
+    [0.62, 0.6, 0.44][id],
+    [0.97, 0.88, 0.31][id],
+    [0.01, 0.04, 0.52][id],
+    [1.08, 1.25, 1.11][id],
+  );
+  const stone = surface(
+    2 * id + 1,
+    [0.17, 0.27, 0.25][id],
+    [1.05, 0.73, 0.64][id],
+    [0.94, 0.79, 0.78][id],
+    [0.01, 0.37, 0.13][id],
+    [1.6, 2.5, 1.48][id],
+  );
+  const B = (...args) => box(trim, ...args);
+  function solid(x, z, w, d, h, low = 0) {
     walls.push({
       x,
       z,
       w,
       d,
       h,
+      low,
       x1: x - w / 2,
       x2: x + w / 2,
       z1: z - d / 2,
       z2: z + d / 2,
     });
-    blob(s, x, z, w * 1.6 + 1, d * 1.6 + 1);
-    const p = group(geo, x, 0, z);
-    if (night) {
-      const c = neon[k % 3];
-      box(p, 0x292746, 0, h / 2, 0, w, h, d);
-      box(p, c, 0, h - 0.16, 0, w + 0.04, 0.075, d + 0.04);
-      box(p, 0x625478, 0, h - 0.06, 0, w + 0.12, 0.12, d + 0.12);
-      for (const j of [-1, 1]) {
+  }
+  function block(x, z, w, d, h, c) {
+    solid(x, z, w, d, h);
+    box(mass, c, x, h / 2, z, w, h, d);
+    return group(trim, x, 0, z);
+  }
+  box(base, 0xffffff, 0, -0.26, 0, R * 2 + 0.5, 0.52, R * 2 + 0.5);
+  for (const i of [-1, 1]) {
+    const h = [3.6, 1.65, 1.22][id],
+      c = [0xefce9b, 0x686e77, 0x393f46][id];
+    block(i * (R + 0.17), 0, 0.34, 2 * R + 0.65, h, c);
+    block(0, i * (R + 0.17), 2 * R, 0.34, h, c);
+    B(ink, i * (R + 0.17), h, 0, 0.38, 0.064, 2 * R);
+    B(ink, 0, h, i * (R + 0.17), 2 * R, 0.064, 0.38);
+  }
+  if (id === 0) {
+    const plaster = 0xffdfac,
+      ochre = 0xd6a373,
+      wood = 0x563e2b,
+      patina = 0x42675e;
+    function house(x, z, w, d, h, k) {
+      const p = block(
+        x,
+        z,
+        w,
+        d,
+        h,
+        [plaster, ochre, 0xe3be93, 0xf8dfbd][k % 4],
+      );
+      box(p, 0xa47550, 0, 0.32, 0, w + 0.045, 0.64, d + 0.045);
+      for (const y of [h - 0.62, h - 0.23, h])
         box(
           p,
-          c,
-          j * (w / 2 - 0.1),
-          h * 0.47,
-          d / 2 + 0.011,
-          0.045,
-          h * 0.8,
-          0.025,
+          y === h ? 0xe1bf89 : 0xb7855e,
+          0,
+          y,
+          0,
+          w + 0.22,
+          0.14,
+          d + 0.22,
         );
-        if (h < 3) continue;
-        box(p, 0x12132a, 0, 1.52, j * (d / 2 + 0.01), w * 0.85, 2.85, 0.05);
-        for (let l = 0; l < 9; l++)
+      for (let j = 0; j < 4; j++) {
+        const a = group(p);
+        a.rotation.y = (PI / 2) * j;
+        const span = j % 2 ? d : w,
+          edge = (j % 2 ? w : d) / 2;
+        for (let n = 0; n < Math.floor(span); n++)
           box(
-            p,
-            0x54496c,
-            0,
-            0.2 + l * 0.31,
-            j * (d / 2 + 0.051),
-            w * 0.82,
-            0.035,
-            0.035,
+            a,
+            wood,
+            n - (Math.floor(span) - 1) / 2,
+            h - 0.47,
+            edge,
+            0.12,
+            0.13,
+            0.56,
           );
-        box(p, c, 0, 3.17, j * (d / 2 + 0.08), w * 0.96, 0.13, 0.23);
-        label(
-          s,
-          ["NOVA", "24/7", "KAI"][k % 3],
-          x,
-          3.92,
-          z + j * (d / 2 + 0.05),
-          w * 0.86,
+        const door = group(a, 0, 0, edge + 0.018);
+        box(door, wood, 0, 1.24, 0, 1.66, 2.48, 0.04);
+        for (let l = -3; l <= 3; l++)
+          box(
+            door,
+            k % 2 ? 0x476059 : 0x624530,
+            l * 0.208,
+            1.18,
+            0.04,
+            0.196,
+            2.35,
+            0.05,
+          );
+        for (let l = 0; l <= 12; l++) {
+          let t = (l * PI) / 12;
+          box(
+            door,
+            0xdeb482,
+            Math.cos(t) * 0.94,
+            2.39 + Math.sin(t) * 0.94,
+            0.03,
+            0.26,
+            0.32,
+            0.19,
+          ).rotation.z = t;
+        }
+        for (const side of [-1, 1]) {
+          box(door, 0xd7ab78, side * 0.94, 1.21, 0, 0.25, 2.43, 0.23);
+          box(door, ink, side * 0.36, 1.13, 0.09, 0.1, 0.2, 0.045);
+        }
+        if (h > 5)
+          for (let l of [-1, 1]) {
+            const win = group(a, l * span * 0.26, h - 1.86, edge + 0.015);
+            box(win, 0x30251e, 0, 0, 0, 1.28, 1.45, 0.05);
+            for (let m = -3; m <= 3; m++)
+              box(win, wood, m * 0.165, 0, 0.04, 0.055, 1.45, 0.055);
+            box(win, 0xeac394, 0, -0.77, 0.05, 1.53, 0.16, 0.39);
+            for (let m of [-1, 1])
+              box(win, patina, m * 0.85, 0, 0, 0.42, 1.5, 0.092);
+          }
+      }
+    }
+    house(1, -12, 8, 7, 6.9, 0);
+    for (let k = -2; k <= 2; k++) {
+      const q = group(trim, 1 + k * 1.37, 4.38, -8.44);
+      box(q, patina, 0, 0, 0, 1.3, 0.72, 0.15);
+      box(q, 0xd5b576, 0, 0, 0.085, 0.32, 0.32, 0.03).rotation.z = PI / 4;
+    }
+    const dome = group(trim, 1, 6.93, -12);
+    cyl(dome, 0xe4c297, 0, 0.84, 0, 3.33, 3.46, 1.68, 40);
+    for (const y of [0.19, 1.39, 1.62])
+      cyl(dome, patina, 0, y, 0, 3.54, 3.54, 0.14, 48);
+    for (let j = 0; j < 32; j++) {
+      const q = group(dome);
+      q.rotation.y = (j * PI) / 16;
+      box(q, wood, 0, 0.86, 3.4, 0.25, 0.76, 0.09);
+    }
+    solid(1, -12, 6.9, 6.9, 9.6, 6.9);
+    const profile = [
+      [3.46, 1.7],
+      [3.75, 2.54],
+      [3.66, 3.24],
+      [3.24, 4.17],
+      [2.66, 4.85],
+      [1.67, 5.52],
+      [0.58, 6.14],
+      [0.06, 6.6],
+    ];
+    for (let j = 1; j < profile.length; j++) {
+      const [b, y] = profile[j - 1],
+        [a, t] = profile[j];
+      cyl(dome, 0x407571, 0, (y + t) / 2, 0, a, b, t - y, 56);
+      for (let k = 0; k < 28; k++) {
+        const ang = (k * PI) / 14;
+        const v = (r, h) => new V(r * Math.sin(ang), h, r * Math.cos(ang));
+        bar(dome, 0x99a68a, v(b, y), v(a, t), 0.045);
+      }
+    }
+    cyl(dome, 0xbc9146, 0, 7.47, 0, 0.024, 0.099, 2, 12);
+    for (let j = 0; j < 3; j++)
+      ball(
+        dome,
+        0xd9ac62,
+        0,
+        6.7 + 0.44 * j,
+        0,
+        0.27 - 0.06 * j,
+        0.26 - 0.06 * j,
+        0.27 - 0.06 * j,
+      );
+    ring(dome, 0xf2c17d, 0, 8.52, 0, 0.39, 0.058);
+    for (const i of [-1, 1]) {
+      house(9 * i, 10 * i, 6, 8, 6.4, i + 1);
+      house(18 * i, 11 * i, 5, 5, 5.25, i + 2);
+      house(16 * i, -2 * i, 7, 6, 7.4, i + 1);
+      house(8 * i, -17 * i, 4, 6, 4.6, i + 1);
+      house(4 * i, 3 * i, 3.4, 4, 4.3, 1);
+      for (let j = 0; j < 2; j++) {
+        const q = block(
+          i * (j ? 16 : 7),
+          i * (j ? -10 : -3),
+          4,
+          1.8,
           1.13,
-          j < 0 ? PI : 0,
+          ochre,
         );
-        for (let l = 0; l < 5; l++)
+        solid(i * (j ? 16 : 7), i * (j ? -10 : -3), 4.18, 2.36, 2.87, 2.45);
+        box(q, wood, 0, 0.57, 0, 4.05, 1.14, 1.84);
+        for (let m = -5; m <= 5; m++) {
           box(
-            p,
-            0x605679,
-            j * (w / 2 + 0.02),
-            h / 2,
-            (l - 2) * d * 0.19,
-            0.06,
-            h * 0.96,
-            0.1,
+            q,
+            m % 2 ? 0x843c2e : 0xe4c59b,
+            m * 0.38,
+            2.69,
+            0,
+            0.38,
+            0.12,
+            2.34,
+          ).rotation.x = 0.14;
+          box(
+            q,
+            m % 2 ? 0x843c2e : 0xe4c59b,
+            m * 0.38,
+            2.37,
+            1.14,
+            0.38,
+            0.29,
+            0.08,
           );
+        }
+        for (let a of [-1, 1])
+          for (let b of [-1, 1]) {
+            box(q, wood, a * 1.91, 1.33, b * 0.79, 0.12, 2.66, 0.12);
+            solid(
+              i * (j ? 16 : 7) + a * 1.91,
+              i * (j ? -10 : -3) + b * 0.79,
+              0.12,
+              0.12,
+              2.74,
+            );
+          }
+        for (let m = -4; m <= 4; m++)
+          for (let n = -1; n <= 1; n++)
+            ball(
+              q,
+              m < 0 ? 0xb46830 : 0x70804b,
+              m * 0.387,
+              1.25,
+              n * 0.38,
+              0.19,
+              0.16,
+              0.2,
+              0,
+            );
       }
-    } else {
-      const n = Math.ceil(h / 0.78);
-      for (let j = 0; j < n; j++) {
-        box(
-          p,
-          rock[(j + k) % 4],
-          0,
-          ((j + 0.5) * h) / n,
-          0,
-          w - 0.04,
-          h / n - 0.012,
-          d - 0.04,
+      for (let j = 0; j < 2; j++)
+        block(i * (13.6 + j * 1.87), i * 17, 1.8, 2.1, 1 + j, 0xf6d9b5);
+      for (let j = -4; j <= 4; j++) {
+        let h = 4 + rand() * 6;
+        box(far, j % 2 ? ochre : plaster, j * 6, h / 2, i * 26, 5.8, h, 6);
+        box(far, ochre, i * 27, h * 0.4, j * 6, 6, h * 0.8, 5.9);
+      }
+      for (let j = 0; j < 18; j++) {
+        let x = j * 2 - 18;
+        bar(
+          trim,
+          ink,
+          new V(x, 7 + 0.006 * x * x, i * 6),
+          new V(x + 2, 7 + 0.006 * (x + 2) ** 2, i * 6),
+          0.026,
         );
-        for (let a of [-1, 1])
+        if (j % 2 && Math.abs(x) > 3)
           box(
-            p,
-            0x82442d,
-            (j % 2 ? 0.19 : -0.19) * w,
-            ((j + 0.5) * h) / n,
-            a * (d / 2 - 0.02),
-            0.025,
-            h / n,
-            0.015,
-          );
-      }
-      box(p, 0xf4be7e, 0, h - 0.09, 0, w, 0.18, d);
-      if (h > 3) {
-        box(p, 0x3c7976, 0, h - 0.46, 0, w + 0.01, 0.27, d + 0.01);
-        for (let a of [-1, 1])
-          for (let j = -2; j <= 2; j++)
-            box(
-              p,
-              0xfcc565,
-              j * w * 0.16,
-              h - 0.46,
-              a * (d / 2 + 0.012),
-              0.13,
-              0.13,
-              0.03,
-            ).rotation.z = PI / 4;
+            trim,
+            j % 3 ? 0x875642 : 0xab976c,
+            x,
+            6.58 + 0.006 * x * x,
+            i * 6,
+            1.1,
+            0.91,
+            0.038,
+          ).rotation.z = 0.1;
       }
     }
   }
-  for (let j = 0; j < 4; j++) {
-    const outer = group(geo);
-    outer.rotation.y = (j * PI) / 2;
-    box(
-      outer,
-      night ? 0x16142a : 0xb56338,
-      0,
-      1.25,
-      -R - 0.45,
-      2 * R + 2,
-      2.5,
-      1,
-    );
-    box(
-      outer,
-      night ? neon[j % 2] : 0xffc589,
-      0,
-      2.5,
-      -R - 0.45,
-      2 * R + 2,
-      0.13,
-      1.14,
-    );
-    for (let k = -5; k <= 5; k++) {
-      const x = k * 6,
-        h = 6 + rand() * 23;
-      if (night) {
-        box(outer, 0x16162f, x, h / 2, -R - 6, 5.6, h, 6);
-        for (let a = 0; a < 4; a++)
-          for (let l = 4; l < h; l += 1.4)
-            if (rand() > 0.42)
-              box(
-                outer,
-                rand() > 0.85 ? neon[j % 2] : lit(0x505791),
-                x - 1.9 + a * 1.25,
-                l,
-                -R - 2.97,
-                0.71,
-                0.38,
-                0.06,
-              );
-        box(outer, neon[j % 2], x, h, -R - 6, 5.65, 0.12, 6.05);
-      } else {
-        const mesa = group(outer, x, 0, -R - 10);
-        for (let l = 0; l < 5; l++)
-          cyl(
-            mesa,
-            rock[l % 4],
-            0,
-            (h * (l + 0.5)) / 5,
-            0,
-            7 - l * 0.65,
-            8 - l * 0.65,
-            h * 0.21,
-            7,
-          );
-        if (k % 2 === 0) {
-          const tree = group(outer, x, 0, -R - 1.8);
-          cyl(tree, 0x784731, 0, 3.5, 0, 0.19, 0.37, 7, 9);
-          for (let a = 0; a < 10; a++) {
-            const leaf = group(tree, 0, 7, 0);
-            leaf.rotation.y = a * 2.4;
-            ball(
-              leaf,
-              a % 2 ? 0x3d7642 : 0x729246,
-              1.75,
-              0.15,
-              0,
-              2.34,
-              0.15,
-              0.54,
-              1,
-            ).rotation.z = rand() * 0.55 - 0.35;
+
+  if (id === 1) {
+    const snow = 0xe2ebf3,
+      iron = 0x404956;
+    function cargo(x, z, axis, count, k) {
+      const p = group(trim, x, 0, z);
+      p.rotation.y = axis ? PI / 2 : 0;
+      solid(x, z, axis ? 10 : 3.35, axis ? 3.35 : 10, count * 3.24 + 0.08);
+      for (let j = 0; j < count; j++) {
+        const t = group(p, 0, j * 3.24, 0),
+          c = [0x984e3b, 0x37586e, 0x797c70, 0xb39d6d, 0x485e60][(k + j) % 5];
+        const q = group(mass, x, j * 3.24, z);
+        q.rotation.y = p.rotation.y;
+        box(q, c, 0, 1.62, 0, 3.21, 3.24, 9.94);
+        for (let a of [-1, 1]) {
+          for (let i = -12; i <= 12; i++)
+            box(t, c, a * 1.61, 1.61, i * 0.393, 0.105, 2.95, 0.19);
+          for (let y of [0.08, 3.16])
+            box(t, iron, 1.61 * a, y, 0, 0.13, 0.16, 10);
+          for (let b of [-1, 1]) {
+            box(t, c, b * 0.79, 1.61, a * 4.975, 1.5, 3.03, 0.05);
+            for (let y of [0.33, 1.52, 2.79])
+              box(t, iron, b * 0.79, y, a * 5, 1.47, 0.07, 0.05);
+            for (let v of [0.42, 1.17])
+              cyl(t, 0x939a9b, b * v, 1.62, a * 5.049, 0.038, 0.038, 2.97, 6);
+            box(t, iron, b * 1.59, 1.62, a * 4.93, 0.12, 3.24, 0.15);
+            box(t, 0xebe2c9, b * 0.85, 2.32, a * 5.024, 0.46, 0.26, 0.04);
+            for (let y of [0.3, 2.86])
+              box(t, 0xcea959, b * 1.45, y, a * 5.02, 0.16, 0.32, 0.046);
           }
         }
       }
-    }
-  }
-  for (const i of [-1, 1]) {
-    if (night) {
-      block(i * 8, -i * 8, 6, 6, 5.3, 0);
-      block(i * 16, i * 12, 5, 9, 6.2, 1);
-      block(i * 6, i * 17, 5, 5, 4.9, 2);
-      block(i * 17, -i * 15, 5, 7, 7, 0);
-      block(i * 4.8, i * 2.6, 2, 5, 2.4, 1);
-      block(i * 11, i * 4, 3, 2, 1.12, 2);
-      block(i * 16, -i * 2, 5, 3, 2.5, 0);
-      block(i * 3, -i * 10, 2, 3, 1.12, 0);
-      for (let k = 0; k < 3; k++)
-        block(i * 6, i * (12.5 - k * 2.4), 2.3, 2.2, 1 + k, 1);
-      for (let k = 0; k < 3; k++) {
-        const z = i * (3 + k * 6);
-        for (let j = -10; j <= 10; j++) {
-          const y = 6.6 + 0.022 * j * j;
-          bar(
-            geo,
-            ink,
-            new V(j * 2, y, z),
-            new V((j + 1) * 2, 6.6 + 0.022 * (j + 1) ** 2, z),
-            0.022,
+      box(p, snow, 0, count * 3.24, 0, 3.42, 0.16, 10.08);
+      for (let j of [-1, 1]) {
+        for (let k = 0; k < 5; k++)
+          ball(
+            p,
+            snow,
+            1.62 * j,
+            0.015,
+            k * 1.85 - 3.8,
+            0.17 + 0.22 * rand(),
+            0.095 + 0.15 * rand(),
+            1.15,
+            1,
           );
-          cyl(
-            geo,
-            neon[(j + 10 + k) % 3],
-            j * 2,
-            y - 0.42,
-            z,
-            0.24,
-            0.24,
-            0.68,
-            10,
+        for (let k = 0; k < 10; k++)
+          box(
+            p,
+            snow,
+            1.66 * j,
+            count * 3.24 - 0.05,
+            k - 4.5,
+            0.05,
+            0.08 + rand() * 0.24,
+            0.99,
           );
-          cyl(geo, ink, j * 2, y - 0.8, z, 0.17, 0.17, 0.1, 8);
-        }
       }
-      for (const x of [2.2, 2.45])
-        box(floor, neon[i > 0 ? 1 : 0], i * x, 0.008, 0, 0.043, 0.015, 42);
-      const glow = new T.PointLight(i > 0 ? 0xff2491 : 0x35caff, 64, 17);
-      glow.position.set(5 * i, 3.8, 5 * i);
-      s.add(glow);
-    } else {
-      block(i * 6, -i * 6, 3.7, 4.2, 5.9, 2);
-      block(i * 15, -i * 6, 3.7, 4.2, 5.9, 2);
-      box(geo, 0xe0a162, i * 10.5, 6.45, -i * 6, 13, 1.2, 4.2);
-      box(geo, 0x427d70, i * 10.5, 6.47, -i * 6, 13.1, 0.34, 4.3);
-      block(i * 10, i * 8, 4.3, 6, 3.4);
-      block(i * 19, i * 14, 4, 10, 4.5);
-      block(i * 21, -i * 18, 7, 4, 4.3);
-      block(i * 5, i * 22, 6, 5, 3.1);
-      block(i * 14, i * 21, 4, 4, 1.3);
-      block(i * 4, i * 1, 2.1, 4, 2.5);
-      block(i * 22, -i * 1, 4, 6, 2.3);
-      block(i * 9, -i * 15, 3, 5, 2.3);
-      block(i * 14, -i * 20, 3, 4, 1.23);
-      block(i * 3, -i * 12, 2.6, 3, 1.21);
-      for (let j = 0; j < 4; j++)
-        block(i * (5 + j * 2.65), i * 13, 2.6, 3.3, 0.97 + j * 0.92, j);
-      for (let j = -1; j <= 1; j++)
-        block(i * 24, i * (13 + j * 5), 2.2, 2.2, 4 + 2 * Math.cos(j * 2), 1);
+    }
+    for (const i of [-1, 1]) {
+      cargo(i * 6, i * 12, false, 2, i + 1);
+      cargo(i * 7, -i * 7, false, 1, 3);
+      cargo(i * 14, i * 17, true, 1, 2);
+      cargo(i * 17, i * 4, false, 2, 0);
+      cargo(i * 20, -i * 16, true, 2, 1);
+      cargo(i * 10, -i * 21, true, 1, 0);
+      cargo(i * 24, i * 11, false, 1, 4);
+      for (let j = 0; j < 3; j++) {
+        const x = i * (10 + j * 2.2),
+          q = block(x, i * 13, 2.1, 2.6, (j + 1) * 1.02, 0x67615a);
+        for (let h = 0.2; h < (j + 1) * 1.02; h += 0.34)
+          box(q, iron, 0, h, 0, 2.13, 0.06, 2.62);
+        box(q, snow, 0, (j + 1) * 1.02, 0, 2.14, 0.07, 2.63);
+      }
+      for (let n = -2; n <= 2; n++) {
+        const mast = group(far, i * 30, 0, n * 13);
+        cyl(mast, iron, 0, 5, 0, 0.095, 0.25, 10);
+        box(mast, iron, 0, 10, 0, 0.5, 1.2, 2.7);
+        for (let j = -2; j <= 2; j++)
+          box(mast, lit(0xffdfac), -i * 0.26, 10, j * 0.49, 0.06, 0.78, 0.38);
+      }
+      for (let j = -3; j <= 3; j++)
+        box(far, iron, j * 11, 2.4, 34 * i, 10, 4.8, 7);
+    }
+    function crane(x, z, angle, scale) {
+      const p = group(trim, x, 0, z);
+      p.scale.setScalar(scale);
+      p.rotation.y = angle;
+      const ochre = 0xbd7e39;
+      for (let a of [-1, 1])
+        for (let b of [-1, 1]) {
+          bar(
+            p,
+            ochre,
+            new V(a * 4, 0, b * 3),
+            new V(a * 1.5, 11, b * 1.5),
+            0.63,
+          );
+          box(p, iron, a * 4, 0.55, b * 3, 1.3, 1.1, 2);
+          bar(
+            p,
+            ochre,
+            new V(a * 1.5, 11, b * 1.5),
+            new V(a * 0.25, 20, b * 0.28),
+            0.33,
+          );
+        }
+      box(p, ochre, 0, 11, 0, 6, 1, 5);
+      box(p, iron, 0, 12.3, 0, 4, 1.9, 4);
+      box(p, ochre, 2, 12.1, 2, 2.2, 2.31, 2);
+      box(p, 0x212f3a, 2, 12.52, 2, 2.27, 1.03, 2.12);
+      const arm = group(p, 0, 13.3, 0);
+      arm.rotation.z = 0.17;
+      for (const b of [-1, 1]) {
+        for (let h of [0, 1.8]) box(arm, ochre, 7, h, b * 0.88, 31, 0.25, 0.22);
+        for (let n = -4; n <= 10; n++)
+          bar(
+            arm,
+            ochre,
+            new V(n * 2, n % 2 ? 1.8 : 0, b * 0.88),
+            new V(n * 2 + 2, n % 2 ? 0 : 1.8, b * 0.88),
+            0.14,
+          );
+        bar(p, iron, new V(0, 20, 0), new V(22, 17, b * 0.88), 0.077);
+        bar(p, iron, new V(0, 20, 0), new V(-8, 12, b * 0.88), 0.09);
+        box(p, iron, 19, 11.6, b * 0.39, 0.044, 9.7, 0.044);
+      }
+      box(p, ochre, 19, 6.68, 0, 0.91, 1, 1.2);
+      ring(p, iron, 19, 5.99, 0, 0.43, 0.11);
+      box(p, iron, -6, 12, 0, 4, 3, 2.4);
+      ball(p, lit(0xff5f3b), 0, 20.1, 0, 0.22, 0.22, 0.22);
+    }
+    crane(-5, -18, 0.15, 1);
+    label(s, "06", -5.9, 12.26, -15.58, 1.76, 1.24, 0.15, "#eadcc1");
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        const x = -5 + 3.95 * i + 0.45 * j,
+          z = -18 - 0.6 * i + 2.97 * j;
+        solid(x, z, 1.62, 2.29, 1.1);
+        solid(x - 0.44 * i, z - 0.26 * j, 1.98, 1.98, 5.3);
+      }
+    crane(34, 9, PI * 0.76, 0.72);
+  }
+  if (id === 2) {
+    const steel = 0x424e59,
+      glass = 0x162638,
+      warm = lit(0xffd7a0),
+      cool = lit(0x9bc8df);
+    function glow(x, y, z, color, power, r) {
+      const light = new T.PointLight(color, power, r);
+      light.position.set(x, y, z);
+      s.add(light);
+    }
+    function room(x, z, w, d, h, n) {
+      const p = block(x, z, w, d, h, 0x929897);
+      for (const i of [-1, 1]) {
+        box(p, glass, i * (w / 2 + 0.01), 1.9, 0, 0.045, 1.72, d * 0.68);
+        for (let k = -5; k <= 5; k++)
+          box(
+            p,
+            steel,
+            i * (w / 2 + 0.053),
+            1.92 + k * 0.144,
+            0,
+            0.08,
+            0.06,
+            d * 0.69,
+          );
+        box(
+          p,
+          n % 2 ? warm : cool,
+          i * (w / 2 + 0.094),
+          2.94,
+          0,
+          0.14,
+          0.071,
+          d * 0.56,
+        );
+        box(p, steel, 0, h - 0.07, 0, w + 0.08, 0.14, d + 0.08);
+        box(p, glass, 0, 1.4, i * (d / 2 + 0.02), 1.81, 2.8, 0.05);
+        for (let j = -4; j <= 4; j++)
+          box(
+            p,
+            steel,
+            0,
+            1.1 + j * 0.22,
+            i * (d / 2 + 0.06),
+            1.71,
+            0.083,
+            0.046,
+          );
+        box(
+          p,
+          n % 2 ? cool : warm,
+          0,
+          2.9,
+          i * (d / 2 + 0.07),
+          1.7,
+          0.064,
+          0.09,
+        );
+        for (const a of [-1, 1])
+          cyl(
+            p,
+            steel,
+            i * (w / 2 - 0.12),
+            h / 2,
+            a * (d / 2 + 0.07),
+            0.068,
+            0.068,
+            h,
+            7,
+          );
+      }
+    }
+    function ac(x, z, w = 3.2, d = 2.2, h = 1.41) {
+      const p = block(x, z, w, d, h, 0x8d989c);
+      box(p, steel, 0, 0.18, 0, w + 0.05, 0.36, d + 0.04);
+      for (let i of [-1, 1]) {
+        for (let j = 0; j < 9; j++)
+          box(
+            p,
+            glass,
+            0,
+            0.43 + j * 0.092,
+            i * (d / 2 + 0.011),
+            w * 0.89,
+            0.045,
+            0.035,
+          );
+        cyl(p, glass, i * w * 0.24, h, 0, 0.64, 0.64, 0.05, 18);
+        for (let j = 0; j < 4; j++)
+          ring(
+            p,
+            steel,
+            i * w * 0.24,
+            h + 0.04,
+            0,
+            0.21 + 0.13 * j,
+            0.018,
+          ).rotation.x = PI / 2;
+        for (let j = 0; j < 3; j++)
+          box(
+            p,
+            steel,
+            i * w * 0.24,
+            h + 0.052,
+            0,
+            1.27,
+            0.02,
+            0.034,
+          ).rotation.y = (j * PI) / 3;
+      }
+    }
+    function step(x, z, w, d, h, c) {
+      const q = block(x, z, w, d, h, c);
+      box(q, steel, 0, h - 0.09, 0, w + 0.06, 0.18, d + 0.06);
+      for (let a of [-1, 1]) {
+        box(q, glass, 0, h / 2, a * (d / 2 + 0.01), w * 0.86, h * 0.68, 0.03);
+        for (let l = -3; l <= 3; l++)
+          box(
+            q,
+            steel,
+            l * w * 0.11,
+            h / 2,
+            a * (d / 2 + 0.05),
+            0.06,
+            h * 0.73,
+            0.08,
+          );
+        for (let b of [-1, 1])
+          box(
+            q,
+            0xb19869,
+            b * w * 0.37,
+            h - 0.11,
+            a * (d / 2 + 0.06),
+            w * 0.2,
+            0.053,
+            0.02,
+          );
+      }
+    }
+    for (let i of [-1, 1]) {
+      room(i * 7, i * 9, 6, 6, 3.84, i + 1);
+      room(i * 14, -i * 4, 6, 5, 5, 1);
+      room(i * 6, -i * 13, 5, 6, 4.3, 2);
+      ac(i * 4, i * 2);
+      ac(i * 15, i * 13);
+      ac(i * 10, -i * 10);
+      for (let k = 0; k < 3; k++) {
+        step(i * (6 + k * 2), i * 13.2, 1.95, 2.32, 1.2 * (k + 1), 0x68727a);
+        step(i * (4 + k * 2.35), -i * 5, 2.28, 2.16, 1.27 * (k + 1), 0x68727a);
+      }
+      for (let k = 0; k < 2; k++)
+        step(
+          i * (9.6 + k * 2.2),
+          -i * 14,
+          2.08,
+          2.3,
+          3.18 - k * 1.16,
+          0x636f74,
+        );
+      for (let j = -4; j <= 4; j++) {
+        const h = 8 + rand() * 46;
+        const city = group(far, j * 7, -9, i * (25 + rand() * 12));
+        box(city, 0x141b25, 0, h / 2, 0, 6.6, h, 7);
+        for (let l = 1; l < h / 2; l++)
+          for (let k = -2; k <= 2; k++)
+            if (rand() > 0.55)
+              box(
+                city,
+                lit(rand() < 0.55 ? 0xc7b594 : 0x93a5bf),
+                k * 1.17,
+                l * 2,
+                -i * 3.52,
+                0.79,
+                0.8,
+                0.04,
+              );
+        box(far, 0x182332, 32 * i, h * 0.5 - 11, j * 7, 9, h, 6.8);
+      }
+      for (let j of [-1, 1]) {
+        const x = i * 11,
+          z = j * 15.7;
+        solid(x, z, 0.35, 0.35, 6);
+        cyl(trim, steel, x, 3, z, 0.078, 0.16, 6);
+        B(steel, x - i * 0.72, 6, z, 1.61, 0.16, 0.28);
+        B(warm, x - i * 1.3, 5.87, z, 0.91, 0.11, 0.43);
+        glow(x - i * 1.3, 5.5, z, 0xffc789, 115, 18);
+      }
+    }
+    const tower = group(trim, -6, 0, -13);
+    for (let i of [-1, 1])
+      for (let j of [-1, 1]) {
+        box(tower, steel, i * 1.63, 6, j * 1.97, 0.25, 12, 0.25);
+        bar(
+          tower,
+          steel,
+          new V(i * 1.63, 4.4, j * 1.97),
+          new V(-i * 1.63, 11.4, j * 1.97),
+          0.094,
+        );
+        solid(-6 + i * 1.63, -13 + j * 1.97, 0.28, 0.28, 12);
+      }
+    solid(-6, -13, 6, 6, 19, 12);
+    solid(-6, -10.4, 10.8, 0.3, 11, 7.56);
+    cyl(tower, 0x715044, 0, 15, 0, 3, 3, 6, 32);
+    for (let j = 0; j < 7; j++)
+      cyl(tower, steel, 0, 12 + j, 0, 3.06, 3.06, 0.091, 32);
+    cyl(tower, steel, 0, 18.8, 0, 0.09, 3.35, 1.6, 32);
+    glow(-5, 14, -8, 0xffb27e, 43, 11);
+    ball(tower, lit(0xff533c), 0, 19.77, 0, 0.17, 0.17, 0.17);
+    box(tower, glass, 0, 9.28, 2.6, 10.8, 3.44, 0.3);
+    label(s, "NOCTURNE", -6, 9.34, -10.2, 10.2, 2.76, 0, "#ff8970");
+    B(lit(0xff765e), -6, 7.6, -10.23, 10.6, 0.071, 0.1);
+    for (const a of [-1, 1]) {
+      const p = group(far, a * 16, 8.3, -22);
+      box(p, 0x111820, 0, 0, 0, 9, 3.6, 0.2);
+      for (const j of [-1, 1]) box(p, steel, j * 3, -6, 0, 0.3, 10, 0.3);
+      for (const y of [-1.71, 1.71])
+        box(p, lit(a === 1 ? 0xff8450 : 0x72c9e2), 0, y, 0.13, 9, 0.074, 0.06);
+      label(
+        s,
+        a === 1 ? "KAI   07" : "METRO",
+        a * 16,
+        8.3,
+        -21.87,
+        8,
+        3,
+        0,
+        a === 1 ? "#ff9568" : "#8bddf4",
+      );
+    }
+    glow(-2, 6, -8, 0xff6149, 125, 19);
+    glow(4, 4, 4, 0x82c9ff, 132, 20);
+    glow(-6, 3, 10, 0xa7d4ff, 86, 16);
+    for (let j = -9; j <= 9; j++) {
+      B(steel, 0, 0.004, j * 2, 40, 0.008, 0.017);
+      B(steel, j * 2, 0.004, 0, 0.017, 0.009, 40);
     }
   }
-  bake(floor, false, road);
-  bake(geo, true, slab);
-  for (const [x, z] of zones)
-    ring(s, lit(0xffeb97), x, 0.032, z, 3, 0.033).rotation.x = PI / 2;
+  bake(base, false, ground);
+  bake(mass, true, stone);
+  bake(trim, true);
+  bake(far);
+  s.userData.details = trim;
+  if (id !== 0) {
+    const rain = id === 2,
+      pts = [];
+    for (let j = 0; j < (rain ? 1500 : 920); j++) {
+      const x = (rand() - 0.5) * 2 * R,
+        y = rand() * 20,
+        z = (rand() - 0.5) * 2 * R;
+      pts.push(x, y, z);
+      if (rain) pts.push(x + 0.05, y + 0.49, z);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
+    const weather = rain
+      ? new T.LineSegments(
+          g,
+          new T.LineBasicMaterial({
+            color: 0xb2c7da,
+            transparent: true,
+            opacity: 0.21,
+            depthWrite: false,
+          }),
+        )
+      : new T.Points(
+          g,
+          new T.PointsMaterial({
+            color: 0xe5ecff,
+            transparent: true,
+            depthWrite: false,
+            opacity: 0.65,
+            size: 0.065,
+          }),
+        );
+    weather.frustumCulled = false;
+    s.add(weather);
+    s.userData.advance = (dt) => {
+      const p = g.attributes.position;
+      for (let j = 0; j < p.count; j += rain ? 2 : 1) {
+        let y = p.getY(j) - dt * (rain ? 19 : 1.5);
+        if (y < 0) y += 20;
+        p.setY(j, y);
+        if (rain) p.setY(j + 1, y + 0.49);
+      }
+      p.needsUpdate = true;
+    };
+  }
 }
