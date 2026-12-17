@@ -46,7 +46,7 @@ const credits =
   ["three", "@fontsource/barlow-condensed", "@fontsource/space-grotesk"]
     .map((key) => read("node_modules/" + key + "/LICENSE"))
     .join("\n\n") +
-  "\nMediaPipe Tasks Vision and Face Landmarker, Google LLC. Packaged for offline use.\n" +
+  "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +
   read("assets/MediaPipe-LICENSE");
 fs.appendFileSync("Play.html", "\n<!--\n" + credits + "\n-->\n");
 fs.mkdirSync("docs", { recursive: true });
@@ -66,11 +66,14 @@ const data =
   ]) +
   ";";
 fs.writeFileSync("docs/portrait-data.js", data);
+const pose =
+  'window.pilotPose="' + pack("assets/pose_landmarker_lite.task") + '";';
+fs.writeFileSync("docs/body-data.js", pose);
 fs.writeFileSync(
   "Play.html",
   read("Play.html").replace(
     "<script>",
-    () => "<script>" + data + "</script><script>",
+    () => "<script>" + data + pose + "</script><script>",
   ),
 );
 

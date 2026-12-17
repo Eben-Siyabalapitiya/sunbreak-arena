@@ -1,7 +1,12 @@
-import { fitPhoto, wearPhoto, disposePhoto } from "./portrait";
+import { outfitRig, outfitArms, casual } from "./outfit";
+let wardrobeData = null;
+const standard = { shoulders: 1, waist: 1, limbs: 1, stride: 1 };
+import { fitBody, fitPhoto, wearPhoto, disposePhoto } from "./portrait";
+let fullFit = false,
+  bodyShape = { shoulders: 1, waist: 1, limbs: 1, stride: 1 };
 let portraitFace = null,
   closePortrait = false;
-import { pilot, pose } from "./runner";
+import { pilot, pose, dress } from "./runner";
 import { bladeGlove, rig, animate } from "./motion";
 import { environment } from "./surface";
 import * as T from "three";
@@ -177,6 +182,10 @@ function resize() {
     bodyPanel ? (showAction === 3 ? 5.83 : 4.11) : 1.99,
   );
   if (bodyPanel && closePortrait) portrait.position.set(0, 1.555, 0.944);
+  portrait.position.y +=
+    0.85 *
+    (fullFit ? bodyShape.stride - 1 : 0) *
+    (bodyPanel && !closePortrait ? 0.5 : 1);
   portrait.setViewOffset(w, h, -w * (bodyPanel ? 0.115 : 0.184), 0, w, h);
 }
 window.onresize = resize;
@@ -213,16 +222,24 @@ function paint() {
   );
   hero.root.rotation.y = -0.31;
   wearPhoto(hero.head, portraitFace);
+  if (fullFit) {
+    outfitRig(hero, wardrobeData || casual, portraitFace);
+    outfitRig(legsRig, wardrobeData || casual, null);
+  }
+  dress(hero, fullFit ? bodyShape : standard);
+  dress(legsRig, fullFit ? bodyShape : standard);
   for (let g of equip) release(g);
   equip = kit.map((_, i) => {
     let g = gun(i, gearSkin(i), true, opt.optics[i]);
     front.add(g);
     if (!isBlade(i)) rig(g, i, gearSkin(i));
     else bladeGlove(g, skins[opt.skin]);
+    if (fullFit) outfitArms(g, wardrobeData || casual);
     g.visible = false;
     return g;
   });
-  $("finish").textContent = skins[opt.skin][0] + "  /  " + kit[opt.gear][0];
+  $("finish").textContent =
+    (fullFit ? "Custom" : skins[opt.skin][0]) + "  /  " + kit[opt.gear][0];
 }
 const modes = ["Relay Rush", "Blitz", "Practice"],
   rules = [
@@ -498,6 +515,8 @@ function drawLobby(lobbyStep) {
   renderer.clearDepth();
   studio.visible = bodyPanel;
   lobby.background = bodyPanel ? new T.Color(0x263139) : null;
+  hero.relaxed = bodyPanel && fullFit && showAction === 0;
+  hero.g.visible = !hero.relaxed;
   if (bodyPanel) {
     const t = clock % 2.14;
     hero.hero = showAction === 0;
@@ -1918,10 +1937,48 @@ window.onkeydown = (e) => {
   if (/^Digit[0-9]$/.test(k)) change((+k.slice(-1) + 9) % 10);
   if (k === "Minus" || k === "Equal") change(k === "Minus" ? 10 : 11);
 };
+const guide =
+  "Use a fully clothed, front-facing photo from head to shoes with arms slightly apart. Use your own or get permission. Fitting stays on this device.";
+function reshape(shape) {
+  bodyShape = shape;
+  for (const key in shape) $(key).value = Math.round(shape[key] * 100);
+  dress(hero, shape);
+  dress(legsRig, shape);
+  resize();
+}
+for (const key in bodyShape)
+  $(key).oninput = () => reshape({ ...bodyShape, [key]: +$(key).value / 100 });
+$("resetBody").onclick = () => {
+  ticket++;
+  wardrobeData = null;
+  applyPhoto(null);
+  reshape({ ...standard });
+  fitMode(true);
+  $("fitNote").textContent = "Outfit, face and proportions cleared.";
+};
+function fitMode(body) {
+  fullFit = body;
+  paint();
+  resize();
+  $("bodyMode").classList.toggle("on", body);
+  $("faceMode").classList.toggle("on", !body);
+  $("bodyTools").hidden = !body;
+  $("lockerDyes").hidden = body;
+  $("faceTools").hidden = body || !portraitFace;
+  $("chooseFace").textContent = body
+    ? "Fit body"
+    : portraitFace
+      ? "Replace photo"
+      : "Use a photo";
+  $("fitNote").textContent = body ? guide : privacyNote;
+  closeView(false);
+}
+$("bodyMode").onclick = () => fitMode(true);
+$("faceMode").onclick = () => fitMode(false);
 const privacyNote = $("fitNote").textContent;
 function closeView(on) {
   closePortrait = on;
-  $("headshot").textContent = on ? "Full body" : "Close-up";
+  $("headshot").textContent = on ? "Zoom out" : "Close-up";
   showAngle = on ? 0.128 : -0.51;
   if (on) {
     showAction = 0;
@@ -1966,15 +2023,43 @@ $("localImage").onchange = async (e) => {
   if (!file) return;
   const id = ++ticket;
   $("fitNote").textContent = "Fitting a 3D face on this device…";
-  $("chooseFace").disabled = true;
+  $("resetBody").disabled =
+    $("bodyMode").disabled =
+    $("faceMode").disabled =
+    $("chooseFace").disabled =
+      true;
   try {
+    if (fullFit) {
+      $("fitNote").textContent = "Fitting your character locally…";
+      const { shape, face, outfit } = await fitBody(file);
+      if (ticket !== id) {
+        disposePhoto(face);
+        return;
+      }
+      wardrobeData = outfit;
+      applyPhoto(face);
+      reshape(shape);
+      fitMode(true);
+      showAction = 0;
+      showAngle = 0.138;
+      updatePoses();
+      resize();
+      $("fitNote").textContent = face
+        ? "Body and face fitted. Fine-tune the sliders or open Face mask."
+        : "Body fitted. Use Face mask with a closer photo to change the face.";
+      return;
+    }
     const face = await fitPhoto(file);
     if (id === ticket) applyPhoto(face);
     else disposePhoto(face);
   } catch (err) {
     if (id === ticket) $("fitNote").textContent = err.message;
   } finally {
-    $("chooseFace").disabled = false;
+    $("resetBody").disabled =
+      $("bodyMode").disabled =
+      $("faceMode").disabled =
+      $("chooseFace").disabled =
+        false;
   }
 };
 function wardrobe(open) {

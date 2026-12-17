@@ -1024,3 +1024,36 @@ body {
     display: none;
   }
 }
+
+#fitModes {
+  display: flex;
+  gap: 4px;
+  margin-top: 12px;
+}
+#fitModes button {
+  flex: 1;
+}
+#bodyTools label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  margin: 5px 0;
+}
+#bodyTools input {
+  width: 60%;
+}
+#resetBody {
+  font-size: 11px;
+  width: 100%;
+}
+#locker:has(#bodyTools:not([hidden])) h2 {
+  font-size: 38px;
+}
+#locker:has(#bodyTools:not([hidden])) #poses {
+  margin: 7px 0;
+}
+#locker:has(#bodyTools:not([hidden])) button {
+  padding: 8px;
+  font-size: 12px;
+}

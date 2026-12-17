@@ -262,6 +262,7 @@ function helmet(p, c, b, hero) {
 }
 function jacket(p, c, b, hero) {
   const torso = group(p);
+  torso.name = "jacket";
   ball(torso, 0x464339, 0, 0.476, 0.022, 0.133, 0.083, 0.123, 3);
   shell(
     torso,
@@ -404,6 +405,7 @@ function jacket(p, c, b, hero) {
 function limb(p, length, r, c, upper, arm, side) {
   const obj = group(p),
     fabric = group(obj);
+  obj.userData.restLength = length;
   const profile = upper
     ? [
         0.68, 0.77, 0.78, 0.79, 0.83, 0.94, 0.97, 0.99, 1, 0.97, 0.96, 0.87,
@@ -701,7 +703,7 @@ function solve(a, b, base, end, hint, L, R) {
   ]) {
     const dir = to.clone().sub(from);
     bone.position.copy(from);
-    bone.scale.y = dir.length() / len;
+    bone.scale.y = dir.length() / (bone.userData.restLength || len);
     bone.quaternion.setFromUnitVectors(down, dir.normalize());
   }
 }
@@ -722,8 +724,11 @@ export function pose(e, dt, time, dx, dz, aim) {
   const low = e.crouch || 0,
     air = e.air ?? min(1, (root.position.y || 0) * 1.74),
     landing = e.landing || 0;
+  const { shoulders = 1, waist = 1, limbs = 1, stride: leg = 1 } = e.fit || {};
+  const stance = 0.55 * waist + 0.45 * limbs;
   const hipY =
-    0.951 -
+    0.951 +
+    0.85 * (leg - 1) -
     0.382 * low -
     landing * 0.127 +
     breath * 0.005 -
@@ -736,7 +741,7 @@ export function pose(e, dt, time, dx, dz, aim) {
       0.153 * landing +
       breath * 0.009 -
       e.flash * 1.04,
-    hero ? -0.119 : -0.156 + 0.167 * stride,
+    e.relaxed ? 0 : hero ? -0.119 : -0.156 + 0.167 * stride,
     -0.078 * e.side * run + 0.037 * stride,
   );
   head.rotation.set(
@@ -759,10 +764,14 @@ export function pose(e, dt, time, dx, dz, aim) {
     const rise =
       air * (0.201 + 0.1 * s) +
       run * (1 - air) * sin(PI * swing) ** 2 * (0.27 + 0.105 * cos(PI * swing));
-    const hip = new V(s * 0.094 + body.position.x, hipY, -s * 0.044 * stride);
+    const hip = new V(
+      s * 0.094 * stance + body.position.x,
+      hipY,
+      -s * 0.044 * stride,
+    );
     const liftHeel = (s < 0 ? 1 : 0) * low * (1 - run);
     const foot = new V(
-      s * (0.138 + 0.065 * low) + e.side * offset * 0.33,
+      s * (0.138 * stance + 0.065 * low) + e.side * offset * 0.33,
       0.101 + rise + 0.091 * liftHeel,
       e.fwd * offset * (1 - 0.44 * low) +
         s * (0.069 + 0.104 * low) * (1 - run) -
@@ -774,8 +783,8 @@ export function pose(e, dt, time, dx, dz, aim) {
       hip,
       foot,
       new V(s * (0.145 + low * 0.165) + e.side * 0.21, 0, 1),
-      0.445,
-      0.445,
+      0.445 * leg,
+      0.445 * leg,
     );
     boot.position.copy(foot);
     boot.rotation.set(
@@ -811,7 +820,7 @@ export function pose(e, dt, time, dx, dz, aim) {
     g.rotation.set(0.66, -0.69, 0.16);
   }
   for (let { upper, fore, fist, s } of arms) {
-    const shoulder = new V(s * 0.213, 0.388, 0);
+    const shoulder = new V(s * 0.213 * shoulders, 0.388, 0);
     let target = new V(s * 0.013, -0.076, s === 1 ? -0.233 : 0.009)
       .applyQuaternion(g.quaternion)
       .add(g.position);
@@ -823,10 +832,16 @@ export function pose(e, dt, time, dx, dz, aim) {
     if (g.userData.blade)
       target =
         s < 0 ? g.position.clone() : new V(0.21, -0.088, 0.19 + 0.12 * stride);
+    if (e.relaxed)
+      target.set(
+        s * (0.14 * shoulders + 0.146 * stance),
+        -0.171,
+        0.095 + 0.008 * breath,
+      );
     fist.position.copy(target);
     fist.rotation.set(
       -0.13 - 0.39 * sprint,
-      hero ? 1.24 : 0.135 * stride,
+      e.relaxed ? s * 0.15 : hero ? 1.24 : 0.135 * stride,
       s * 0.12,
     );
     solve(
@@ -838,5 +853,30 @@ export function pose(e, dt, time, dx, dz, aim) {
       0.316,
       0.284,
     );
+  }
+}
+
+export function dress(e, shape) {
+  const { shoulders, waist, limbs, stride } = shape;
+  e.fit = shape;
+  if(e.pants)e.pants.scale.set(waist,1,1+(waist-1)*.76); const geo = (e.shirt||e.body.getObjectByName("jacket").children[0]).geometry;
+  const pos = geo.attributes.position;
+  const base = (e.baseJacket ??= pos.array.slice());
+  for (let i = 0; i < pos.count; i++) {
+    const y = base[i * 3 + 1],
+      fade = T.MathUtils.smoothstep(y, 0.085, 0.425);
+    const width = waist + (shoulders - waist) * fade;
+    pos.setX(i, base[3 * i] * width);
+    pos.setZ(i, base[3 * i + 2] * (1 + (width - 1) * 0.76));
+  }
+  pos.needsUpdate = true;
+  geo.computeBoundingSphere();
+  for (const { upper, fore } of e.arms) {
+    upper.scale.x = upper.scale.z = limbs * 0.68 + shoulders * 0.32;
+    fore.scale.x = fore.scale.z = 0.37 + 0.63 * limbs;
+  }
+  for (const { thigh, shin } of e.legs) {
+    thigh.scale.x = thigh.scale.z = limbs;
+    shin.scale.x = shin.scale.z = 0.35 + 0.65 * limbs;
   }
 }

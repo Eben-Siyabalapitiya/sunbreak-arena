@@ -35,6 +35,12 @@ async function test() {
         { timeout: 5000 },
       );
     await click("#suit");
+    await click("#bodyMode");
+    await page.locator("#shoulders").press("End");
+    assert.equal(await page.inputValue("#shoulders"), "132");
+    await click("#resetBody");
+    assert.equal(await page.inputValue("#shoulders"), "100");
+    await click("#faceMode");
     for (let i = 2; i <= 5; i++)
       await click("#poses button:nth-child(" + i + ")");
     await click("#lockerBack");

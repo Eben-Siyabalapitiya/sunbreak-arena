@@ -14,11 +14,13 @@ The **Armory** holds eight ranged energy designs and four blades. Choose a finis
 
 ### Fit a local photo
 
-Go to **Character → Use a photo** and select a single, front-facing portrait in JPEG, PNG or WebP format up to 20 MB. Use your own image or ask the other person first. For the best fit, use even lighting, a neutral expression and a clear view of both eyes. Drag the pilot to check the profile. Adjust width and depth, then switch between **Full body** and **Close-up**. During matches the custom pilot appears next to health on desktop screens wider than 960 pixels.
+Go to **Character → Face mask → Use a photo** and select a single, front-facing portrait in JPEG, PNG or WebP format up to 20 MB. Use your own image or ask the other person first. For the best fit, use even lighting, a neutral expression and a clear view of both eyes. Drag the pilot to check the profile. Adjust width and depth, then switch between **Full body** and **Close-up**. During matches the custom pilot appears next to health on desktop screens wider than 960 pixels.
+
+For a complete fit, choose **Character → Full body → Fit body**. Include your shoes. The game estimates proportions from the outline of clothing and the relative positions of joints. It tries to fit the face from the same image. You can replace the face separately with a close-up. Four sliders adjust the build even without a photo. **Clear full body and face** removes the fitted appearance. Full body samples your visible top, sleeves, pants and shoes and wraps those panels around animated clothing. Use a fully clothed, front-facing picture with your arms slightly apart. Sides, hair and the back are approximate. First-person hands still wear game gloves. **Face mask** switches back to the original equipment. You can switch between these looks until reload. Collision size, movement and camera height in matches stay the same for all builds.
 
 The fitting step runs in your browser. No photo, face shape or file name is sent to a server or saved in game preferences. Use **Remove photo** or reload the page to clear the custom appearance. On the hosted version the first fit requests the game’s static model package from this site. The standalone Play.html includes that package. Use a recent browser with WebGL 2, WebAssembly SIMD and gzip decompression.
 
-A single picture gives approximate depth. The pilot keeps the helmet, suit and body. Hair, hidden features and the back of the head cannot be reconstructed from a front view.
+A single picture gives approximate depth. Face mask keeps the helmet, suit and body. Hair, hidden features and the back of the head cannot be reconstructed from a front view.
 
 ## Match rules
 
@@ -47,7 +49,7 @@ Try the three yellow-edged platforms to the right of the starting lane in Practi
 
 ## Build and check
 
-Use Node.js and npm. Run `npm ci` then `npm run build`. Play.html contains the whole game in one file. The hosted docs/index.html loads docs/portrait-data.js only on first use of photo fitting. The docs directory is served by GitHub Pages from main. No server is needed locally. For local HTTP testing, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs`.
+Use Node.js and npm. Run `npm ci` then `npm run build`. Play.html contains the whole game in one file. The hosted docs/index.html loads docs/portrait-data.js on first photo fit and docs/body-data.js on first body fit. The docs directory is served by GitHub Pages from main. No server is needed locally. For local HTTP testing, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs`.
 
 Run `npm test` with Chrome installed for a Playwright smoke test and ten-second animation frame sample. To run it against the hosted version use `npm test -- https://eben-siyabalapitiya.github.io/sunbreak-arena/`. Frame timings depend on the browser, display refresh rate and hardware.
 
@@ -74,4 +76,4 @@ The bundled HDR panorama and texture maps are from [Poly Haven](https://polyhave
 
 The competitors, equipment and movement curves are original procedural designs.
 
-Photo fitting uses [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google LLC and the [Face Landmarker model](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker). See the [Apache 2.0 license](assets/MediaPipe-LICENSE). The build compresses the WebAssembly runtime, loader and [original v1 model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) for local use.
+Photo fitting uses [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) by Google LLC and the [Pose Landmarker Lite model](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task) and the [Face Landmarker model](https://developers.google.com/edge/mediapipe/solutions/vision/face_landmarker). See the [Apache 2.0 license](assets/MediaPipe-LICENSE). The build compresses the WebAssembly runtime, loader and [original v1 model](https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task) for local use.

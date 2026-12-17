@@ -55,9 +55,38 @@
           accept="image/png,image/jpeg,image/webp"
           hidden
         />
+        <div id="fitModes">
+          <button id="faceMode" class="on">Face mask</button
+          ><button id="bodyMode">Full body</button>
+        </div>
         <div class="pictureRow">
           <button class="go" id="chooseFace">Use a photo</button>
           <button id="headshot">Close-up</button>
+        </div>
+        <div id="bodyTools" hidden>
+          <label
+            >Shoulders<input
+              type="range"
+              id="shoulders"
+              min="78"
+              max="132"
+              value="100"
+          /></label>
+          <label
+            >Torso<input type="range" id="waist" min="73" max="143" value="100"
+          /></label>
+          <label
+            >Limbs<input type="range" id="limbs" min="73" max="138" value="100"
+          /></label>
+          <label
+            >Leg length<input
+              type="range"
+              id="stride"
+              min="90"
+              max="109"
+              value="100"
+          /></label>
+          <button id="resetBody">Clear full body and face</button>
         </div>
         <div id="faceTools" hidden>
           <label
@@ -76,7 +105,7 @@
               max="130"
               value="100"
           /></label>
-          <button id="forgetFace">Remove photo</button>
+          <button id="forgetFace">Remove face</button>
         </div>
         <p class="smallPrint" id="fitNote" role="status">
           Use a clear front view of yourself or someone who agrees. Photos stay

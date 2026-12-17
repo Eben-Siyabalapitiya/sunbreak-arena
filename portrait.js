@@ -1,5 +1,6 @@
+import { swatches } from "./outfit";
 import * as T from "three";
-import { FaceLandmarker } from "@mediapipe/tasks-vision";
+import { FaceLandmarker, PoseLandmarker } from "@mediapipe/tasks-vision";
 
 // Only the static, versioned engine is requested. The file, texture and
 // landmarks stay in this document. Never serialize these with preferences.
@@ -10,7 +11,7 @@ async function expand(base64) {
     new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")),
   ).blob();
 }
-async function loadModel() {
+async function loadModel(body = false) {
   if (!window.pilotModel)
     await new Promise((resolve, reject) => {
       const el = document.createElement("script");
@@ -19,7 +20,19 @@ async function loadModel() {
       el.onerror = reject;
       document.head.append(el);
     });
-  const [js, wasm, model] = await Promise.all(window.pilotModel.map(expand));
+  if (body && !window.pilotPose)
+    await new Promise((resolve, reject) => {
+      const el = document.createElement("script");
+      el.src = "./body-data.js";
+      el.onload = resolve;
+      el.onerror = reject;
+      document.head.append(el);
+    });
+  const [js, wasm, model] = await Promise.all(
+    window.pilotModel.map((v, i) =>
+      expand(i === 2 && body ? window.pilotPose : v),
+    ),
+  );
   const wasmLoaderPath = URL.createObjectURL(
     new Blob([js], { type: "text/javascript" }),
   );
@@ -27,7 +40,7 @@ async function loadModel() {
     new Blob([wasm], { type: "application/wasm" }),
   );
   try {
-    return await FaceLandmarker.createFromOptions(
+    return await (body ? PoseLandmarker : FaceLandmarker).createFromOptions(
       { wasmLoaderPath, wasmBinaryPath },
       {
         baseOptions: {
@@ -35,7 +48,9 @@ async function loadModel() {
           delegate: "CPU",
         },
         runningMode: "IMAGE",
-        numFaces: 2,
+        ...(body
+          ? { numPoses: 2, outputSegmentationMasks: true }
+          : { numFaces: 2 }),
       },
     );
   } finally {
@@ -49,7 +64,7 @@ function canvas(w, h) {
   c.height = h;
   return c;
 }
-export async function fitPhoto(file) {
+async function decode(file) {
   if (
     !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
     file.size > 20 * 1024 * 1024
@@ -64,6 +79,10 @@ export async function fitPhoto(file) {
   );
   source.getContext("2d").drawImage(bitmap, 0, 0, source.width, source.height);
   bitmap.close();
+  return source;
+}
+export async function fitPhoto(file) {
+  const source = await decode(file);
   if (!engine)
     engine = loadModel().catch(() => {
       engine = null;
@@ -221,4 +240,120 @@ export function disposePhoto(face) {
   image.width = image.height = 1;
   face.material.map.dispose();
   face.material.dispose();
+}
+
+export async function fitBody(file) {
+  const source = await decode(file);
+  const detector = await loadModel(true).catch(() => {
+    throw Error("Couldn’t start the body model. Try Chrome or Edge.");
+  });
+  let result, shape, head, outfit;
+  try {
+    result = detector.detect(source);
+    if (result.landmarks.length > 1)
+      throw Error("Choose a picture with just one person.");
+    const p = result.landmarks[0],
+      mask = result.segmentationMasks?.[0];
+    if (
+      !p ||
+      !mask ||
+      [0, 11, 12, 23, 24, 25, 26, 27, 28].some(
+        (i) =>
+          p[i].visibility < 0.5 ||
+          p[i].y < 0 ||
+          p[i].y > 1 ||
+          p[i].x < 0 ||
+          p[i].x > 1,
+      )
+    )
+      throw Error(
+        "Show one standing person from head to shoes, facing the camera.",
+      );
+    const { width: w, height: h } = source;
+    const pt = (i) => ({ x: p[i].x * w, y: p[i].y * h });
+    const mid = (i) => ({
+      x: (pt(i).x + pt(i + 1).x) / 2,
+      y: (pt(i).y + pt(i + 1).y) / 2,
+    });
+    const shoulders = mid(11),
+      hip = mid(23),
+      ankles = mid(27),
+      span = ankles.y - shoulders.y;
+    const shoulderWidth = Math.abs(pt(11).x - pt(12).x);
+    if (
+      span < h * 0.36 ||
+      hip.y <= shoulders.y ||
+      ankles.y <= hip.y ||
+      shoulderWidth < span * 0.14 ||
+      Math.abs(shoulders.x - hip.x) > 0.16 * span
+    )
+      throw Error(
+        "Try standing upright, facing forward, with your arms slightly out.",
+      );
+    const data = mask.getAsFloat32Array();
+    function widthAt(x, y) {
+      const row = Math.floor((y * mask.height) / h) * mask.width;
+      const c = Math.floor((x * mask.width) / w);
+      let a = c,
+        b = c;
+      while (a > 0 && data[row + a] > 0.52) a--;
+      while (b < mask.width - 1 && data[row + b] > 0.52) b++;
+      return ((b - a) * w) / mask.width / span;
+    }
+    const sample = (a, b, t) =>
+      widthAt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    const median = (arr) =>
+      arr.sort((a, b) => a - b)[Math.floor(arr.length / 2)];
+    const core = median(
+      [0.42, 0.5, 0.58, 0.65, 0.72].map((t) => sample(shoulders, hip, t)),
+    );
+    const legs = [23, 24]
+      .flatMap((i) =>
+        [0.33, 0.43, 0.53, 0.63].map((t) => sample(pt(i), pt(i + 2), t)),
+      )
+      .filter((v) => v > 0.045 && v < 0.17);
+    const clamp = (x, l, r) => Math.min(r, Math.max(l, x));
+    const shoulder = shoulderWidth / span / 0.27;
+    // Relax silhouette measurements toward joint spacing if sleeves touch the waist.
+    const torso = core - 0.088 * T.MathUtils.smoothstep(core, 0.28, 0.448);
+    const waist = clamp((0.78 * torso) / 0.247 + 0.22 * shoulder, 0.73, 1.43);
+    shape = {
+      shoulders: clamp(shoulder * 0.78 + 0.22 * waist, 0.78, 1.32),
+      waist,
+      limbs: clamp(
+        legs.length >= 3 ? (0.66 * median(legs)) / 0.101 + 0.34 * waist : waist,
+        0.73,
+        1.38,
+      ),
+      stride: clamp((ankles.y - hip.y) / span / 0.613, 0.9, 1.09),
+    };
+    outfit = swatches(source, mask, data, pt, mid, span, shape);
+    const nose = pt(0),
+      size = span * 0.318;
+    const crop = canvas(512, 512);
+    crop
+      .getContext("2d")
+      .drawImage(
+        source,
+        nose.x - size / 2,
+        nose.y - size * 0.54,
+        size,
+        size,
+        0,
+        0,
+        512,
+        512,
+      );
+    head = await new Promise((done) => crop.toBlob(done));
+  } finally {
+    result?.close();
+    detector.close();
+    source.width = source.height = 1;
+  }
+  let face = null;
+  if (head)
+    try {
+      face = await fitPhoto(head);
+    } catch {}
+  return { shape, face, outfit };
 }
