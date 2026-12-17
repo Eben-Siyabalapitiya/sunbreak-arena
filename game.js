@@ -402,7 +402,14 @@ $("help").onclick = () =>
 $("full").onclick = () =>
   document.fullscreenElement
     ? document.exitFullscreen()
-    : document.documentElement.requestFullscreen();
+    : document.documentElement
+        .requestFullscreen()
+        // In fullscreen, Keyboard Lock lets the game keep Ctrl+W, Ctrl+T etc.
+        .then(() => navigator.keyboard?.lock?.())
+        .catch(() => {});
+document.addEventListener("fullscreenchange", () => {
+  if (!document.fullscreenElement) navigator.keyboard?.unlock?.();
+});
 function inspect() {
   release(model);
   model = gun(opt.gear, gearSkin(opt.gear), true, opt.optics[opt.gear]);
@@ -2099,8 +2106,22 @@ window.onwheel = (e) => {
     change((gunId + (e.deltaY > 0 ? 1 : kit.length - 1)) % kit.length);
 };
 window.onkeyup = (e) => keys.delete(e.code);
+// While playing, stop the browser acting on game keys (Ctrl+W/S/D, Alt, F-keys…)
+// so crouching or combos never close or change the tab.
+const blockKeys = (e) =>
+  state === "play" &&
+  (e.ctrlKey || e.metaKey || e.altKey || /^(F\d|Tab|Space|Backspace|Arrow)/.test(e.code));
+window.addEventListener("keyup", (e) => blockKeys(e) && e.preventDefault());
+// Ask before leaving if a shortcut still slips through outside fullscreen.
+window.addEventListener("beforeunload", (e) => {
+  if (state === "play" || state === "pause") {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
 window.onkeydown = (e) => {
   let k = e.code;
+  if (blockKeys(e)) e.preventDefault();
   if (e.repeat) return;
   if (state !== "play") {
     if (bodyPanel && k === "Escape" && $("dialog").hidden) {
