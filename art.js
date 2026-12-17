@@ -32,7 +32,7 @@ export const kit = [
   ["Cyclone", "Spiral blade", 0, 0.44, 82, 0, 1.08, 0, 1],
   ["Falcon", "Field blade", 0, 0.38, 69, 0, 1.08, 0, 1],
   ["Hawk", "Heavy axe", 0, 0.67, 128, 0, 1.08, 0, 1],
-  ["Bastion", "Shield · guard vs bots", 0, 0.64, 74, 0, 1.06, 0, 1],
+  ["Bastion", "Shield · frontal guard", 0, 0.64, 74, 0, 1.06, 0, 1],
 ];
 export const isBlade = (id) => kit[id][2] === 0;
 // Where the hands sit on each real gun: support hand z and height change,
@@ -245,7 +245,12 @@ new GLTFLoader().parse(
       const scale =
         [0.65, 0.72, 0.64, 0.82, 1.1][i - 5] / bounds.getSize(new V()).y;
       o.position.copy(bounds.getCenter(new V())).multiplyScalar(-1);
-      o.position.y += [0.135, 0.16, 0.135, 0.19, 0][i - 5] / scale;
+      // Center the actual handle in the fist. The curved blade has an
+      // asymmetric finger ring and a tip offset well below its grip.
+      o.position.y += [0.19, 0.205, 0.115, 0.205, 0][i - 5] / scale;
+      if (i === 7) o.position.z -= 0.102 / scale;
+      if (i === 8) o.position.z -= 0.015 / scale;
+      if (i !== 9) frame.rotation.y = i === 7 ? -0.72 : -0.52;
       if (i === 9) o.position.z = -0.14 / scale;
       frame.scale.setScalar(scale);
       return frame;

@@ -10,7 +10,7 @@ Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish 
 
 Choose **Map & time** above the lobby title. Sol Station has stepped decks, Breakwater has warehouses and overhead cranes, and Frostline has a relay courtyard and radar labs. Set minutes and seconds for Relay Rush or Blitz. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The host chooses the duel map.
 
-Use keys 1 through 0 for all ten items. Hold right click with Bastion to reduce frontal bot damage. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Use keys 1 through 0 for all ten items. Bastion automatically blocks frontal shots in bot matches and duels. Hold right click to widen the guard. Melee and shock orbs bypass it. Helmet hits deal double projectile damage. Duel starts rotate through separated positions behind cover. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Play with a friend
 

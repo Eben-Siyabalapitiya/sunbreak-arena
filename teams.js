@@ -1,7 +1,7 @@
 import { Peer } from "peerjs";
 const $ = (id) => document.getElementById(id);
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0];
-const prefix = "sunbreak-duel-v1-";
+const prefix = "sunbreak-duel-v2-";
 export function teams(modal, close, start, receive, quit, selectedMap) {
   let active = null;
   function stop() {

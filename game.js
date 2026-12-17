@@ -250,6 +250,8 @@ function paint() {
   release(hero?.root);
   release(legsRig?.root);
   legsRig = pilot(map, skins[opt.skin], false, 0);
+  // The GLB can resolve after the shadow pass. Exclude the whole socket.
+  legsRig.g.visible = false;
   legsRig.body.traverse((part) => {
     if (part.isMesh) part.material = shadowOnly;
   });
@@ -534,7 +536,7 @@ function inspect() {
       " power  /  " +
       k[3] +
       "s recovery" +
-      (i === 9 ? " · Hold right click against frontal bot hits" : "")
+      (i === 9 ? " · Blocks frontal shots · Aim for wider guard" : "")
     : k[2] +
       " cells   /   " +
       k[4] +
@@ -1136,7 +1138,7 @@ function popup(at, value, crit) {
   if (!opt.damageNumbers) return;
   const el = document.createElement("div");
   el.className = "dmg" + (crit ? " crit" : "");
-  el.textContent = Math.round(value);
+  el.textContent = (crit ? "HEAD ×2 · " : "") + Math.round(value);
   document.body.append(el);
   popups.push({
     el,
@@ -1168,13 +1170,30 @@ function popupStep(dt) {
       ")";
   }
 }
+let blockTime = 0;
+function guardState() {
+  return gunId === 9 ? (ads > 0.5 ? 2 : 1) : 0;
+}
+function defended(guard, facing, defender, attacker) {
+  if (!guard) return false;
+  const x = attacker.x - defender.x,
+    z = attacker.z - defender.z;
+  return (
+    -(Math.sin(facing) * x + Math.cos(facing) * z) >=
+    Math.hypot(x, z) * (guard === 2 ? 0.12 : 0.5)
+  );
+}
+function blocked() {
+  blockTime = 0.48;
+  sound("seat");
+  burst(eye.clone().addScaledVector(dir, 0.95), 0x65e6ff, 5);
+}
 function damage(e, value, crit, source) {
   if (duel) {
     if (duel.freeze > 0) return;
-    hitTime = 0.16;
-    sound("hit");
-    if (duel.host) adjudicate(value, false);
-    else duel.send(["hit", duel.round, value]);
+    const bullet = source !== "Shock orb" && !isBlade(gunId);
+    if (duel.host) adjudicate(value, false, bullet, crit);
+    else duel.send(["hit", duel.round, value, +bullet, +crit]);
     return;
   }
   e.hp -= value;
@@ -1223,6 +1242,37 @@ function charge(manual = false) {
     sound("reload");
   }
 }
+// Test the animated helmet independently before the broader body volumes.
+function pickTarget(origin, d, limit, melee = false) {
+  const ray = new T.Ray(origin, d),
+    point = new V(),
+    sphere = new T.Sphere();
+  let best = null;
+  function entry(node, y, r) {
+    sphere.center.set(0, y, 0).applyMatrix4(node.matrixWorld);
+    sphere.radius = r + (melee ? 0.48 : 0);
+    if (sphere.containsPoint(origin)) return 0.001;
+    return ray.intersectSphere(sphere, point)
+      ? point.distanceTo(origin)
+      : Infinity;
+  }
+  for (const enemy of enemies) {
+    if (enemy.hp <= 0 || !enemy.root.visible) continue;
+    enemy.head.updateWorldMatrix(true, false);
+    const head = melee ? Infinity : entry(enemy.head, 0.018, 0.207);
+    const body = Math.min(
+      entry(enemy.body, 0.326, 0.306),
+      entry(enemy.body, 0.066, 0.29),
+      entry(enemy.root, 0.61 - 0.21 * (enemy.crouch || 0), 0.266),
+      entry(enemy.root, 0.253, 0.25),
+    );
+    const critical = head < limit && head <= body + 0.18;
+    const distance = critical ? head : body;
+    if (distance < limit && (!best || distance < best.distance))
+      best = { enemy, distance, critical };
+  }
+  return best;
+}
 function shoot() {
   const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
     slash = isBlade(gunId);
@@ -1264,26 +1314,12 @@ function shoot() {
     let near = trace(eye, d, slash ? 2.88 : 62),
       target = null,
       critical = false;
-    for (let e of enemies)
-      if (e.hp > 0) {
-        for (let [y, r] of [
-          [1.68, 0.32],
-          [1.28, 0.48],
-          [0.82, 0.372],
-          [0.38, 0.322],
-        ]) {
-          let v = e.p.clone().sub(eye);
-          v.y += y * (1 - 0.28 * (e.crouch || 0));
-          let t = v.dot(d),
-            rr = r + (slash ? 0.56 : 0),
-            delta = rr * rr - (v.lengthSq() - t * t);
-          if (t > 0 && delta > 0 && t - Math.sqrt(delta) < near) {
-            near = Math.max(0.001, t - Math.sqrt(delta));
-            target = e;
-            critical = y === 1.68;
-          }
-        }
-      }
+    const contact = pickTarget(eye, d, near, slash);
+    if (contact) {
+      near = contact.distance;
+      target = contact.enemy;
+      critical = contact.critical;
+    }
     let p = eye.clone().addScaledVector(d, near);
     if (gunId === 4) {
       const m = pulse();
@@ -1333,10 +1369,11 @@ function hostile(e, to, distance) {
   e.flash = 0.087;
   sound("bot", 0, e.p);
   if (!hit) return;
-  hp -=
-    gunId === 9 && ads > 0.6 && dir.dot(to) < -0.42
-      ? 2
-      : [8, 11, 15][opt.skill];
+  if (defended(guardState(), yaw, player, e.p)) {
+    blocked();
+    return;
+  }
+  hp -= [8, 11, 15][opt.skill];
   regen = 4;
   hurt = 0.42;
   lastHit = Math.atan2(-to.x, -to.z) + yaw;
@@ -1498,6 +1535,7 @@ function respawn() {
     swap =
     toast =
       0;
+  blockTime = 0;
   boost = healed = 0;
   hp = 150;
   ground = true;
@@ -1535,6 +1573,7 @@ function step(dt) {
   hurt = Math.max(0, hurt - dt);
   toast -= dt;
   hitTime -= dt;
+  blockTime -= dt;
   if (!duel && regen <= 0 && hp > 0) hp = Math.min(150, hp + 28 * dt);
   dash -= dt;
   dashTime -= dt;
@@ -1795,17 +1834,23 @@ function hud() {
   $text("kill", toast > 0 ? killText : "");
   $text(
     "notice",
-    reload
-      ? "RELOADING  " + reload.toFixed(1)
-      : healed > 0
-        ? "HEALTH RESTORED"
-        : boost > 0
-          ? "OVERDRIVE  /  " + Math.ceil(boost) + "s"
-          : sight > 0
-            ? "SCAN ACTIVE"
-            : ammo[gunId] && ammo[gunId] <= kit[gunId][2] * 0.2
-              ? "R  •  RELOAD"
-              : "",
+    blockTime > 0
+      ? "BLOCKED"
+      : gunId === 9
+        ? ads > 0.5
+          ? "WIDE GUARD"
+          : "FRONT GUARD"
+        : reload
+          ? "RELOADING  " + reload.toFixed(1)
+          : healed > 0
+            ? "HEALTH RESTORED"
+            : boost > 0
+              ? "OVERDRIVE  /  " + Math.ceil(boost) + "s"
+              : sight > 0
+                ? "SCAN ACTIVE"
+                : ammo[gunId] && ammo[gunId] <= kit[gunId][2] * 0.2
+                  ? "R  •  RELOAD"
+                  : "",
   );
   $("respawn").hidden = !dead;
   if (dead) $text("respawn", "Rebooting   /   " + dead.toFixed(1));
@@ -1927,7 +1972,7 @@ function drawMatch(dt = 1 / 60) {
   });
   const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
   m.position.x += downView * 0.237;
-  m.position.y -= downView * 0.072;
+  m.position.y -= downView * (blade ? 0.16 : 0.235);
   renderer.clearDepth();
   renderer.render(front, fp);
   hud();
@@ -1987,6 +2032,61 @@ function badge() {
 }
 
 let duel = null;
+const rivalShield = gun(9, skins[0]);
+enemies[0].body.add(rivalShield);
+rivalShield.position.set(-0.04, 0.17, 0.35);
+rivalShield.rotation.y = PI;
+rivalShield.visible = false;
+function showGuard(level) {
+  rivalShield.visible = !!level;
+  rivalShield.position.y = level === 2 ? 0.3 : 0.17;
+  enemies[0].g.visible = !level;
+}
+// The random room number gives both peers the same shuffled list.
+// Only use separated, reachable pairs behind cover.
+function spawnPairs(code) {
+  const pairs = [];
+  for (let x = -18; x <= 18; x += 3)
+    for (let z = 9; z <= 18; z += 3) {
+      const a = new V(x, 0, z),
+        b = new V(-x, 0, -z);
+      if (
+        !walkable(a) ||
+        !walkable(b) ||
+        zonePaths[0][cell(a)] < 0 ||
+        zonePaths[0][cell(b)] < 0
+      )
+        continue;
+      const delta = b.clone().sub(a);
+      if (
+        trace(new V(x, 1.62, z), delta.clone().normalize()) <
+        delta.length() - 1
+      )
+        pairs.push([a, b]);
+    }
+  let seed = Number(code);
+  function random() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  for (let i = pairs.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
+  }
+  const sequence = [];
+  while (pairs.length) {
+    const prev = sequence.at(-1);
+    const i = prev
+      ? pairs.findIndex(
+          ([a, b]) =>
+            Math.min(a.distanceTo(prev[0]), b.distanceTo(prev[0])) >= 9,
+        )
+      : 0;
+    const pair = pairs.splice(Math.max(i, 0), 1)[0];
+    sequence.push(random() < 0.5 ? pair : pair.reverse());
+  }
+  return sequence;
+}
 const stopTeam = teams(
   modal,
   close,
@@ -2007,19 +2107,22 @@ const stopTeam = teams(
 function roundStart() {
   const e = enemies[0];
   respawn();
-  if (!duel.host) {
-    player.z = -16.4;
-    yaw = PI;
-  }
+  duel.spawns ??= spawnPairs(duel.code);
+  const pair = duel.spawns[duel.round % duel.spawns.length];
+  const rival = pair[+duel.host];
+  player.copy(pair[+!duel.host]);
+  yaw = Math.atan2(player.x - rival.x, player.z - rival.z);
+  duel.guard = 0;
+  showGuard(0);
   for (const b of enemies) {
     b.hp = 0;
     b.root.visible = b.shadow.visible = false;
     b.scan.hidden = true;
   }
   spawn(e, true);
-  e.p.set(0, 0, -player.z);
+  e.p.copy(rival);
   duel.dest.copy(e.p);
-  e.root.rotation.y = duel.host ? 0 : PI;
+  e.root.rotation.y = yaw;
   e.name = "Rival";
   e.crouch = 0;
   hp = e.hp = 150;
@@ -2027,7 +2130,7 @@ function roundStart() {
   duel.ready = false;
   duel.next = 0;
 }
-function syncRound(home, away, left, right) {
+function syncRound(home, away, left, right, crit, value) {
   if (!duel) return;
   const e = enemies[0],
     host = duel.host;
@@ -2037,6 +2140,12 @@ function syncRound(home, away, left, right) {
   if (life < hp) {
     hurt = 0.38;
     sound("hurt");
+  }
+  if ((host ? away : home) < e.hp) {
+    popup(e.p, value, crit);
+    hitTime = 0.16;
+    $("hit").style.color = crit ? "#ffe44d" : "white";
+    sound("hit");
   }
   hp = life;
   e.hp = host ? away : home;
@@ -2073,8 +2182,16 @@ function syncRound(home, away, left, right) {
   orbs = [];
   roundStart();
 }
-function adjudicate(value, remote) {
+function adjudicate(value, remote, bullet, crit) {
   if (!duel?.host || duel.freeze > 0) return;
+  const guard = remote
+    ? defended(guardState(), yaw, player, duel.dest)
+    : defended(duel.guard, duel.facing, duel.dest, player);
+  if (bullet && guard) {
+    if (remote) blocked();
+    else duel.send(["block", duel.round]);
+    return;
+  }
   const home = Math.max(0, hp - (remote ? value : 0)),
     away = Math.max(0, enemies[0].hp - (remote ? 0 : value));
   const packet = [
@@ -2082,6 +2199,8 @@ function adjudicate(value, remote) {
     away,
     score + Number(!away),
     enemyScore + Number(!home),
+    +crit,
+    value,
   ];
   duel.send(["result", duel.round, ...packet]);
   syncRound(...packet);
@@ -2089,7 +2208,11 @@ function adjudicate(value, remote) {
 function receiveDuel(m) {
   if (!duel || m[1] !== duel.round || state === "end") return;
   const e = enemies[0];
-  if (m[0] === "move" && m.length === 10) {
+  if (m[0] === "block" && !duel.host) blocked();
+  if (m[0] === "move" && m.length === 11) {
+    duel.guard = m[10] === 2 ? 2 : m[10] === 1 ? 1 : 0;
+    duel.facing = m[5];
+    showGuard(duel.guard);
     duel.dest.set(
       clamp(m[2], -21, 21),
       clamp(m[3], 0, 10),
@@ -2112,13 +2235,15 @@ function receiveDuel(m) {
       );
     }
   }
-  if (m[0] === "hit" && m.length === 3 && m[2] > 0)
-    adjudicate(Math.min(m[2], 270), true);
+  if (m[0] === "hit" && m.length === 5 && m[2] > 0)
+    adjudicate(Math.min(m[2], 270), true, !!m[3], !!m[4]);
   if (
     !duel.host &&
     m[0] === "result" &&
-    m.length === 6 &&
-    m.slice(2).every((v) => v >= 0 && v <= 150)
+    m.length === 8 &&
+    m[7] > 0 &&
+    m[7] <= 270 &&
+    m.slice(2, 7).every((v) => v >= 0 && v <= 150)
   )
     syncRound(...m.slice(2));
 }
@@ -2139,6 +2264,7 @@ function duelTick(dt) {
       pitch,
       +!ground,
       +(kick > 0.51),
+      guardState(),
     ]);
   }
   const a = e.p.clone();
@@ -2204,6 +2330,7 @@ $("start").onclick = start;
 function leave() {
   if (duel) {
     stopTeam();
+    showGuard(0);
     duel = null;
     document.exitPointerLock?.();
   }

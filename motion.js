@@ -281,21 +281,21 @@ export function animate(m, ctx) {
     if (id === 9) {
       m.position.set(
         0.46 - 0.22 * ads + drift,
-        -0.52 + 0.19 * ads + bob - 0.05 * sprint,
+        -0.54 + 0.105 * ads + bob - 0.05 * sprint,
         -0.71 - 0.19 * slash,
       );
       m.rotation.set(-0.06, -0.36 + 0.27 * ads, roll - 0.14 + 0.08 * slash);
       return;
     }
     m.position.set(
-      0.344 - ads * 0.126 - slash * 0.29 + drift - inspect * 0.196,
-      -0.241 + bob - slash * 0.051 + inspect * 0.039,
-      -0.724 - slash * 0.16,
+      0.34 - ads * 0.084 - slash * 0.29 + drift - inspect * 0.13,
+      -0.214 + bob - slash * 0.052 + inspect * 0.046,
+      -0.698 - slash * 0.16,
     );
     m.rotation.set(
-      -0.31 - sprint * 0.27 - ads * 0.26 - slash * 0.34 - air * 0.2,
-      -0.86 + inspect * 1.44 + slash * 0.4,
-      0.21 + slash * 0.8 + roll + inspect * 0.48,
+      -0.52 - sprint * 0.16 - ads * 0.12 - slash * 0.48 - air * 0.13,
+      -0.53 + inspect * 1.16 + slash * 0.22,
+      0.38 + slash * 0.68 + roll + inspect * 0.28,
     );
     return;
   }
@@ -393,48 +393,78 @@ export function animate(m, ctx) {
   arm.quaternion.setFromUnitVectors(new V(0, 1, 0), span.normalize());
 }
 
-// Right-hand glove and flexible cuff for Talon.
+// Curl the fingers around the shared grip axis, with the thumb across the index finger.
 export function bladeGlove(m, skin) {
-  const palm = group(m);
-  ball(palm, ink, 0.011, -0.011, 0.001, 0.091, 0.122, 0.082, 3);
+  const palm = group(m, 0, -0.018, 0);
+  palm.scale.setScalar(0.9);
+  ball(palm, ink, 0.033, -0.021, 0.001, 0.067, 0.108, 0.084, 3);
   for (let i = 0; i < 4; i++) {
-    const y = -0.078 + i * 0.051,
-      z = 0.053 - 0.004 * Math.abs(2 - i);
+    const y = [-0.073, -0.029, 0.019, 0.068][i],
+      width = [0.021, 0.024, 0.025, 0.024][i],
+      x = [-0.055, -0.063, -0.067, -0.062][i];
     contour(
       palm,
-      0x30302d,
+      0x302f2c,
       [
-        [0.034, y, 0.007, 0.022],
-        [0.014, y, z, 0.025],
-        [-0.036, y, z, 0.024],
-        [-0.071, y, 0.034, 0.024],
-        [-0.08, y, 0, 0.023],
-        [-0.059, y, -0.039, 0.021],
-        [-0.036, y, -0.062, 0.008],
+        [0.057, y - 0.01, 0.012, width],
+        [0.025, y, 0.055, width * 1.13],
+        [-0.018, y + 0.003, 0.058, width * 1.08],
+        [x, y, 0.034, width],
+        [x - 0.006, y, -0.013, width * 0.96],
+        [-0.044, y, -0.046, width * 0.87],
+        [-0.008, y, -0.055, width * 0.73],
+        [0.003, y, -0.051, 0.004],
       ],
-      16,
-      12,
+      22,
+      14,
     );
-
-    box(palm, 0x5b5549, -0.086, y, z - 0.002, 0.034, 0.033, 0.044, 0.01);
-    box(palm, ink, -0.021, y, z + 0.033, 0.034, 0.04, 0.008, 0.003);
+    contour(
+      palm,
+      0x1d1d1c,
+      [
+        [x - 0.019, y, 0.014, 0.003],
+        [x - 0.012, y, 0.047, width * 0.7],
+        [-0.03, y + 0.002, 0.073, width * 0.82],
+        [0.003, y, 0.078, width * 0.61],
+        [0.018, y, 0.07, 0.002],
+      ],
+      12,
+      10,
+    );
+    contour(
+      palm,
+      0x524d42,
+      [
+        [x - 0.013, y - 0.011, 0.051, 0.001],
+        [x - 0.009, y, 0.057, 0.0017],
+        [x - 0.013, y + 0.011, 0.051, 0.001],
+      ],
+      6,
+      6,
+    );
   }
   contour(
     palm,
-    ink,
+    0x383733,
     [
-      [0.069, -0.012, 0.019, 0.023],
-      [0.048, 0.024, 0.061, 0.032],
-      [0.019, 0.074, 0.072, 0.031],
-      [-0.011, 0.101, 0.065, 0.029],
-      [-0.039, 0.098, 0.045, 0.016],
+      [0.063, -0.055, 0.025, 0.018],
+      [0.059, -0.008, 0.063, 0.034],
+      [0.039, 0.045, 0.075, 0.034],
+      [0.009, 0.079, 0.075, 0.029],
+      [-0.028, 0.083, 0.069, 0.025],
+      [-0.053, 0.059, 0.065, 0.021],
+      [-0.058, 0.048, 0.06, 0.005],
     ],
-    16,
-    12,
+    20,
+    14,
   );
-  box(palm, 0x48483c, 0.013, 0.089, 0.071, 0.075, 0.053, 0.06, 0.019);
+  contour(palm, ink, [
+    [0.049, 0.019, 0.093, 0.006],
+    [0.033, 0.056, 0.103, 0.014],
+    [0.008, 0.08, 0.099, 0.005],
+  ]);
   const cuff = group(palm, 0.018, -0.101, 0.028);
-  cuff.rotation.x = -0.568;
+  cuff.rotation.x = -0.53;
   cyl(cuff, 0x423f38, 0, -0.148, 0, 0.081, 0.116, 0.339, 24);
   for (let j = 0; j < 5; j++)
     cyl(
@@ -443,8 +473,8 @@ export function bladeGlove(m, skin) {
       0,
       -0.04 - j * 0.02,
       0,
-      0.102,
-      0.104,
+      0.088,
+      0.092,
       0.019,
       24,
     );
