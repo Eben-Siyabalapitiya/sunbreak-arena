@@ -625,15 +625,15 @@ function inspect() {
     blade = isBlade(i);
   $("gearInfo").textContent = blade
     ? k[4] +
-      " power  /  " +
+      " damage  ·  " +
       k[3] +
-      "s recovery" +
+      "s swing" +
       (i === 9 ? " · Blocks frontal shots · Aim for wider guard" : "")
     : k[2] +
-      " cells   /   " +
+      " rounds  ·  " +
       k[4] +
       (k[8] > 1 ? " × " + k[8] : "") +
-      " power   /   " +
+      " damage  ·  " +
       magnify(i) +
       "× zoom";
   $("items").replaceChildren();
@@ -2960,7 +2960,7 @@ function summary(win) {
   rank();
   dyes();
   save();
-  const rewards = ["", "Abyss camo", "Prism optic", "Gilded camo"];
+  const rewards = ["", "Slate camo", "Prism optic", "Bronze camo"];
   const unlock = Array.from(
     { length: Math.floor(opt.xp / 500) - prev },
     (_, i) => rewards[prev + 1 + i],

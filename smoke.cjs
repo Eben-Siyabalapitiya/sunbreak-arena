@@ -73,7 +73,9 @@ async function test() {
     await page.selectOption("#quality", { index: 0 });
     await page.selectOption("#quality", { index: 1 });
     await click("#back");
+    await click("#suit");
     await click("#dyes button:nth-child(3)");
+    await click("#lockerBack");
     await click("#gear");
     assert.equal(await page.locator("#items button").count(), 11);
     await click('[data-item="3"]');

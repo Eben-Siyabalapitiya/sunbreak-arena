@@ -1968,3 +1968,44 @@ footer {
   opacity: 0.48;
   cursor: not-allowed;
 }
+
+/* Home cleanup: one name on screen, camo lives in Operators, quieter friend row. */
+#heroTag,
+#suitRow {
+  display: none;
+}
+#home header button {
+  flex: none;
+  min-width: 0;
+  padding: 0 1.5vw;
+}
+#home header #playTab {
+  margin-left: 2.5vw;
+}
+body:has(#home:not([hidden])) #stats:not(:empty) {
+  top: auto;
+  bottom: 8px;
+}
+.teamBtns {
+  align-items: center;
+  margin-top: 14px;
+}
+.teamBtns span {
+  flex: 1;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: #c9ced3;
+}
+.teamBtns button {
+  flex: 0 0 auto;
+  padding: 10px 22px;
+  border-color: #ffffff33;
+  background: #0f151bb3;
+}
+.onlineNote {
+  display: none;
+}
+/* One charcoal palette for every dialog, matching the menu. */
+#dialog #panel {
+  background: linear-gradient(160deg, #161b1fe8, #0e1214f2);
+}

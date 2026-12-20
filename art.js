@@ -16,10 +16,10 @@ export const PI = Math.PI,
 // Real-world finishes: body, trim, and a dim accent instead of bright glow.
 export const skins = [
   ["Graphite", 0x3a3d3f, 0x2b2d2f, 0x5a5d60],
-  ["Circuit", 0x3d4232, 0x2a2c26, 0x55594a],
-  ["Orchid", 0x6b604c, 0x3a3833, 0x6e6656],
-  ["Abyss", 0x2f3a40, 0x22282c, 0x4c5a62],
-  ["Gilded", 0x262626, 0x6d5f48, 0x7a6a4e],
+  ["Olive Drab", 0x3d4232, 0x2a2c26, 0x55594a],
+  ["Desert Tan", 0x6b604c, 0x3a3833, 0x6e6656],
+  ["Slate", 0x2f3a40, 0x22282c, 0x4c5a62],
+  ["Bronze", 0x262626, 0x6d5f48, 0x7a6a4e],
 ];
 // name, type, magazine, fire delay, damage, reload, zoom, spread, pellets
 export const kit = [
