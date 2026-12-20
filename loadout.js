@@ -1,8 +1,10 @@
 export const classes = [
-  ["Assault rifles", [0]],
-  ["SMGs", [1]],
-  ["Marksman", [2, 3]],
+  ["Assault rifles", [0, 11, 12]],
+  ["SMGs", [1, 13, 14, 15]],
+  ["Machine guns", [16]],
+  ["Marksman", [2, 3, 17]],
   ["Shotguns", [10]],
+  ["Pistols", [18]],
   ["Launchers", [4]],
   ["Shields", [9]],
   ["Knives", [5, 6, 7]],
@@ -10,9 +12,11 @@ export const classes = [
 ];
 export const melee = (i) => [5, 6, 7, 8].includes(i);
 export const letters = "BGHIJKLMNOUXYZ".split("");
+// New guns reuse the closest silhouette; the pistol gets its own.
+const like = { 11: 0, 12: 0, 13: 1, 14: 1, 15: 1, 16: 10, 17: 3 };
 export function slots(p) {
   let [a, b, c] = Array.isArray(p.slots) ? p.slots : [p.gear, 1, p.gear];
-  const gun = (i) => [0, 1, 2, 3, 4, 9, 10].includes(i);
+  const gun = (i) => [0, 1, 2, 3, 4, 9, 10].includes(i) || (i >= 11 && i <= 18);
   if (!gun(a)) a = 0;
   if (!gun(b) || a === b) b = a === 1 ? 0 : 1;
   return [a, b, melee(c) ? c : 5];
@@ -41,10 +45,11 @@ const icons = [
   "M20 2H40V13L30 21L20 13ZM24 6V9H36V6Z",
   "M0 7H9L14 5H38V7H57V11H51V14H32V12H21L18 19H13L15 12H9L0 17Z",
 ];
+icons[18] = "M14 5H50V11H32L30 13H27L25 20H17L19 11H14Z";
 export function icon(j) {
   return (
     '<svg aria-hidden="true" viewBox="0 0 60 22"><path fill="currentColor" fill-rule="evenodd" d="' +
-    icons[j] +
+    icons[like[j] ?? j] +
     '"/></svg>'
   );
 }

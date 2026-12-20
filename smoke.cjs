@@ -77,7 +77,7 @@ async function test() {
     await click("#dyes button:nth-child(3)");
     await click("#lockerBack");
     await click("#gear");
-    assert.equal(await page.locator("#items button").count(), 11);
+    assert.equal(await page.locator("#items button").count(), 19);
     await click('[data-item="3"]');
     await click("#carry button:nth-child(2)");
     await click("#lenses button:nth-child(6)");

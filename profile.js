@@ -129,6 +129,7 @@ function preferences(p) {
       Array.isArray(p[k]) &&
         (p[k].length === 4 ||
           p[k].length === 10 ||
+          p[k].length === 11 ||
           p[k].length === kit.length ||
           p[k].length === 12) &&
         p[k].every(

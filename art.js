@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import packData from "./assets/guns/pack7.glb";
+import extraData from "./assets/guns/extra.glb";
 export const PI = Math.PI,
   V = T.Vector3,
   ink = 0x232529,
@@ -33,8 +34,19 @@ export const kit = [
   ["Falcon", "Field blade", 0, 0.38, 69, 0, 1.08, 0, 1],
   ["Hawk", "Heavy axe", 0, 0.67, 128, 0, 1.08, 0, 1],
   ["Bastion", "Shield · frontal guard", 0, 0.64, 74, 0, 1.06, 0, 1],
-  ["Tempest", "Scatter shotgun", 7, 0.72, 15, 1.9, 1.25, 0.075, 9],
+  ["Tempest", "Pump shotgun", 7, 0.72, 15, 1.9, 1.25, 0.075, 9],
+  ["AK-47", "Assault rifle", 30, 0.1, 31, 1.55, 1.45, 0.017, 1],
+  ["SCAR-L", "Assault rifle", 30, 0.094, 27, 1.5, 1.5, 0.013, 1],
+  ["MP5", "Submachine gun", 30, 0.075, 21, 1.25, 1.3, 0.02, 1],
+  ["Vector", "Submachine gun", 25, 0.055, 17, 1.3, 1.25, 0.025, 1],
+  ["P90", "Submachine gun", 50, 0.067, 18, 1.85, 1.3, 0.022, 1],
+  ["PKM", "Light machine gun", 100, 0.082, 25, 3.3, 1.4, 0.022, 1],
+  ["Barrett .50", "Anti-materiel sniper", 5, 0.95, 150, 2.5, 4.5, 0.004, 1],
+  ["Desert Eagle", "Heavy pistol", 7, 0.33, 48, 1.3, 1.2, 0.012, 1],
 ];
+// Which gunshot sample each weapon plays.
+export const voice = (id) =>
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 0, 1, 1, 1, 0, 3, 2][id];
 export const isBlade = (id) => kit[id][2] === 0;
 // Where the hands sit on each real gun: support hand z and height change,
 // pistol grip z and height (game units, measured from the model profiles).
@@ -46,6 +58,16 @@ export const holds = [
   [-0.45, -0.01, 0.02, -0.16],
 ];
 holds[10] = [-0.46, 0.006, 0.04, -0.13];
+holds.push(
+  [-0.33, 0.03, 0.06, -0.12],
+  [-0.36, 0.04, 0.04, -0.12],
+  [-0.24, 0, 0.12, -0.15],
+  [-0.2, -0.01, 0.12, -0.16],
+  [-0.16, -0.02, 0.05, -0.13],
+  [-0.42, 0, 0.04, -0.13],
+  [-0.35, 0.02, -0.09, -0.12],
+  [-0.05, -0.03, -0.03, -0.1],
+);
 export const optics = [
   ["Reflex", 1.25],
   ["Halo", 1.5],
@@ -54,7 +76,7 @@ export const optics = [
   ["Ranger", 3.4],
   ["Horizon", 5],
 ];
-export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0, 0];
+export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -200,6 +222,22 @@ const modelNames = [
   "MK_153_SMAW_Rocket",
 ];
 let models = null;
+// Mute the packs' bright palette toward real gunmetal and furniture.
+function tone(scene) {
+  scene.traverse((m) => {
+    const t = m.material?.map;
+    if (!t || t.userData.toned) return;
+    t.userData.toned = true;
+    const c = document.createElement("canvas");
+    c.width = t.image.width;
+    c.height = t.image.height;
+    const x = c.getContext("2d");
+    x.filter = "saturate(0.3) brightness(0.72)";
+    x.drawImage(t.image, 0, 0);
+    t.image = c;
+    t.needsUpdate = true;
+  });
+}
 const pending = [];
 new GLTFLoader().parse(
   packData.buffer.slice(
@@ -208,20 +246,7 @@ new GLTFLoader().parse(
   ),
   "",
   (gltf) => {
-    // Mute the pack's bright palette toward real gunmetal and furniture.
-    gltf.scene.traverse((m) => {
-      const t = m.material?.map;
-      if (!t || t.userData.toned) return;
-      t.userData.toned = true;
-      const c = document.createElement("canvas");
-      c.width = t.image.width;
-      c.height = t.image.height;
-      const x = c.getContext("2d");
-      x.filter = "saturate(0.3) brightness(0.72)";
-      x.drawImage(t.image, 0, 0);
-      t.image = c;
-      t.needsUpdate = true;
-    });
+    tone(gltf.scene);
     models = modelNames.map((n, i) => {
       const o = fitModel(gltf.scene.getObjectByName(n));
       if (i < 5 || i === 10) return o;
@@ -243,20 +268,53 @@ new GLTFLoader().parse(
       frame.scale.setScalar(scale);
       return frame;
     });
-    pending.splice(0).forEach((f) => f());
+    if (extras) pending.splice(0).forEach((f) => f());
   },
   (e) => console.error("Gun models failed to load", e),
 );
+// More real guns: "Weapon Pack of 10/100" Parts 1, 2, 3, 6 and 8 by OBUR Games
+// (CC BY 4.0). Kit id: node name, real length in game units, stock end z.
+const extraNames = {
+  10: ["Remington870", 1.27, 0.343],
+  11: ["AK-47", 1.06, 0.343],
+  12: ["FN_SCAR_L", 1.07, 0.343],
+  13: ["HK_MP5", 0.82, 0.343],
+  14: ["KrissVector", 0.74, 0.343],
+  15: ["FN_P90", 0.6, 0.343],
+  16: ["PKM", 1.25, 0.343],
+  17: ["Barret_M82A1", 1.73, 0.62],
+  18: ["Desert_Eagle", 0.33, 0.05],
+};
+let extras = null;
+new GLTFLoader().parse(
+  extraData.buffer.slice(
+    extraData.byteOffset,
+    extraData.byteOffset + extraData.byteLength,
+  ),
+  "",
+  (gltf) => {
+    tone(gltf.scene);
+    extras = {};
+    for (const [id, [n, length, rear]] of Object.entries(extraNames))
+      extras[id] = fitModel(gltf.scene.getObjectByName(n), length, rear);
+    if (models) pending.splice(0).forEach((f) => f());
+  },
+  (e) => console.error("Extra gun models failed to load", e),
+);
 // The pack's guns point along +x with the magazine toward -z; the game's guns
 // point along -z with +y up, the stock ending at z = 0.343 and the bore at y = 0.
-function fitModel(node) {
+function fitModel(node, length, rear = 0.343) {
   const holder = new T.Group(),
     inner = node.clone();
   inner.position.set(0, 0, 0);
   inner.quaternion.identity();
   inner.scale.set(1, 1, 1);
   holder.add(inner);
-  const s = 1.18 / 40.85;
+  let s = 1.18 / 40.85;
+  if (length) {
+    const size = new T.Box3().setFromObject(inner, true).getSize(new V());
+    s = length / size.x;
+  }
   inner.applyMatrix4(
     new T.Matrix4()
       .makeBasis(new V(0, 0, -1), new V(-1, 0, 0), new V(0, 1, 0))
@@ -279,15 +337,20 @@ function fitModel(node) {
       }
     }
   });
-  inner.position.add(new V(0, -(lo + hi) / 2, 0.343 - box.max.z));
+  inner.position.add(new V(0, -(lo + hi) / 2, rear - box.max.z));
   return holder;
 }
 export function pulse() {
   return models?.[10].clone();
 }
 export function gun(id, skin, detail = true, optic = factory[id]) {
-  if (id === 10) id = 2;
-  else if (id < modelNames.length) {
+  if (extraNames[id]) {
+    const o = group(),
+      add = () => extras && o.add(extras[id].clone());
+    extras ? add() : pending.push(add);
+    return o;
+  }
+  if (id < modelNames.length) {
     const o = group(),
       add = () => o.add(models[id].clone());
     models ? add() : pending.push(add);

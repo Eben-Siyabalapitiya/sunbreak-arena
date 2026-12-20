@@ -41,6 +41,7 @@ import {
   cyan,
   red,
   ink,
+  voice,
 } from "./art";
 import { arenas, arena, light, blob, plans, walls, zones } from "./world";
 const $ = (id) => document.getElementById(id),
@@ -1739,8 +1740,8 @@ function shoot() {
   }
   cd += delay * (boost > 0 ? 0.73 : 1);
   kick = 1;
-  shake = gunId === 3 ? 0.071 : 0.03;
-  sound("gun", gunId);
+  shake = gunId === 3 || gunId === 17 ? 0.071 : gunId === 18 ? 0.05 : 0.03;
+  sound("gun", voice(gunId));
   let origin = eye
       .clone()
       .add(
@@ -1749,7 +1750,8 @@ function shoot() {
     spread = scatter * (1 - (kit[gunId][8] > 1 ? 0.22 : 0.96) * ads);
   if (!slash) {
     const amount =
-      ([0.016, 0.01, 0.02, 0.041, 0.051][gunId] || 0.034) * (1 - 0.54 * ads);
+      ([0.016, 0.01, 0.02, 0.041, 0.051, , , , , , 0.034, 0.022, 0.018, 0.011, 0.009, 0.01, 0.016, 0.06, 0.045][gunId] || 0.034) *
+      (1 - 0.54 * ads);
     kickY = Math.min(0.074, kickY + amount * (1 + 0.05 * Math.min(trigger, 6)));
     kickX += Math.sin(trigger * (0.9 + 0.09 * gunId) + gunId) * amount * 0.43;
     const muzzle = origin.clone().addScaledVector(dir, 0.46);
@@ -1822,8 +1824,8 @@ function shoot() {
         origin,
         p,
         gearSkin(gunId)[3],
-        gunId === 3 ? 0.047 : 0.021,
-        gunId === 3 ? 0.172 : 0.058,
+        gunId === 3 || gunId === 17 ? 0.047 : 0.021,
+        gunId === 3 || gunId === 17 ? 0.172 : 0.058,
       );
     if (target) {
       if (!slash && !connected) {

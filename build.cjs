@@ -56,7 +56,7 @@ const credits =
   ]
     .map((key) => read("node_modules/" + key + "/LICENSE"))
     .join("\n\n") +
-  '\n"Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b), resized and recolored, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
+  '\n"Weapon Pack of 10/100" Parts 1, 2, 3, 6, 7 and 8 by OBUR Games (https://sketchfab.com/OburGames), and "Weapon Pack of 10/100 Part 7" by OBUR Games (https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b), resized and recolored, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
   '\n"Game Ready Low Poly Tactical Character" by DanlyVostok (https://sketchfab.com/3d-models/game-ready-low-poly-tactical-character-68213c7d97a04b1b963599180210f5bd), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n"Elle - Sci-Fi Anime Girl" by Kai Sama (https://sketchfab.com/3d-models/elle-sci-fi-anime-girl-e16bf07a62e54b8ea99ca2653675bb41), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n"Anime Character Model - Boy" by VR Avatars (https://sketchfab.com/3d-models/anime-character-model-boy-c6a4ffb843c04103a3586e794c493846), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).\n' +
   "\nMediaPipe Tasks Vision and Face and Pose Landmarkers, Google LLC. Packaged for offline use.\n" +
   read("assets/MediaPipe-LICENSE");
