@@ -2,12 +2,231 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import data from "./assets/operator.glb";
+import kaedeData from "./assets/characters/tactical.glb";
+import elleData from "./assets/characters/elle.glb";
+import renData from "./assets/characters/hoodie.glb";
 const V = T.Vector3,
   Q = T.Quaternion;
 let source;
-export const operatorsReady = new GLTFLoader()
-  .parseAsync(data.slice().buffer, "")
-  .then((g) => (source = g));
+// Downloaded Sketchfab characters (CC BY 4.0). The original soldier rig stays
+// as an invisible driver, and each character copies its pose every frame.
+export const operators = [
+  { name: "Kaede", data: kaedeData, credit: "DanlyVostok" },
+  { name: "Elle", data: elleData, credit: "Kai Sama" },
+  { name: "Ren", data: renData, credit: "VR Avatars" },
+  { name: "Vanguard" },
+];
+const loader = new GLTFLoader();
+export const operatorsReady = Promise.all([
+  loader.parseAsync(data.slice().buffer, "").then((g) => (source = g)),
+  ...operators.map((o) =>
+    o.data
+      ? loader.parseAsync(o.data.slice().buffer, "").then((g) => (o.gltf = g))
+      : null,
+  ),
+]);
+// VRoid / VRChat bone names mapped onto the soldier rig's Mixamo names.
+const vroid = {
+  C_Hips: "Hips",
+  C_Spine: "Spine",
+  C_Chest: "Spine1",
+  C_UpperChest: "Spine2",
+  C_Neck: "Neck",
+  C_Head: "Head",
+};
+for (const [s, side] of [
+  ["L", "Left"],
+  ["R", "Right"],
+])
+  Object.assign(vroid, {
+    [s + "_Shoulder"]: side + "Shoulder",
+    [s + "_UpperArm"]: side + "Arm",
+    [s + "_LowerArm"]: side + "ForeArm",
+    [s + "_Hand"]: side + "Hand",
+    [s + "_Thumb1"]: side + "HandThumb1",
+    [s + "_Index1"]: side + "HandIndex1",
+    [s + "_Middle1"]: side + "HandMiddle1",
+    [s + "_Middle2"]: side + "HandMiddle2",
+    [s + "_Middle3"]: side + "HandMiddle3",
+    [s + "_UpperLeg"]: side + "UpLeg",
+    [s + "_LowerLeg"]: side + "Leg",
+    [s + "_Foot"]: side + "Foot",
+    [s + "_ToeBase"]: side + "ToeBase",
+  });
+const boneKey = (name) => {
+  const n = name.replace(/^mixamorig/, "").replace(/_\d+$/, "");
+  return vroid[n.replace(/^J_Bip_/, "")] || n;
+};
+// Each bone is turned so it points at this child in the shared T-pose.
+const chain = {
+  Hips: "Spine",
+  Spine: "Spine1",
+  Spine1: "Spine2",
+  Spine2: "Neck",
+  Neck: "Head",
+};
+for (const side of ["Left", "Right"])
+  Object.assign(chain, {
+    [side + "Shoulder"]: side + "Arm",
+    [side + "Arm"]: side + "ForeArm",
+    [side + "ForeArm"]: side + "Hand",
+    [side + "Hand"]: side + "HandMiddle1",
+    [side + "HandMiddle1"]: side + "HandMiddle2",
+    [side + "HandMiddle2"]: side + "HandMiddle3",
+    [side + "UpLeg"]: side + "Leg",
+    [side + "Leg"]: side + "Foot",
+    [side + "Foot"]: side + "ToeBase",
+  });
+const bonesOf = (root) => {
+  const out = {};
+  root.traverse((o) => {
+    if (o.isBone && !out[boneKey(o.name)]) out[boneKey(o.name)] = o;
+  });
+  return out;
+};
+const depth = (o) => (o.parent ? depth(o.parent) + 1 : 0);
+// Rest pose of the driver: its T-pose clip, in model space.
+let driverRest;
+function restOfDriver() {
+  if (driverRest) return driverRest;
+  const model = clone(source.scene),
+    mixer = new T.AnimationMixer(model);
+  mixer.clipAction(source.animations.find((c) => /tpose/i.test(c.name))).play();
+  mixer.update(0);
+  model.updateMatrixWorld(true);
+  const bones = bonesOf(model),
+    q = {},
+    p = {};
+  for (const k in bones) {
+    q[k] = bones[k].getWorldQuaternion(new Q());
+    p[k] = bones[k].getWorldPosition(new V());
+  }
+  return (driverRest = { q, p, head: p.Head.y - p.LeftFoot.y });
+}
+// Rest pose of a character, bent into the driver's T-pose so animations line up.
+// A character inside a holder, turned to face the same way as the driver.
+function build(op) {
+  const holder = new T.Group(),
+    model = clone(op.gltf.scene);
+  holder.add(model);
+  if (op.flip) model.rotation.y = Math.PI;
+  holder.updateMatrixWorld(true);
+  return holder;
+}
+function restOf(op) {
+  if (op.rest) return op.rest;
+  const dr = restOfDriver();
+  let model = build(op),
+    b0 = bonesOf(model);
+  const side = (bones, p) =>
+    Math.sign(
+      (p ? p.LeftArm : bones.LeftArm.getWorldPosition(new V())).x -
+        (p ? p.RightArm : bones.RightArm.getWorldPosition(new V())).x,
+    );
+  if (side(b0) !== side(null, dr.p)) {
+    op.flip = true;
+    model = build(op);
+  }
+  const bones = bonesOf(model),
+    keys = Object.keys(bones)
+      .filter((k) => dr.q[k])
+      .sort((a, b) => depth(bones[a]) - depth(bones[b]));
+  for (const k of keys) {
+    const c = chain[k];
+    if (!c || !bones[c] || !dr.p[c]) continue;
+    const b = bones[k],
+      from = bones[c].getWorldPosition(new V()).sub(b.getWorldPosition(new V())),
+      to = dr.p[c].clone().sub(dr.p[k]);
+    if (from.lengthSq() < 1e-10) continue;
+    const turn = new Q().setFromUnitVectors(from.normalize(), to.normalize()),
+      world = turn.multiply(b.getWorldQuaternion(new Q()));
+    b.quaternion.copy(b.parent.getWorldQuaternion(new Q()).invert().multiply(world));
+    b.updateMatrixWorld(true);
+  }
+  const q = {},
+    p = {};
+  for (const k of keys) {
+    q[k] = bones[k].getWorldQuaternion(new Q());
+    p[k] = bones[k].getWorldPosition(new V());
+  }
+  return (op.rest = { keys, q, p, scale: dr.head / (p.Head.y - p.LeftFoot.y) });
+}
+// Shows the chosen character on a soldier rig; the soldier's meshes are hidden.
+export function wear(e, index) {
+  const op = operators[index] || operators[0];
+  e.look?.removeFromParent();
+  e.look = null;
+  const driver = e.rig?.model;
+  if (!driver) return;
+  driver.traverse((o) => o.isMesh && (o.visible = !op.gltf));
+  if (!op.gltf) return;
+  const rest = restOf(op),
+    model = build(op),
+    bones = bonesOf(model);
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    o.userData.shared = true;
+    o.frustumCulled = false;
+    o.castShadow = true;
+  });
+  // Bind-pose transforms in the holder: set once, since only mapped bones move.
+  model.updateMatrixWorld(true);
+  const db = e.rig.bones,
+    keys = rest.keys.filter((k) => db[k]),
+    dr = restOfDriver(),
+    held = (o) => {
+      const r = new Q();
+      o.matrixWorld.decompose(new V(), r, new V());
+      return r;
+    },
+    link = keys.map((k) => {
+      const b = bones[k];
+      let up = b.parent;
+      while (up && !keys.some((n) => bones[n] === up)) up = up.parent;
+      const pk = up ? keys.find((n) => bones[n] === up) : null;
+      return {
+        k,
+        b,
+        pk,
+        // Parent rotation relative to the nearest mapped ancestor (or fixed).
+        rel: pk ? held(bones[pk]).invert().multiply(held(b.parent)) : held(b.parent),
+        undo: dr.q[k].clone().invert(),
+      };
+    }),
+    hipsParent = bones.Hips.parent.matrixWorld.clone().invert(),
+    now = {},
+    inv = new T.Matrix4(),
+    m = new T.Matrix4(),
+    q = new Q(),
+    p = new Q(),
+    v = new V(),
+    sc = new V();
+  for (const k of keys) now[k] = new Q();
+  e.root.add(model);
+  e.look = model;
+  e.lookSync = () => {
+    model.position.copy(driver.position);
+    model.quaternion.copy(driver.quaternion);
+    model.scale.copy(driver.scale).multiplyScalar(rest.scale);
+    driver.updateMatrixWorld(true);
+    inv.copy(driver.matrixWorld).invert();
+    for (const { k, b, pk, rel, undo } of link) {
+      // The driver's change since its T-pose, added on top of this rig's T-pose.
+      m.multiplyMatrices(inv, db[k].matrixWorld).decompose(v, q, sc);
+      const target = now[k].copy(q).multiply(undo).multiply(rest.q[k]);
+      p.copy(rel);
+      if (pk) p.premultiply(now[pk]);
+      b.quaternion.copy(p.invert().multiply(target));
+      if (k === "Hips") {
+        m.multiplyMatrices(inv, db.Hips.matrixWorld);
+        b.position
+          .setFromMatrixPosition(m)
+          .divideScalar(rest.scale)
+          .applyMatrix4(hipsParent);
+      }
+    }
+  };
+}
 function align(b, child, target) {
   const origin = b.getWorldPosition(new V()),
     from = child.getWorldPosition(new V()).sub(origin).normalize(),
@@ -41,7 +260,7 @@ function reach(a, b, h, target, hint) {
   );
   align(b, h, target);
 }
-export function soldier(e, skin) {
+export function soldier(e, skin, look = e.j % 3 || 0) {
   if (!source || e.rig) return;
   for (const c of e.root.children)
     if (c !== e.body && c !== e.marker) c.visible = false;
@@ -74,6 +293,7 @@ export function soldier(e, skin) {
     ["Arm", "ForeArm", "Hand", "HandMiddle1"].map((k) => bones[side + k]),
   );
   e.rig = { model, mixer, bones };
+  wear(e, look);
   e.collapse = (dt) => {
     const t = Math.min(dt, e.fall);
     bones.Spine1.rotateX(t * 0.59);
@@ -83,6 +303,7 @@ export function soldier(e, skin) {
     bones.RightForeArm.rotateY(t * 0.73);
     bones.LeftArm.rotateZ(t * 0.77);
     model.rotation.z -= t * 0.22;
+    e.lookSync?.();
   };
 
   e.animateRig = (dt, t, aim) => {
@@ -143,5 +364,6 @@ export function soldier(e, skin) {
         ),
       );
     }
+    e.lookSync?.();
   };
 }

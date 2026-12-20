@@ -1,5 +1,5 @@
 import { gradeAt } from "./wear";
-import { operatorsReady, soldier } from "./operator";
+import { operators, operatorsReady, soldier, wear } from "./operator";
 import { createFilm } from "./film";
 import { unlock as audio, mix as mixAudio, cue } from "./audio";
 import { aid, supplyMeshes, casings } from "./supplies";
@@ -294,7 +294,7 @@ function paint() {
     outfitRig(legsRig, wardrobeData || casual, null);
   }
   dress(hero, fullFit ? bodyShape : standard);
-  if (!fullFit && !portraitFace) soldier(hero, opt.skin);
+  if (!fullFit && !portraitFace) soldier(hero, opt.skin, opt.operator);
   dress(legsRig, fullFit ? bodyShape : standard);
   for (let g of equip) release(g);
   equip = kit.map((_, i) => {
@@ -3397,7 +3397,23 @@ function wardrobe(open) {
   updatePoses();
   resize();
 }
+function updateOperators() {
+  $("operatorPick").innerHTML = "";
+  operators.forEach((o, i) => {
+    const b = document.createElement("button");
+    b.textContent = o.name;
+    b.classList.toggle("on", i === opt.operator);
+    b.onclick = () => {
+      opt.operator = i;
+      save();
+      wear(hero, i);
+      updateOperators();
+    };
+    $("operatorPick").append(b);
+  });
+}
 function updatePoses() {
+  updateOperators();
   $("poses").innerHTML = "";
   ["Stand", "Run", "Strafe", "Jump", "Crouch"].forEach((label, i) => {
     let b = document.createElement("button");
@@ -3492,7 +3508,7 @@ Promise.all([
   profile.load(),
   operatorsReady.then(() => {
     for (const e of enemies) soldier(e);
-    if (!fullFit && !portraitFace) soldier(hero, opt.skin);
+    if (!fullFit && !portraitFace) soldier(hero, opt.skin, opt.operator);
   }),
 ])
   .catch(() => {

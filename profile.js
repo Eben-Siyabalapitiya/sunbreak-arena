@@ -154,6 +154,7 @@ function preferences(p) {
   out.callsign =
     typeof p.callsign === "string" ? p.callsign.slice(0, 15) : "Vega";
   out.damageNumbers = p.damageNumbers !== false;
+  out.operator = [0, 1, 2, 3].includes(p.operator) ? p.operator : 0;
   return out;
 }
 export function profiles(modal, get, put, opt) {

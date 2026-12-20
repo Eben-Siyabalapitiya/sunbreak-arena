@@ -2009,3 +2009,14 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #dialog #panel {
   background: linear-gradient(160deg, #161b1fe8, #0e1214f2);
 }
+#operatorPick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 10px 0 0;
+}
+#operatorPick button.on,
+#operatorPick button.on:hover {
+  background: #ddd5c4;
+  color: #15191c;
+}
