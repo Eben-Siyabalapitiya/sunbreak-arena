@@ -225,6 +225,30 @@ export function wear(e, index) {
           .applyMatrix4(hipsParent);
       }
     }
+    // Arm lengths differ from the driver's, so solve each arm onto the
+    // driver's wrists: that keeps both hands on the gun.
+    const turn = model.getWorldQuaternion(new Q());
+    for (const side of ["Left", "Right"]) {
+      const a = bones[side + "Arm"],
+        f = bones[side + "ForeArm"],
+        h = bones[side + "Hand"],
+        da = db[side + "Arm"],
+        df = db[side + "ForeArm"],
+        dh = db[side + "Hand"];
+      if (!a || !f || !h || !da || !df || !dh) continue;
+      const wrist = dh.getWorldPosition(new V()),
+        shoulder = da.getWorldPosition(new V()),
+        elbow = df
+          .getWorldPosition(new V())
+          .sub(shoulder.lerp(wrist, 0.5));
+      reach(a, f, h, wrist, elbow);
+      h.quaternion.copy(
+        h.parent
+          .getWorldQuaternion(new Q())
+          .invert()
+          .multiply(turn.clone().multiply(now[side + "Hand"])),
+      );
+    }
   };
 }
 function align(b, child, target) {

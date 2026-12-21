@@ -188,6 +188,50 @@ export function rig(m, id, skin) {
   bake(sleeve, false, ripstop);
   m.userData.parts = { arm, glove, fingers, thumb, pack, led, sleeve, right };
 }
+// Weapons follow their pose on a spring, like most shooters: switching
+// raises the new weapon from below, shots kick it back and it settles.
+function settle(m, ctx) {
+  const u = m.userData,
+    now = ctx.time,
+    dt = Math.min(1 / 30, Math.max(0, now - (u.t ?? now))),
+    target = [
+      m.position.x,
+      m.position.y,
+      m.position.z,
+      m.rotation.x,
+      m.rotation.y,
+      m.rotation.z,
+    ];
+  if (u.t === undefined || now - u.t > 0.1) {
+    u.s = target.slice();
+    u.s[1] -= 0.34;
+    u.s[3] -= 0.75;
+    u.s[5] -= 0.35;
+    u.v = [0, 0, 0, 0, 0, 0];
+    u.kick = ctx.kick;
+  }
+  u.t = now;
+  if (!isBlade(ctx.id) && ctx.kick > (u.kick ?? 0) + 0.3) {
+    const [, , , , power, , , , pellets] = kit[ctx.id],
+      p = Math.min(2.4, Math.max(0.5, (power * pellets) / 32)) *
+        (1 - 0.45 * ctx.ads);
+    u.v[1] += 0.2 * p;
+    u.v[2] += 1.15 * p;
+    u.v[3] += 4.4 * p;
+    u.v[4] += (Math.random() - 0.5) * 1.4 * p;
+    u.v[5] += (Math.random() - 0.5) * 2.2 * p;
+  }
+  u.kick = ctx.kick;
+  // Aiming stiffens the spring so the sights settle quickly.
+  const k = isBlade(ctx.id) ? 1300 : lerp(240, 720, ctx.ads),
+    c = 2 * Math.sqrt(k) * 0.8;
+  for (let i = 0; i < 6; i++) {
+    u.v[i] += (k * (target[i] - u.s[i]) - c * u.v[i]) * dt;
+    u.s[i] += u.v[i] * dt;
+  }
+  m.position.set(u.s[0], u.s[1], u.s[2]);
+  m.rotation.set(u.s[3], u.s[4], u.s[5]);
+}
 export function animate(m, ctx) {
   const {
     id,
@@ -262,12 +306,12 @@ export function animate(m, ctx) {
     sprint * (0.044 + step * 0.022) +
     impact * 0.11 +
     air * 0.008 +
-    swap * 1.4 +
     dashing * 0.089;
   const up = vertical * 0.012;
   const bob = (0.033 * ctx.crouch + step * 0.014 + breathe - dip - up) * ready;
   const drift =
-    (sprint * walk * 0.047 + sway + walk * 0.024 - lean * 0.026) * ready;
+    (sprint * walk * 0.047 + sway + walk * 0.024 - lean * 0.026) * ready,
+    rise = (ctx.swayY || 0) * ready;
   const roll =
     (sprint * (0.24 + walk * 0.093) +
       walk * 0.025 -
@@ -285,18 +329,38 @@ export function animate(m, ctx) {
         -0.71 - 0.19 * slash,
       );
       m.rotation.set(-0.06, -0.36 + 0.27 * ads, roll - 0.14 + 0.08 * slash);
+      settle(m, ctx);
       return;
     }
+    const u = m.userData;
+    if (kick > (u.swing ?? 0) + 0.3) u.side = -(u.side || -1);
+    u.swing = kick;
+    const t = kick > 0 ? 1 - kick : 1,
+      side = u.side || 1,
+      wind = curve(t, [
+        [0, 0],
+        [0.18, 1],
+        [0.3, 0],
+      ]),
+      strike = curve(t, [
+        [0, 0],
+        [0.18, 0],
+        [0.42, 1],
+        [0.62, 1],
+        [1, 0],
+      ]);
     m.position.set(
-      0.34 - ads * 0.084 - slash * 0.29 + drift - inspect * 0.13,
-      -0.214 + bob - slash * 0.052 + inspect * 0.046,
-      -0.698 - slash * 0.16,
+      0.34 - ads * 0.084 + drift - inspect * 0.13 +
+        side * (0.09 * wind - 0.3 * strike) + (side < 0 ? 0.12 * strike : 0),
+      -0.214 + bob + rise + inspect * 0.046 + 0.06 * wind - 0.07 * strike,
+      -0.698 + 0.06 * wind - 0.2 * strike,
     );
     m.rotation.set(
-      -0.52 - sprint * 0.16 - ads * 0.12 - slash * 0.48 - air * 0.13,
-      -0.53 + inspect * 1.16 + slash * 0.22,
-      0.38 + slash * 0.68 + roll + inspect * 0.28,
+      -0.52 - sprint * 0.16 - ads * 0.12 - air * 0.13 + 0.25 * wind - 0.5 * strike,
+      -0.53 + inspect * 1.16 + side * 0.3 * strike,
+      0.38 + roll + inspect * 0.28 + side * (0.45 * wind - 0.85 * strike),
     );
+    settle(m, ctx);
     return;
   }
   const show = lift + inspect;
@@ -304,6 +368,7 @@ export function animate(m, ctx) {
     0.308 * ready + drift + show * 0.037 + pull * 0.026 + click * 0.036,
     lerp(-0.285, ctx.scoped ? -0.24 : -0.204, ads) +
       bob +
+      rise +
       lift * 0.182 +
       inspect * 0.194 -
       kick * 0.013 +
@@ -325,6 +390,7 @@ export function animate(m, ctx) {
       up * 0.8 -
       air * 0.16 +
       impact * 0.081 +
+      rise * 2.2 +
       click * 0.051 -
       inspect * 0.009,
     0.132 * ready +
@@ -336,10 +402,17 @@ export function animate(m, ctx) {
     -0.035 * ready -
       lift * 0.63 +
       roll -
-      swap * 2 -
+      0 -
       pull * 0.12 +
       inspect * (0.21 + Math.sin(time * 3) * 0.27),
   );
+  // Pistols sit higher and more central at the hip.
+  if (id === 18) {
+    m.position.x -= 0.07 * ready;
+    m.position.y += 0.075 * ready;
+    m.position.z += 0.04 * ready;
+  }
+  settle(m, ctx);
   const { arm, glove, fingers, thumb, pack, led } = m.userData.parts;
   led.visible = !(r > 0.083 && r < 0.523);
   pack.position.set(

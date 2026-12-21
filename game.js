@@ -2065,7 +2065,8 @@ function staminaTick(dt, wants) {
     if (stamina >= 0.25) exhausted = false;
   }
 }
-let sprint = 0,
+let swayY = 0,
+  sprint = 0,
   drills = false;
 let air = 0,
   impact = 0,
@@ -2244,6 +2245,7 @@ function step(dt) {
   inspectTime = Math.max(0, inspectTime - dt);
   if (fire || zoom || reload || swap) inspectTime = 0;
   sway *= Math.exp(-dt * 10);
+  swayY *= Math.exp(-dt * 10);
   eye.copy(player);
   eye.y +=
     1.619 -
@@ -2572,6 +2574,7 @@ function drawMatch(dt = 1 / 60) {
     impact,
     lean,
     sway,
+    swayY,
     vertical,
     sprint,
     dashing,
@@ -3168,6 +3171,7 @@ window.onmousemove = (e) => {
   yaw -= e.movementX * s;
   pitch = clamp(pitch - e.movementY * s, -1.49, 1.49);
   sway = clamp(sway - e.movementX * 0.00054, -0.027, 0.027);
+  swayY = clamp(swayY + e.movementY * 0.00042, -0.022, 0.022);
 };
 window.onwheel = (e) => {
   if (state === "play" && !dead)
