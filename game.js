@@ -147,7 +147,7 @@ let browsing = opt.gear;
 const tint = ["#ff624e", "#69fff2", "#ffcf57", "#97fc64", "#ffffff"];
 const gearSkin = (i) =>
   skins[opt.finishes[i] === -1 ? opt.skin : opt.finishes[i]];
-const glass = (i) => !isBlade(i) && opt.optics[i] >= 3;
+const glass = (i) => !isBlade(i) && opt.optics[i] >= 3 && opt.optics[i] < 6;
 const magnify = (i) => (isBlade(i) ? kit[i][6] : optics[opt.optics[i]][1]);
 function save() {
   window.dispatchEvent(new Event("sunbreak-options"));

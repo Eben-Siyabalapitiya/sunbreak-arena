@@ -75,8 +75,11 @@ export const optics = [
   ["Prism", 2.5],
   ["Ranger", 3.4],
   ["Horizon", 5],
+  // Last: no optic, just the gun's own iron sights.
+  ["Iron sights", 1.1],
 ];
-export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0];
+export const IRON = 6;
+export const factory = [1, 0, 2, 4, 0, 0, 0, 0, 0, 0, 6, 0, 1, 0, 0, 0, 1, 5, 6];
 const mats = new Map(),
   geos = new Map();
 export function mat(c) {
@@ -343,17 +346,33 @@ function fitModel(node, length, rear = 0.343) {
   });
   inner.position.add(new V(0, -(lo + hi) / 2, rear - box.max.z));
   holder.updateMatrixWorld(true);
-  let top = -Infinity;
+  // The rail is the top of the receiver's wide body along the back of the
+  // gun. Iron-sight posts are narrow, so they don't count.
+  const NZ = 12,
+    NY = 60,
+    width = Array.from({ length: NZ }, () => new Float32Array(NY));
   holder.traverse((m) => {
     if (!m.isMesh) return;
     const p = m.geometry.attributes.position;
-    for (let i = 0; i < p.count; i += 3) {
+    for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-      if (v.z > -0.2 && v.z < 0.02) top = Math.max(top, v.y);
+      const bz = Math.floor((v.z + 0.22) / 0.02),
+        by = Math.floor(v.y / 0.004);
+      if (bz >= 0 && bz < NZ && by >= 0 && by < NY)
+        width[bz][by] = Math.max(width[bz][by], Math.abs(v.x));
     }
   });
+  const tops = width.map((w) => {
+    for (let y = NY - 1; y >= 0; y--) if (w[y] > 0.016) return (y + 1) * 0.004;
+    return -Infinity;
+  });
+  const top = Math.max(...tops.filter(isFinite), 0.02);
   holder.userData.rail = Math.min(0.13, top);
-  holder.userData.railZ = -0.08;
+  // Mount over the flattest stretch near the middle of the receiver.
+  let best = 7;
+  for (let b = 0; b < NZ; b++)
+    if (tops[b] >= top - 0.012 && Math.abs(b - 7) < Math.abs(best - 7)) best = b;
+  holder.userData.railZ = -0.22 + (best + 0.5) * 0.02;
   return holder;
 }
 export function pulse() {
@@ -700,8 +719,35 @@ function sight(o, optic, skin, detail) {
     }
   }
 }
-// Weapons that keep their own sights: launcher, shotgun, pistol, Titan scope.
-const ownSights = new Set([4, 10, 17, 18]);
+// Weapons that keep their own sights: launcher and the Titan's scope.
+const ownSights = new Set([4, 17]);
+// With an optic on, iron-sight posts fold flat: anything standing up from the
+// top of the receiver along the centre line is pressed down to the rail.
+function flatOf(base) {
+  if (base.userData.flat) return base.userData.flat;
+  const flat = base.clone(),
+    rail = base.userData.rail ?? 0.08,
+    v = new V(),
+    inv = new T.Matrix4();
+  flat.updateMatrixWorld(true);
+  flat.traverse((m) => {
+    if (!m.isMesh) return;
+    m.geometry = m.geometry.clone();
+    const p = m.geometry.attributes.position;
+    inv.copy(m.matrixWorld).invert();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      if (v.y > rail + 0.006 && Math.abs(v.x) < 0.03) {
+        v.y = rail + 0.006;
+        v.applyMatrix4(inv);
+        p.setXYZ(i, v.x, v.y, v.z);
+      }
+    }
+    p.needsUpdate = true;
+    m.geometry.computeVertexNormals();
+  });
+  return (base.userData.flat = flat);
+}
 const finishMats = new Map();
 // A finish tints the real model's textured materials toward the camo colour.
 function finishModel(root, finish) {
@@ -747,13 +793,14 @@ function gripOf(base, id) {
 }
 function dress(o, id, base, skin, optic, finish, detail) {
   o.userData.grip = gripOf(base, id);
-  const model = base.clone();
+  const mounted = !isBlade(id) && !ownSights.has(id) && optic >= 0 && optic !== IRON;
+  const model = (mounted ? flatOf(base) : base).clone();
   if (finish >= 0) finishModel(model, finish);
   o.add(model);
   const rail = base.userData.rail ?? 0.08;
   // Aiming lines the eye up with the iron sights or the optic centre.
   o.userData.sightY = id === 4 ? undefined : rail + 0.012;
-  if (isBlade(id) || ownSights.has(id) || optic < 0) return;
+  if (!mounted) return;
   // Sights wear the gun's own dark matte tones, or the chosen finish, so they
   // read as part of the weapon rather than a bolt-on.
   const tone = (c) => new T.Color(c).multiplyScalar(0.55).getHex(),

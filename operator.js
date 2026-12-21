@@ -159,7 +159,37 @@ export function wear(e, index) {
   const driver = e.rig?.model;
   if (!driver) return;
   driver.traverse((o) => o.isMesh && (o.visible = !op.gltf));
-  if (!op.gltf) return;
+  e.lookSync = null;
+  if (!op.gltf) {
+    // Vanguard is the soldier rig itself: put its own hands on the gun.
+    const bones = e.rig.bones,
+      u = driver.userData;
+    if (!u.hands) {
+      const palm = {};
+      for (const side of ["Left", "Right"]) {
+        const h = bones[side + "Hand"],
+          knuckle = h?.children.find((c) => c.isBone && /Middle/i.test(c.name));
+        if (!h || !knuckle) return;
+        const f = knuckle.position.clone().normalize(),
+          n = palmOf(h).applyQuaternion(h.getWorldQuaternion(new Q()).invert());
+        n.addScaledVector(f, -f.dot(n)).normalize();
+        palm[side] = {
+          basis: new T.Matrix4().makeBasis(f, n, new V().crossVectors(f, n)),
+          knuckle,
+        };
+      }
+      u.hands = { palm, grip: curlOf(driver, bones) };
+    }
+    const { palm, grip } = u.hands,
+      q = new Q();
+    e.lookSync = () => {
+      handsOnGun(e, bones, palm);
+      const hold = e.relaxed ? 0.35 : 1;
+      for (const g of grip)
+        g.b.quaternion.copy(g.rest).multiply(q.setFromAxisAngle(g.axis, g.bend * hold));
+    };
+    return;
+  }
   const rest = restOf(op),
     model = build(op),
     bones = bonesOf(model);

@@ -135,7 +135,7 @@ function preferences(p) {
         p[k].every(
           (v) =>
             Number.isInteger(v) &&
-            valid(v, k === "optics" ? 0 : -1, k === "optics" ? 5 : 4),
+            valid(v, k === "optics" ? 0 : -1, k === "optics" ? 6 : 4),
         ),
     );
     out[k] = kit.map((_, i) => p[k][i] ?? (k === "optics" ? factory[i] : -1));
