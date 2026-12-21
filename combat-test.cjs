@@ -125,13 +125,13 @@ const html = read("shell.html")
     const c = await page();
     for (const p of [a, c]) {
       await p.click("#gear");
-      await p.click('[data-item="9"]');
+      await p.click("#classes button:nth-child(8)");await p.click('[data-item="9"]');
       await p.click("#carry button:nth-child(2)");
       await p.click("#back");
     }
     await a.click("#createTeam");
     await a.waitForSelector("#copyTeam");
-    const code = await a.textContent("#number");
+    await a.click("#format button:nth-child(3)"); const code = await a.textContent("#number");
     await c.click("#joinTeam");
     await c.fill("#teamInput", code);
     await c.click("#connectTeam");

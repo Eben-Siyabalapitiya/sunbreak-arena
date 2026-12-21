@@ -2220,3 +2220,25 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 }
 
 .mapPanel #arenas{grid-template-rows:repeat(5,1fr);gap:5px}.mapPanel #arenas button{height:clamp(40px,7vh,62px);text-align:left}.mapPanel #arenas img{min-width:0}.mapPanel #mapView img{height:clamp(150px,30vh,260px);object-fit:cover}
+
+#panel.club{max-width:min(520px,92vw);background:#121a21;border:1px solid #34414a;border-radius:10px;padding:26px}
+.clubCode,#players>div,#format,#sides,.scorePair{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.club #number{font:italic 800 40px Display;letter-spacing:.05em;margin:8px 0;color:#f2deb3}
+.club button{border-radius:4px;padding:12px;font-size:12px}
+#format,#sides{margin:10px 0}
+#format button,#sides button{flex:1}
+#format button:disabled{cursor:default;opacity:.7}
+#blue.on{background:#78baff;color:#0d1922}
+#red.on{background:#ff897d;color:#1b1111}
+#players>div{background:#ffffff08;margin:4px 0;border-left:3px solid #cdc4ad;padding:8px 14px}
+#players .blue{border-color:#63aaff}#players .red{border-color:#ff756a}
+#players span,#teamStatus{font-size:13px;color:#bec9d1}
+#matchStrip{position:absolute;top:17px;left:50%;transform:translateX(-50%);text-align:center;font:700 12px UI;letter-spacing:.09em}
+.scorePair{color:white;background:#10171feb;border-radius:5px;overflow:hidden}
+.scorePair span{min-width:103px;background:linear-gradient(95deg,#2568ae,#294057);display:flex;align-items:center;justify-content:space-evenly;padding:4px}
+.scorePair span:last-child{background:linear-gradient(95deg,#552f34,#b3403f)}
+.scorePair.solo span{background:#354450}.scorePair.solo span:last-child{background:#716044}
+.scorePair b{font:italic 800 30px Display}.scorePair small{font:700 10px UI;letter-spacing:.11em;padding:0 10px}
+.placeLine{display:inline-block;padding:5px 13px;background:#10171fd9;color:white;font-size:11px;border-radius:0 0 5px 5px}
+
+.clubCode #copyTeam{white-space:nowrap;min-width:116px} #panel.club{max-height:90vh;overflow:auto} #panel.club #ready{width:100%}.club #teamStatus{margin:12px 0} .club #players span{text-transform:uppercase;font-size:11px;letter-spacing:.08em}

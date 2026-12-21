@@ -7,8 +7,9 @@ import { icon, classes, slots, bindings, letters, melee } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
 import map2 from "./assets/map2.jpg";
-import gate from "./assets/gate.jpg";import port from "./assets/port.jpg";
-const cards = [map0, map1, map2,gate,port];
+import gate from "./assets/gate.jpg";
+import port from "./assets/port.jpg";
+const cards = [map0, map1, map2, gate, port];
 import { profiles } from "./profile";
 import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
@@ -89,7 +90,7 @@ if (!opt.version3) {
 }
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
-if (![0, 1, 2,3,4].includes(opt.arenaId)) opt.arenaId = 0;
+if (![0, 1, 2, 3, 4].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -145,7 +146,8 @@ function loadStage(id) {
       root,
       id,
       obstacles: [...walls],
-      theme:id>=3?0:id,plan: plans[id],
+      theme: id >= 3 ? 0 : id,
+      plan: plans[id],
       sun: root.children.find((c) => c.isDirectionalLight),
     };
   }
@@ -415,7 +417,7 @@ $("matchSetup").onclick = () => {
   let choice = opt.arenaId;
   const seconds = Math.round(opt.minutes * 60);
   modal(
-    '<div class="tag">Match setup</div><h2>Choose arena</h2><div class="mapGrid"><div id="arenas"></div><div id="mapView"><img id="previewMap" alt="Arena preview"><strong id="mapTitle"></strong><small id="mapDesc"></small></div></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
+    '<div class="tag">Match setup</div><h2>Choose arena</h2><div class="mapGrid"><div id="arenas"></div><div id="mapView"><img id="previewMap" alt="Arena preview"><strong id="mapTitle"></strong><small id="mapDesc"></small></div></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In private matches the host chooses the map.</p><button id="applyMatch" class="go">Apply</button>',
   );
   $("panel").className = "mapPanel";
   function view(i) {
@@ -425,7 +427,9 @@ $("matchSetup").onclick = () => {
       [
         "Market alleys · midday",
         "Freight lanes · blue hour",
-        "Stepped roofs · midnight rain","Spice market · twin gates","Fishing port · lighthouse",
+        "Stepped roofs · midnight rain",
+        "Spice market · twin gates",
+        "Fishing port · lighthouse",
       ][i] +
       "   /   " +
       (plans[i].radius * 2 + " × " + plans[i].radius * 2) +
@@ -583,14 +587,32 @@ $("credits").onclick = () =>
   modal(
     "<h2>Credits</h2><div class='credits'>" +
       [
-        ["Operators", "Kaede: Game Ready Low Poly Tactical Character by DanlyVostok. Elle: Elle - Sci-Fi Anime Girl by Kai Sama. Ren: Anime Character Model - Boy by VR Avatars. All CC BY 4.0, via Sketchfab, retargeted for Sunbreak."],
-        ["Weapons", "Weapon Pack of 10/100 Parts 1, 2, 3, 4, 7 and 8 by OBUR Games, CC BY 4.0, via Sketchfab. Resized and recolored. Weapon names in Sunbreak are fictional."],
-        ["Vanguard", "Soldier model and motion clips from the three.js examples (Mixamo), MIT."],
+        [
+          "Operators",
+          "Kaede: Game Ready Low Poly Tactical Character by DanlyVostok. Elle: Elle - Sci-Fi Anime Girl by Kai Sama. Ren: Anime Character Model - Boy by VR Avatars. All CC BY 4.0, via Sketchfab, retargeted for Sunbreak.",
+        ],
+        [
+          "Weapons",
+          "Weapon Pack of 10/100 Parts 1, 2, 3, 4, 7 and 8 by OBUR Games, CC BY 4.0, via Sketchfab. Resized and recolored. Weapon names in Sunbreak are fictional.",
+        ],
+        [
+          "Vanguard",
+          "Soldier model and motion clips from the three.js examples (Mixamo), MIT.",
+        ],
         ["Arena textures and sky", "Poly Haven, CC0."],
         ["Sound", "CC0 samples from OpenGameArt, trimmed and normalized."],
-        ["Fonts", "Barlow Condensed, Space Grotesk and Chakra Petch, SIL Open Font License 1.1."],
-        ["Code libraries", "three.js (MIT), PeerJS (MIT), MediaPipe Tasks Vision (Apache 2.0)."],
-        ["Privacy", "Sunbreak runs in your browser. Photos used for a custom face stay on your device. Online 1v1 connects you directly to the other player, who can see your IP address, so only play with people you trust."],
+        [
+          "Fonts",
+          "Barlow Condensed, Space Grotesk and Chakra Petch, SIL Open Font License 1.1.",
+        ],
+        [
+          "Code libraries",
+          "three.js (MIT), PeerJS (MIT), MediaPipe Tasks Vision (Apache 2.0).",
+        ],
+        [
+          "Privacy",
+          "Sunbreak runs in your browser. Photos used for a custom face stay on your device. Online 1v1 connects you directly to the other player, who can see your IP address, so only play with people you trust.",
+        ],
       ]
         .map(([h, t]) => "<h3>" + h + "</h3><p>" + t + "</p>")
         .join("") +
@@ -691,7 +713,9 @@ function inspect() {
         kit[j][0] +
         "</span>" +
         (opt.slots.includes(j)
-          ? "<em>" + ["Primary", "Secondary", "Melee"][opt.slots.indexOf(j)] + "</em>"
+          ? "<em>" +
+            ["Primary", "Secondary", "Melee"][opt.slots.indexOf(j)] +
+            "</em>"
           : "");
       b.classList.toggle("on", j === i);
       b.onclick = () => {
@@ -705,7 +729,10 @@ function inspect() {
   opt.slots.forEach((id, index) => {
     const b = document.createElement("button");
     b.innerHTML =
-      "<small>" + ["Primary", "Secondary", "Melee"][index] + "</small>" + kit[id][0];
+      "<small>" +
+      ["Primary", "Secondary", "Melee"][index] +
+      "</small>" +
+      kit[id][0];
     b.disabled = melee(i) !== (index === 2);
     b.classList.toggle("on", i === id);
     b.onclick = () => {
@@ -1194,7 +1221,8 @@ function suppliesTick(dt) {
     else if ((treatment.time -= dt) <= 0) {
       const type = treatment.type;
       treatment = null;
-      if (duel && !duel.host) duel.send(["use", duel.round, type]);
+      if (duel?.multi) submit(["use", duel.me.epoch, type]);
+      else if (duel && !duel.host) duel.send(["use", duel.round, type]);
       else applyAid(type);
     }
   }
@@ -1207,7 +1235,8 @@ function suppliesTick(dt) {
           .filter((j) => !pickups.some((p) => p.spot === j));
         const next = free[Math.floor(rand() * free.length)];
         placeSupply(i, next);
-        duel?.send(["drop", duel.round, i, next]);
+        if (duel?.multi) duel.broadcast(["drop", 0, i, next]);
+        else duel?.send(["drop", duel.round, i, next]);
       }
       return;
     }
@@ -1215,6 +1244,13 @@ function suppliesTick(dt) {
     o.position.y = 0.43 + 0.045 * Math.cos(elapsed * 3 + i);
     if (duel && (!duel.host || duel.freeze)) return;
     const close = (p) => p.distanceToSquared(o.position) < 1.75;
+    if (duel?.multi) {
+      const p = [...duel.players.values()].find(
+        (p) => p.life > 0 && p.bag[type] < aid[type].max && close(p.dest),
+      );
+      if (p) publish(["take", 0, p.id, i]);
+      return;
+    }
     const mine = !dead && stock[type] < aid[type].max && close(player);
     const theirs =
       !mine && duel && remoteStock[type] < aid[type].max && close(duel.dest);
@@ -1682,6 +1718,12 @@ function damage(e, value, crit, source) {
     const bullet =
       source === "Comet blast" ||
       (source !== "Frag grenade" && !isBlade(gunId));
+    if (duel.multi) {
+      const p = duel.players.get(e.pid);
+      if (p && !friendly(p))
+        submit(["hit", duel.me.epoch, e.pid, value, +bullet, +crit, p.epoch]);
+      return;
+    }
     if (duel.host) adjudicate(value, false, bullet, crit);
     else duel.send(["hit", duel.round, value, +bullet, +crit]);
     return;
@@ -1761,7 +1803,12 @@ function pickTarget(origin, d, limit, melee = false) {
       : Infinity;
   }
   for (const enemy of enemies) {
-    if (enemy.hp <= 0 || !enemy.root.visible) continue;
+    if (
+      (duel?.multi && enemy.hp > 0 && friendly(duel.players.get(enemy.pid))) ||
+      enemy.hp <= 0 ||
+      !enemy.root.visible
+    )
+      continue;
     enemy.head.updateWorldMatrix(true, false);
     const head = melee ? Infinity : entry(enemy.head, 0.018, 0.207);
     const body = Math.min(
@@ -1803,7 +1850,27 @@ function shoot() {
     spread = scatter * (1 - (kit[gunId][8] > 1 ? 0.22 : 0.96) * ads);
   if (!slash) {
     const amount =
-      ([0.016, 0.01, 0.02, 0.041, 0.051, , , , , , 0.034, 0.022, 0.018, 0.011, 0.009, 0.01, 0.016, 0.06, 0.045][gunId] || 0.034) *
+      ([
+        0.016,
+        0.01,
+        0.02,
+        0.041,
+        0.051,
+        ,
+        ,
+        ,
+        ,
+        ,
+        0.034,
+        0.022,
+        0.018,
+        0.011,
+        0.009,
+        0.01,
+        0.016,
+        0.06,
+        0.045,
+      ][gunId] || 0.034) *
       (1 - 0.54 * ads);
     kickY = Math.min(0.074, kickY + amount * (1 + 0.05 * Math.min(trigger, 6)));
     kickX += Math.sin(trigger * (0.9 + 0.09 * gunId) + gunId) * amount * 0.43;
@@ -2177,7 +2244,10 @@ function step(dt) {
   suppliesTick(dt);
   if (dead > 0) {
     dead -= dt;
-    if (dead <= 0) respawn();
+    if (dead <= 0) {
+      if (duel?.multi) dead = 0.01;
+      else respawn();
+    }
   }
   inv -= dt;
 
@@ -2342,7 +2412,8 @@ function step(dt) {
   zone.position.set(zones[zoneIndex][0], 0, zones[zoneIndex][1]);
   zone.visible = !duel && !opt.mode;
   if (duel) {
-    duelTick(dt);
+    if (duel.multi) roomTick(dt);
+    else duelTick(dt);
     effects(dt);
     return;
   }
@@ -2588,7 +2659,10 @@ function hud() {
   for (let { o } of pickups) if (o.visible) dot(o.position, 0.38, "#77ffce");
   if (!duel && !opt.mode) dot(zone.position, 3, "#d9ff426e");
   for (let e of enemies) {
-    if (e.hp > 0 && e.seen) dot(e.p, 0.58, "#ff4b54");
+    if (e.hp > 0) {
+      const team = duel?.multi && friendly(duel.players.get(e.pid));
+      if (team || e.seen) dot(e.p, 0.58, team ? "#7ef8ff" : "#ff4b54");
+    }
   }
   ctx.translate(player.x, player.z);
   ctx.rotate(-yaw);
@@ -2778,7 +2852,320 @@ const stopTeam = teams(
     if (duel) leave();
   },
   () => opt.arenaId,
+  () => opt.callsign,
 );
+function roomStart() {
+  const r = duel;
+  r.players = new Map();
+  r.totals = [0, 0];
+  r.freeze = 2;
+  r.multiTime = 0;
+  scatter();
+  const pairs = spawnPairs(r.code),
+    slots = pairs.flat(),
+    chosen = [];
+  for (const e of enemies) {
+    e.hp = 0;
+    e.root.visible = e.shadow.visible = false;
+  }
+  let i = 0;
+  for (const p of r.list) {
+    const e = p.id === r.id ? null : enemies[i++];
+    const safe =
+      slots.find((a) => chosen.every((b) => dist(a, b) > 8)) ||
+      slots.find((a) => !chosen.includes(a));
+    chosen.push(safe);
+    Object.assign(p, {
+      e,
+      k: 0,
+      d: 0,
+      life: 150,
+      guard: 0,
+      bag: [0, 0],
+      dest: safe.clone(),
+      epoch: 0,
+    });
+    r.players.set(p.id, p);
+    if (e) {
+      spawn(e, true);
+      e.pid = p.id;
+      e.name = p.name;
+      e.hp = 150;
+      e.p.copy(safe);
+      e.crouch = 0;
+      if (!e.shield) {
+        e.shield = gun(9, skins[0]);
+        e.body.add(e.shield);
+        e.shield.position.set(-0.04, 0.17, 0.35);
+        e.shield.rotation.y = PI;
+      }
+      e.shield.visible = false;
+      e.marker.children[0].material = lit(
+        !r.mode && !p.side ? 0x45acff : 0xff5745,
+      );
+    } else {
+      player.copy(safe);
+      yaw = Math.atan2(player.x, player.z);
+      r.me = p;
+    }
+  }
+  $("board").hidden = $("status").hidden = true;
+  $("matchStrip").hidden = false;
+  refreshMatch();
+}
+function friendly(p) {
+  return duel.multi && !duel.mode && p.side === duel.me.side;
+}
+function leaders() {
+  return [...duel.players.values()].sort(
+    (a, b) => b.k - a.k || a.d - b.d || a.id - b.id,
+  );
+}
+function refreshMatch() {
+  const r = duel,
+    sorted = leaders(),
+    pos = sorted.indexOf(r.me) + 1;
+  const sides = r.mode
+    ? ["LEADER", sorted[0].k, "YOU", kills]
+    : ["BLUE", r.totals[0], "RED", r.totals[1]];
+  $("matchStrip").innerHTML =
+    '<div class="scorePair ' +
+    (r.mode ? "solo" : "") +
+    '"><span>' +
+    sides[0] +
+    " <b>" +
+    sides[1] +
+    "</b></span><small>FIRST TO 15</small><span><b>" +
+    sides[3] +
+    "</b> " +
+    sides[2] +
+    '</span></div><div class="placeLine">' +
+    (r.mode ? "FREE FOR ALL" : r.me.side ? "RED" : "BLUE") +
+    " &nbsp; / &nbsp; #" +
+    pos +
+    " OF " +
+    sorted.length +
+    " &nbsp; · &nbsp; " +
+    kills +
+    " K &nbsp; " +
+    losses +
+    " D</div>";
+}
+function publish(m) {
+  duel.broadcast(m);
+  roomPacket(m, -1);
+}
+function submit(m) {
+  if (duel.host) roomPacket(m, 0);
+  else duel.send(m);
+}
+function roomPacket(m, id) {
+  const r = duel,
+    [type, epoch, index, value, flag, crit] = m;
+  const p = r.players.get(id),
+    q = r.players.get(index);
+  if (id === -1) {
+    if (type === "left" && q) {
+      q.e.root.visible = q.e.shadow.visible = false;
+      q.e.hp = 0;
+      r.players.delete(index);
+      refreshMatch();
+      return;
+    }
+    if (type === "drop" && pickups[index]) placeSupply(index, value);
+    if (type === "take" && q) {
+      const item = pickups[value];
+      placeSupply(value, -1);
+      item.wait = 14;
+      q.bag[item.type]++;
+      if (!q.e) {
+        stock[item.type]++;
+        sound("snap");
+        feed("+1 " + aid[item.type].name);
+      }
+    }
+    if (!q) return;
+    if (type === "block" && !q.e) blocked();
+    if (type === "aid") {
+      q.life = flag;
+      q.bag[value]--;
+      if (q.e) q.e.hp = flag;
+      else {
+        hp = flag;
+        stock[value]--;
+        healed = 1.3;
+        sound("orb");
+      }
+    }
+    if (type === "spawn") {
+      q.dest.set(value, 0, flag);
+      q.epoch++;
+      q.life = 150;
+      q.guard = 0;
+      q.bag = [0, 0];
+      q.wait = 0;
+      if (q.e) {
+        q.e.p.copy(q.dest);
+        q.e.root.visible = q.e.shadow.visible = true;
+        q.e.hp = 150;
+        q.e.bar.visible = false;
+      } else {
+        respawn();
+        player.copy(q.dest);
+        yaw = Math.atan2(player.x, player.z);
+        stock = [0, 0];
+      }
+    }
+    if (type !== "damage") return;
+    const attacker = r.players.get(value);
+    if (!attacker) return;
+    q.life = Math.max(0, q.life - flag);
+    if (q.e) {
+      q.e.hp = q.life;
+      q.e.bar.visible = true;
+      q.e.bar.scale.x = Math.max(0.01, q.life / 150);
+    } else {
+      hp = q.life;
+      hurt = 0.39;
+      lastHit =
+        Math.atan2(attacker.dest.x - player.x, attacker.dest.z - player.z) -
+        yaw;
+      sound("hurt");
+    }
+    if (!attacker.e) {
+      if (crit) heads++;
+      hitTime = 0.17;
+      $("hit").style.color = crit ? "#ffe44d" : "white";
+      sound(crit ? "head" : "hit");
+      popup(q.e.p, flag, crit);
+    }
+    if (q.life) return;
+    attacker.k++;
+    q.d++;
+    q.wait = 2.4;
+    r.totals[attacker.side]++;
+    kills = r.me.k;
+    losses = r.me.d;
+    if (q.e) q.e.root.visible = q.e.shadow.visible = false;
+    else {
+      dead = 2.4;
+      fire = zoom = false;
+      treatment = null;
+    }
+    if (!attacker.e) {
+      sound("kill");
+      toast = 1.3;
+      killText = (crit ? "Headshot • " : "") + q.name + " eliminated";
+    }
+    feed(attacker.name + "   ›   " + q.name, !q.e);
+    refreshMatch();
+    if ((r.mode ? attacker.k : r.totals[attacker.side]) >= 15) {
+      const won = r.mode ? !attacker.e : attacker.side === r.me.side;
+      r.finished = true;
+      state = "end";
+      if (document.pointerLockElement) document.exitPointerLock();
+      modal(
+        '<div class="tag">Match complete</div><h2>' +
+          (won ? "Victory" : "Defeat") +
+          "</h2><p>#" +
+          (leaders().indexOf(r.me) + 1) +
+          " · " +
+          kills +
+          " kills / " +
+          losses +
+          " deaths</p>" +
+          summary(won),
+        leave,
+      );
+      $("back").textContent = "Main menu";
+      setTimeout(() => {
+        if (duel === r) stopTeam();
+      }, 750);
+    }
+    return;
+  }
+  if (!p || epoch !== p.epoch || !p.life) return;
+  if (type === "move" && m.length === 11 && p.e) {
+    p.dest.set(
+      clamp(m[2], -limit, limit),
+      clamp(m[3], 0, 10),
+      clamp(m[4], -limit, limit),
+    );
+    p.facing = m[5];
+    p.guard = m[10];
+    const e = p.e;
+    e.root.rotation.y = m[5] + PI;
+    e.crouch = clamp(m[6], 0, 1);
+    e.aim = m[7];
+    e.air = +!!m[8];
+    e.shield.visible = !!p.guard;
+    e.g.visible = !p.guard;
+    if (m[9] && e.flash <= 0) {
+      e.flash = 0.13;
+      sound("bot", e.j % 4, e.p);
+    }
+  }
+  if (!r.host || r.freeze > 0) return;
+  if (type === "use" && p.bag[index] && p.life < 150)
+    publish(["aid", 0, id, index, Math.min(150, p.life + aid[index].value)]);
+  if (
+    type !== "hit" ||
+    !q?.life ||
+    q === p ||
+    (!r.mode && p.side === q.side) ||
+    value <= 0 ||
+    q.epoch !== m[6]
+  )
+    return;
+  if (flag && defended(q.guard, q.facing, q.dest, p.dest))
+    publish(["block", 0, index]);
+  else publish(["damage", 0, index, id, Math.min(270, value), +!!crit]);
+}
+function roomTick(dt) {
+  const r = duel;
+  r.freeze = Math.max(0, r.freeze - dt);
+  r.next -= dt;
+  r.me.dest.copy(player);
+  r.me.guard = guardState();
+  r.me.facing = yaw;
+  if (r.next <= 0) {
+    r.next = 1 / 25;
+    r.send([
+      "move",
+      r.me.epoch,
+      player.x,
+      player.y,
+      player.z,
+      yaw,
+      crouch,
+      pitch,
+      +!ground,
+      +(kick > 0.51),
+      guardState(),
+    ]);
+  }
+  for (const p of r.players.values()) {
+    if (!p.life) {
+      if (r.host && (p.wait -= dt) <= 0) {
+        const options = [...current.plan.bots, current.plan.start]
+          .map(([x, z]) => new V(x, 0, z))
+          .filter(
+            (a) =>
+              dist(a, p.dest) > 6 &&
+              [...r.players.values()].every(
+                (o) => !o.life || dist(a, o.dest) > 5,
+              ),
+          );
+        const [x, z] = current.plan.start,
+          a = options[Math.floor(rand() * options.length)] || new V(x, 0, z);
+        publish(["spawn", 0, p.id, a.x, a.z]);
+      }
+      continue;
+    }
+    if (p.e) remoteStep(p.e, p.dest, dt);
+  }
+}
+
 function roundStart() {
   const e = enemies[0];
   respawn();
@@ -2889,10 +3276,12 @@ function adjudicate(value, remote, bullet, crit) {
   duel.send(["result", duel.round, ...packet]);
   syncRound(...packet);
 }
-function receiveDuel(m) {
+function receiveDuel(m, id) {
+  if (duel?.multi && state !== "end" && !["blast", "tactic"].includes(m[0]))
+    return roomPacket(m, id);
   if (!duel || m[1] !== duel.round || state === "end") return;
   const e = enemies[0];
-  supplyPacket(m);
+  if (!duel.multi) supplyPacket(m);
   if (
     m[0] === "tactic" &&
     m.length === 6 &&
@@ -2965,8 +3354,11 @@ function duelTick(dt) {
       guardState(),
     ]);
   }
+  remoteStep(e, duel.dest, dt);
+}
+function remoteStep(e, dest, dt) {
   const a = e.p.clone();
-  e.p.lerp(duel.dest, 1 - Math.exp(-dt * 28));
+  e.p.lerp(dest, 1 - Math.exp(-dt * 28));
   e.shadow.position.set(e.p.x, 0.026, e.p.z);
   e.marker.quaternion.copy(e.root.quaternion).invert().multiply(cam.quaternion);
   e.seen =
@@ -3011,6 +3403,21 @@ function scoreboard() {
   };
   row("Operator", "Kills", "Deaths", "K/D");
   const add = (name, k, d) => row(name, k, d, (k / Math.max(1, d)).toFixed(2));
+  if (duel?.multi) {
+    leaders().forEach((p, i) =>
+      add(
+        "#" +
+          (i + 1) +
+          " " +
+          (duel.mode ? "" : p.side ? "R " : "B ") +
+          p.name +
+          (p === duel.me ? " • You" : ""),
+        p.k,
+        p.d,
+      ),
+    );
+    return;
+  }
   add(opt.callsign, kills, losses);
   if (duel) add("Opponent", losses, kills);
   else for (const e of enemies) add(e.name, e.frags, e.downs);
@@ -3053,7 +3460,13 @@ function start() {
     "linear-gradient(transparent,#080d14f5),url(" + cards[stage] + ")";
   loading.innerHTML =
     "<small>DEPLOYING &nbsp; / &nbsp; " +
-    (duel ? "1V1" : modes[opt.mode]) +
+    (duel?.multi
+      ? duel.mode
+        ? "FREE FOR ALL"
+        : "TEAMS"
+      : duel
+        ? "1V1"
+        : modes[opt.mode]) +
     "</small><strong>" +
     arenas[stage] +
     "</strong><div>" +
@@ -3061,7 +3474,9 @@ function start() {
       "Press 5 to use a medkit. Firing cancels healing.",
       "Press F to throw smoke and break sightlines.",
       "Press 3 for your melee slot.",
-    "Use the outer alleys to flank the bridge.","Follow the lighthouse back to the long lane."][stage] +
+      "Use the outer alleys to flank the bridge.",
+      "Follow the lighthouse back to the long lane.",
+    ][stage] +
     "</div>";
   loading.hidden = false;
   loading.animate(
@@ -3092,7 +3507,8 @@ function start() {
   orbs = [];
   updateSmoke(10);
   respawn();
-  if (duel) roundStart();
+  if (duel?.multi) roomStart();
+  else if (duel) roundStart();
   else
     enemies.forEach((e) => {
       e.name = names[e.j];
@@ -3105,6 +3521,13 @@ function start() {
 }
 $("start").onclick = start;
 function leave() {
+  $("matchStrip").hidden = true;
+  $("board").hidden = $("status").hidden = false;
+  for (const e of enemies) {
+    if (e.shield) e.shield.visible = false;
+    e.g.visible = true;
+    e.marker.children[0].material = lit(0xf05647);
+  }
   if (duel) {
     stopTeam();
     showGuard(0);
@@ -3148,7 +3571,7 @@ function pauseMenu() {
     $("restart").hidden = true;
     $("panel").querySelector(".tag").textContent =
       "Team " + duel.code + " / " + arenas[current.id];
-    $("panel").querySelector("h2").textContent = "Duel in progress";
+    $("panel").querySelector("h2").textContent = "Match in progress";
     $("panel").querySelector("p").textContent =
       "The match continues while this menu is open.";
     $("back").textContent = "Leave team";
