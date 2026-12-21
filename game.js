@@ -94,6 +94,7 @@ const defaultBinds = {
   flash: "KeyQ",
   smoke: "KeyF",
   inspect: "KeyV",
+  select: "KeyB",
 };
 const bindNames = {
   forward: "Move forward",
@@ -108,6 +109,7 @@ const bindNames = {
   flash: "Flashbang (hold to aim)",
   smoke: "Smoke (hold to aim)",
   inspect: "Inspect",
+  select: "Select weapon",
 };
 const keyName = (c) =>
   !c
@@ -710,6 +712,8 @@ $("help").onclick = () =>
         "Flashbang · hold to aim": keyName(opt.binds.flash),
         "Frag grenade · hold to aim": keyName(opt.binds.frag),
         "Pause • Release mouse": "Esc  /  P",
+        "Select weapon": keyName(opt.binds.select),
+        "Commands (/xray /aimbot /fly /clear)": "/",
         Fullscreen: "F11",
       })
         .map(
@@ -1409,6 +1413,173 @@ function burst(p, c, n = 11) {
     );
   }
 }
+// Practice commands typed in the console (/). Off in online 1v1.
+const cheats = { xray: false, aimbot: false, fly: false };
+let aimIndex = -1;
+const commandHelp =
+  "/xray see enemies through walls · /aimbot lock on to heads while firing, Y switches target · /fly fly through walls (Jump up, Crouch down) · /clear turn everything off";
+function showCheats() {
+  $("cheats").innerHTML = Object.keys(cheats)
+    .filter((k) => cheats[k])
+    .map((k) => "<span>" + k + "</span>")
+    .join("");
+}
+function command(text) {
+  const c = text.trim().toLowerCase().replace(/^\//, "");
+  if (!c) return;
+  if (duel) {
+    feed("Commands are off in online 1v1");
+    return;
+  }
+  const name = { xtray: "xray", xray: "xray", aimbot: "aimbot", fly: "fly", noclip: "fly" }[c];
+  if (name) {
+    cheats[name] = !cheats[name];
+    feed("/" + name + (cheats[name] ? " on" : " off"));
+    if (name === "fly" && !cheats.fly) vel.set(0, 0, 0);
+    if (name === "aimbot") aimIndex = -1;
+  } else if (c === "clear") {
+    for (const k in cheats) cheats[k] = false;
+    feed("All commands off");
+  } else if (c === "help") feed(commandHelp);
+  else feed("Unknown command: /" + c);
+  showCheats();
+}
+function openConsole() {
+  $("cmd").hidden = false;
+  $("cmdInput").value = "/";
+  $("cmdInput").focus();
+  keys.clear();
+  fire = zoom = false;
+}
+function closeConsole() {
+  $("cmd").hidden = true;
+  $("cmdInput").blur();
+}
+$("cmd").onsubmit = (e) => {
+  e.preventDefault();
+  command($("cmdInput").value);
+  closeConsole();
+};
+$("cmdInput").onkeydown = (e) => {
+  e.stopPropagation();
+  if (e.key === "Escape") closeConsole();
+};
+// Enemies the aimbot can see: alive, head in view, nothing in between.
+function headOf(e) {
+  return e.head.getWorldPosition(new V());
+}
+function clearShot(e) {
+  const h = headOf(e),
+    d = h.clone().sub(eye),
+    n = d.length();
+  return trace(eye, d.normalize(), n) >= n - 0.35;
+}
+function aimTargets() {
+  return enemies
+    .filter((e) => e.hp > 0)
+    .sort((a, b) => dist(a.p, player) - dist(b.p, player));
+}
+function cycleTarget() {
+  const list = aimTargets();
+  if (!list.length) return;
+  aimIndex = (aimIndex + 1) % list.length;
+  feed("Target " + (aimIndex + 1) + " / " + list.length);
+}
+// Turns the view onto the target's head; false when there is no clear shot.
+function lockOn() {
+  const list = aimTargets();
+  if (!list.length) return false;
+  const target =
+    aimIndex >= 0 ? list[aimIndex % list.length] : list.find(clearShot);
+  if (!target || !clearShot(target)) return false;
+  const d = headOf(target).sub(eye).normalize();
+  yaw = Math.atan2(-d.x, -d.z);
+  pitch = clamp(Math.asin(d.y), -1.49, 1.49);
+  dir.copy(d);
+  return true;
+}
+const xrayMat = new T.MeshBasicMaterial({
+  color: 0xff2e24,
+  transparent: true,
+  opacity: 0.8,
+  depthTest: false,
+  depthWrite: false,
+});
+// Second pass that draws only enemies, on top of everything.
+function xrayPass() {
+  for (const e of enemies)
+    e.root.traverse((o) =>
+      e.hp > 0 ? o.layers.enable(1) : o.layers.disable(1),
+    );
+  const bg = map.background,
+    fog = map.fog,
+    shadows = renderer.shadowMap.autoUpdate;
+  map.background = map.fog = null;
+  map.overrideMaterial = xrayMat;
+  renderer.shadowMap.autoUpdate = false;
+  cam.layers.set(1);
+  renderer.render(map, cam);
+  cam.layers.set(0);
+  map.overrideMaterial = null;
+  map.background = bg;
+  map.fog = fog;
+  renderer.shadowMap.autoUpdate = shadows;
+}
+// In-match weapon picker.
+function selectMenu() {
+  if (state !== "play") return;
+  state = "pause";
+  fire = zoom = false;
+  keys.clear();
+  if (document.pointerLockElement) document.exitPointerLock();
+  let tab = Math.max(
+    0,
+    classes.findIndex((c) => c[1].includes(gunId)),
+  );
+  modal(
+    '<h2>Select weapon</h2><div id="pickTabs"></div><div id="pickItems"></div>',
+    resume,
+  );
+  $("panel").className = "picker";
+  $("back").textContent = "Back to game";
+  const draw = () => {
+    $("pickTabs").innerHTML = classes
+      .map(
+        (c, i) =>
+          '<button data-tab="' + i + '"' + (i === tab ? ' class="on"' : "") + ">" + c[0] + "</button>",
+      )
+      .join("");
+    $("pickItems").innerHTML = classes[tab][1]
+      .map(
+        (i) =>
+          '<button data-pick="' + i + '"' + (opt.slots.includes(i) ? ' class="held"' : "") + ">" +
+          icon(i) + "<b>" + kit[i][0] + "</b><small>" + kit[i][1] + "</small></button>",
+      )
+      .join("");
+    $("pickTabs").querySelectorAll("button").forEach(
+      (b) => (b.onclick = () => ((tab = +b.dataset.tab), draw())),
+    );
+    $("pickItems").querySelectorAll("button").forEach(
+      (b) => (b.onclick = () => {
+        pickWeapon(+b.dataset.pick);
+        resume();
+      }),
+    );
+  };
+  draw();
+}
+// Melee goes in slot 3; a gun replaces the gun you are holding (or the
+// primary when you hold the knife). Already carried: just switch to it.
+function pickWeapon(i) {
+  if (!opt.slots.includes(i)) {
+    const slot = melee(i) ? 2 : gunId === opt.slots[1] ? 1 : 0;
+    opt.slots[slot] = i;
+    ammo[i] = kit[i][2];
+    $("belt").dataset.rack = "";
+    save();
+  }
+  change(i);
+}
 let throwing = null;
 const arcBuffer = new Float32Array(3 * 56),
   // The arc is a trail of dots, easy to read against any ground.
@@ -1989,6 +2160,7 @@ function pickTarget(origin, d, limit, melee = false) {
 const detailRay = new T.Raycaster();
 function shoot() {
   if (throwing) return;
+  if (cheats.aimbot && !duel && !lockOn()) return;
   const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
     slash = isBlade(gunId);
   if (cap && !ammo[gunId]) {
@@ -2466,7 +2638,18 @@ function step(dt) {
     vel.x = mix(vel.x, motion.x, a);
     vel.z = mix(vel.z, motion.z, a);
   }
-  if (!dead) {
+  if (!dead && cheats.fly && !duel) {
+    const look = new V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)),
+      side = new V(Math.cos(yaw), 0, -Math.sin(yaw)),
+      up = +held("jump") - (held("crouch") || keys.has("ControlLeft")),
+      rate = (held("sprint") ? 26 : 11) * dt;
+    player
+      .addScaledVector(look, -z * rate)
+      .addScaledVector(side, x * rate)
+      .addScaledVector(new V(0, 1, 0), up * rate);
+    vel.set(0, 0, 0);
+    ground = false;
+  } else if (!dead) {
     move(player, vel.x * dt, vel.z * dt);
     let floor = gradeAt(current.theme, player.x, player.z),
       ceiling = Infinity;
@@ -2844,6 +3027,7 @@ function drawMatch(dt = 1 / 60) {
   const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
   m.position.x += downView * 0.237;
   m.position.y -= downView * (blade ? 0.16 : 0.235);
+  if (cheats.xray && !duel) xrayPass();
   // The gun drops away while a grenade is in hand.
   const tossing = tosser(throwing, dt);
   m.position.y -= 0.7 * tossing;
@@ -3339,11 +3523,15 @@ function pauseMenu() {
       modes[opt.mode] +
       "</div><h2>Paused</h2><p>" +
       matchRule() +
-      '</p><button class="go" id="resume">Resume »</button><button id="pref">Settings</button><button id="guide">Controls</button><button id="restart">Restart</button>',
+      '</p><button class="go" id="resume">Resume »</button><button id="pick">Select weapon</button><button id="pref">Settings</button><button id="guide">Controls</button><button id="restart">Restart</button>',
     leave,
   );
   $("back").textContent = "Main menu";
   $("resume").onclick = resume;
+  $("pick").onclick = () => {
+    state = "play";
+    selectMenu();
+  };
   $("restart").onclick = start;
   if (duel) {
     $("restart").hidden = true;
@@ -3459,6 +3647,7 @@ window.addEventListener("beforeunload", (e) => {
 });
 window.onkeydown = (e) => {
   let k = e.code;
+  if (e.target === $("cmdInput")) return;
   if (k === "Tab" && state === "play") {
     e.preventDefault();
     $("standings").hidden = false;
@@ -3480,6 +3669,16 @@ window.onkeydown = (e) => {
     pauseMenu();
     return;
   }
+  if (k === "Slash" || k === "NumpadDivide") {
+    e.preventDefault();
+    openConsole();
+    return;
+  }
+  if (k === opt.binds.select) {
+    selectMenu();
+    return;
+  }
+  if (k === "KeyY" && cheats.aimbot) cycleTarget();
   if (dead) return;
   keys.add(k);
   if (k === opt.binds.jump && ground) {

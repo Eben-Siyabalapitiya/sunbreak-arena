@@ -752,7 +752,7 @@ function dress(o, id, base, skin, optic, finish, detail) {
   o.add(model);
   const rail = base.userData.rail ?? 0.08;
   // Aiming lines the eye up with the iron sights or the optic centre.
-  o.userData.sightY = rail + 0.012;
+  o.userData.sightY = id === 4 ? undefined : rail + 0.012;
   if (isBlade(id) || ownSights.has(id) || optic < 0) return;
   // Sights wear the gun's own dark matte tones, or the chosen finish, so they
   // read as part of the weapon rather than a bolt-on.
