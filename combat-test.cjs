@@ -22,6 +22,24 @@ window.checks={
       check(oldHits.every((v,i)=>Math.abs(v-newHits[i])<1e-5),"ray mismatch");
       console.log("150 rays (ms)",base,fast);
     }
+    if(current.id===5){
+      const before=enemies.map(e=>e.p.clone()),excursion=enemies.map(()=>0);
+      for(const sign of [-1,1]){
+        player.set(sign*12,0,sign*12.9);yaw=sign===1?0:Math.PI;vel.set(0,0,0);keys.clear();
+        for(const h of [1.3,2.55]){
+          ground=false;vel.y=8.42;keys.add("KeyW");
+          for(let i=0;i<68;i++){if(i===37)keys.clear();step(1/90);enemies.forEach((e,n)=>excursion[n]=Math.max(excursion[n],dist(e.p,before[n])))}
+          check(Math.abs(player.y-h)<.01,"gallery step "+h+" at "+player.toArray());
+        }
+        player.set(sign*9,0,0);for(let i=0;i<60;i++)move(player,sign*.1,0);
+        check(Math.abs(player.x-sign*15)<.1,"underpass");
+      }
+      check(excursion.every(d=>d>.5),"stationary bot "+JSON.stringify([excursion,before,enemies.map(e=>e.p)]));
+      for(let i=0;i<3;i++){
+        elapsed=i*24+.1;step(.01);check(zoneIndex===i&&zone.position.x===zones[i][0]&&zone.position.z===zones[i][1],"rotation")
+      }
+      respawn();scatter();
+    }
     check(!legsRig.g.visible,"duplicate weapon");
     for(const [x,z] of [...current.plan.bots,...current.plan.spots,...zones,current.plan.start]){
       check(walkable({x,z})&&zonePaths.every(path=>path[cell({x,z})]>=0),"unreachable "+x+","+z);
@@ -106,7 +124,7 @@ const html = read("shell.html")
   }
   try {
     const a = await page();
-    for (let i = Number(process.env.FIRST_MAP||0); i < 5; i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < 6; i++) {
       await a.click("#matchSetup");
       await a.click("#arenas button:nth-child(" + (i + 1) + ")");
       await a.click("#applyMatch");
@@ -125,13 +143,13 @@ const html = read("shell.html")
     const c = await page();
     for (const p of [a, c]) {
       await p.click("#gear");
-      await p.click("#classes button:nth-child(8)");await p.click('[data-item="9"]');
+      await p.click('[data-item="9"]');
       await p.click("#carry button:nth-child(2)");
       await p.click("#back");
     }
     await a.click("#createTeam");
     await a.waitForSelector("#copyTeam");
-    await a.click("#format button:nth-child(3)"); const code = await a.textContent("#number");
+    const code = await a.textContent("#number");
     await c.click("#joinTeam");
     await c.fill("#teamInput", code);
     await c.click("#connectTeam");

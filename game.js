@@ -9,7 +9,8 @@ import map1 from "./assets/map1.jpg";
 import map2 from "./assets/map2.jpg";
 import gate from "./assets/gate.jpg";
 import port from "./assets/port.jpg";
-const cards = [map0, map1, map2, gate, port];
+import prismCard from "./assets/prism.jpg";
+const cards = [map0, map1, map2, gate, port,prismCard];
 import { profiles } from "./profile";
 import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
@@ -90,7 +91,7 @@ if (!opt.version3) {
 }
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
-if (![0, 1, 2, 3, 4].includes(opt.arenaId)) opt.arenaId = 0;
+if (![0,1,2,3,4,5].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -146,7 +147,7 @@ function loadStage(id) {
       root,
       id,
       obstacles: [...walls],
-      theme: id >= 3 ? 0 : id,
+      theme:id===5?1:id>=3 ? 0 : id,
       plan: plans[id],
       sun: root.children.find((c) => c.isDirectionalLight),
     };
@@ -154,6 +155,7 @@ function loadStage(id) {
   current = stages[id];
   limit = current.plan.radius;
   environment(renderer, map, front, lobby, current.theme);
+  if(id===5)map.background=new T.Color(0xc6e8ff);
   walls.splice(0, walls.length, ...current.obstacles);
   zones.splice(0, zones.length, ...current.plan.sites);
   map.add(current.root);
@@ -429,7 +431,7 @@ $("matchSetup").onclick = () => {
         "Freight lanes · blue hour",
         "Stepped roofs · midnight rain",
         "Spice market · twin gates",
-        "Fishing port · lighthouse",
+        "Fishing port · lighthouse","Prism Court · elevated galleries",
       ][i] +
       "   /   " +
       (plans[i].radius * 2 + " × " + plans[i].radius * 2) +
@@ -2327,7 +2329,7 @@ function step(dt) {
   }
   if (!dead) {
     move(player, vel.x * dt, vel.z * dt);
-    let floor = gradeAt(current.theme, player.x, player.z),
+    let floor = current.id===5?0:gradeAt(current.theme, player.x, player.z),
       ceiling = Infinity;
     for (let w of walls)
       if (
@@ -3475,7 +3477,7 @@ function start() {
       "Press F to throw smoke and break sightlines.",
       "Press 3 for your melee slot.",
       "Use the outer alleys to flank the bridge.",
-      "Follow the lighthouse back to the long lane.",
+      "Follow the lighthouse back to the long lane.","Use the two steps on each wing to reach the gallery.",
     ][stage] +
     "</div>";
   loading.hidden = false;

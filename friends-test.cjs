@@ -3,7 +3,7 @@ const { chromium } = require("playwright"),
   assert = require("node:assert/strict"),
   fs = require("fs");
 const read = (p) => fs.readFileSync(p, "utf8");
-const extra = `window.lastPoint=()=>{duel.players.get(0).k=14;duel.totals[0]=14};window.hitPlayer=i=>damage(duel.players.get(i).e,155,true,"K2");window.statsRoom=()=>[duel.freeze,kills,losses,hp,duel.players.size]`;
+const extra = `window.mapId=()=>current.id;window.lastPoint=()=>{duel.players.get(0).k=14;duel.totals[0]=14};window.hitPlayer=i=>damage(duel.players.get(i).e,155,true,"K2");window.statsRoom=()=>[duel.freeze,kills,losses,hp,duel.players.size]`;
 const bundle = require("esbuild").buildSync({
   stdin: { contents: read("game.js") + extra, resolveDir: process.cwd() },
   loader: {
@@ -46,7 +46,7 @@ const html = read("shell.html")
     const a = await page(),
       c = await page(),
       d = await page();
-    await a.click("#createTeam");
+    await a.click("#matchSetup");await a.click("#arenas button:nth-child(6)");await a.click("#applyMatch");await a.click("#createTeam");
     await a.waitForSelector("#copyTeam");
     const code = await a.textContent("#number");
     if (process.env.FFA) await a.click("#format button:nth-child(2)");
@@ -71,6 +71,7 @@ const html = read("shell.html")
         p.waitForFunction(() => window.statsRoom()[0] === 0),
       ),
     );
+    for(const p of [a,c,d])assert.equal(await p.evaluate(()=>mapId()),5);
     await c.evaluate(() => hitPlayer(2));
     await a.waitForTimeout(400);
     if (!process.env.FFA) {

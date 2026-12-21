@@ -209,7 +209,7 @@ export function teams(modal, close, start, receive, quit, selectedMap, name) {
             m[0] === "lobby" &&
             Array.isArray(m[4]) &&
             m[4].length <= 6 &&
-            [0, 1, 2, 3, 4].includes(m[3])
+            [0,1,2,3,4,5].includes(m[3])
           ) {
             clearTimeout(r.timer);
             r.id = m[1];
