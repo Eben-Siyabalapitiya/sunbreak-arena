@@ -2,7 +2,7 @@ import { gradeAt } from "./wear";
 import { operators, operatorsReady, soldier, wear } from "./operator";
 import { createFilm } from "./film";
 import { unlock as audio, mix as mixAudio, cue } from "./audio";
-import { aid, supplyMeshes, casings } from "./supplies";
+import { aid, supplyMeshes, casings, healView } from "./supplies";
 import { icon, classes, slots, bindings, letters, melee } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
@@ -300,7 +300,7 @@ function paint() {
   dress(legsRig, fullFit ? bodyShape : standard);
   for (let g of equip) release(g);
   equip = kit.map((_, i) => {
-    let g = gun(i, gearSkin(i), true, opt.optics[i]);
+    let g = gun(i, gearSkin(i), true, opt.optics[i], opt.finishes[i]);
     front.add(g);
     if (!isBlade(i)) rig(g, i, gearSkin(i));
     else bladeGlove(g, skins[opt.skin]);
@@ -633,7 +633,13 @@ document.addEventListener("fullscreenchange", () => {
 });
 function inspect() {
   release(model);
-  model = gun(browsing, gearSkin(browsing), true, opt.optics[browsing]);
+  model = gun(
+    browsing,
+    gearSkin(browsing),
+    true,
+    opt.optics[browsing],
+    opt.finishes[browsing],
+  );
   previewScene.add(model);
   spin = 0;
   if (isBlade(browsing)) model.rotation.z = browsing === 9 ? 0 : -1.35;
@@ -738,7 +744,7 @@ function inspect() {
   $("sights").hidden = blade;
   picker(
     "coating",
-    ["Camo", ...skins.map((x) => x[0])],
+    ["Factory", ...skins.map((x) => x[0])],
     opt.finishes[i] + 1,
     (j) => (opt.finishes[i] = j - 1),
   );
@@ -817,6 +823,7 @@ function drawLobby(lobbyStep) {
     hero.root.rotation.y = showAngle;
     hero.root.position.y =
       showAction === 3 ? Math.max(0, 4.6 * t - 6.5 * t * t) : 0;
+    hero.vy = showAction === 3 && hero.root.position.y > 0.001 ? 1 : 0;
     hero.landing =
       showAction === 3 && t > 0.707 ? Math.exp(-13 * (t - 0.707)) : 0;
     hero.crouch = mix(
@@ -1147,6 +1154,12 @@ function scatter() {
     item.wait = 0;
   });
 }
+// Test hook for screenshot scripts; only with ?test in the address.
+if (location.search.includes("test"))
+  window.sbTest = () => {
+    stock[0] = stock[1] = 2;
+    hp = 40;
+  };
 function startAid(type) {
   if (dead || duel?.freeze || reload || fire || treatment || state !== "play")
     return;
@@ -2229,7 +2242,8 @@ function step(dt) {
     ((isBlade(gunId) ? 7.4 : 5.8) *
       (1 - 0.54 * crouch) *
       (1 + 0.46 * sprint) *
-      (1 - 0.45 * ads)) /
+      (1 - 0.45 * ads) *
+      (treatment ? 0.48 : 1)) /
     Math.max(1, Math.hypot(x, z));
   let motion = new V(x * power, 0, z * power).applyAxisAngle(
     new V(0, 1, 0),
@@ -2589,7 +2603,9 @@ $("pin").innerHTML = '<b id="letter"></b><span id="meters"></span>';
 $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
+let medic = null;
 function drawMatch(dt = 1 / 60) {
+  medic ||= healView(front, (g) => bladeGlove(g, skins[opt.skin]));
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
@@ -2624,7 +2640,9 @@ function drawMatch(dt = 1 / 60) {
       0.39,
     ),
   });
-  if (treatment) m.position.y -= 0.44;
+  const healing = medic(treatment, aid, elapsed, dt);
+  m.position.y -= 0.6 * healing;
+  m.visible = m.visible && healing < 0.9;
   const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
   m.position.x += downView * 0.237;
   m.position.y -= downView * (blade ? 0.16 : 0.235);

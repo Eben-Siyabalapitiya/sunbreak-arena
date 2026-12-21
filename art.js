@@ -255,8 +255,11 @@ new GLTFLoader().parse(
       o.rotation.x = i === 8 ? 0 : Math.PI / 2;
       if (i === 9) o.rotation.y = Math.PI / 2;
       const bounds = new T.Box3().setFromObject(frame, true);
-      const scale =
-        [0.65, 0.72, 0.64, 0.82, 1.1][i - 5] / bounds.getSize(new V()).y;
+      const size = bounds.getSize(new V()),
+        // The shield lies flat in the pack, so size it by its longest side.
+        scale =
+          [0.65, 0.72, 0.64, 0.82, 1.1][i - 5] /
+          (i === 9 ? Math.max(size.x, size.y, size.z) : size.y);
       o.position.copy(bounds.getCenter(new V())).multiplyScalar(-1);
       // Center the actual handle in the fist. The curved blade has an
       // asymmetric finger ring and a tip offset well below its grip.
@@ -264,7 +267,8 @@ new GLTFLoader().parse(
       if (i === 7) o.position.z -= 0.102 / scale;
       if (i === 8) o.position.z -= 0.015 / scale;
       if (i !== 9) frame.rotation.y = i === 7 ? -0.72 : -0.52;
-      if (i === 9) o.position.z = -0.14 / scale;
+      // Stand the shield up, handle toward the holder.
+      if (i === 9) frame.rotation.x = PI / 2;
       frame.scale.setScalar(scale);
       return frame;
     });
@@ -338,21 +342,33 @@ function fitModel(node, length, rear = 0.343) {
     }
   });
   inner.position.add(new V(0, -(lo + hi) / 2, rear - box.max.z));
+  holder.updateMatrixWorld(true);
+  let top = -Infinity;
+  holder.traverse((m) => {
+    if (!m.isMesh) return;
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      if (v.z > -0.2 && v.z < 0.02) top = Math.max(top, v.y);
+    }
+  });
+  holder.userData.rail = Math.min(0.13, top);
+  holder.userData.railZ = -0.08;
   return holder;
 }
 export function pulse() {
   return models?.[10].clone();
 }
-export function gun(id, skin, detail = true, optic = factory[id]) {
+export function gun(id, skin, detail = true, optic = factory[id], finish = -1) {
   if (extraNames[id]) {
     const o = group(),
-      add = () => extras && o.add(extras[id].clone());
+      add = () => extras && dress(o, id, extras[id], skin, optic, finish, detail);
     extras ? add() : pending.push(add);
     return o;
   }
   if (id < modelNames.length) {
     const o = group(),
-      add = () => o.add(models[id].clone());
+      add = () => dress(o, id, models[id], skin, optic, finish, detail);
     models ? add() : pending.push(add);
     return o;
   }
@@ -616,6 +632,17 @@ export function gun(id, skin, detail = true, optic = factory[id]) {
     for (let j = 0; j < 8; j++)
       C(carbon, 0, 0, end + 0.043 + j * 0.046, 0.118, 0.014);
   }
+  sight(o, optic, skin, detail);
+  return bake(o);
+}
+
+// Optic models shared by the old guns and the real ones.
+function sight(o, optic, skin, detail) {
+  const [, a, b, h] = skin,
+    l = lit(h),
+    r = detail ? 0.009 : 0;
+  const B = (...args) => box(o, ...args),
+    C = (...args) => tube(o, ...args);
   if (optic >= 3) {
     B(ink, 0, 0.145, -0.15, 0.1, 0.08, 0.26);
     C(carbon, 0, 0.24, -0.16, 0.094, 0.47);
@@ -664,7 +691,40 @@ export function gun(id, skin, detail = true, optic = factory[id]) {
         B(ink, j * 0.021, 0.283, -0.052, 0.013, 0.008, 0.057);
     }
   }
-  return bake(o);
+}
+// Weapons that keep their own sights: launcher, shotgun, pistol, Titan scope.
+const ownSights = new Set([4, 10, 17, 18]);
+const finishMats = new Map();
+// A finish tints the real model's textured materials toward the camo colour.
+function finishModel(root, finish) {
+  const tone = new T.Color(skins[finish][1]).multiplyScalar(2.5);
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    const key = m.material.uuid + "/" + finish;
+    if (!finishMats.has(key)) {
+      const mat = m.material.clone();
+      mat.color.copy(new T.Color(1, 1, 1).lerp(tone, 0.75));
+      finishMats.set(key, mat);
+    }
+    m.material = finishMats.get(key);
+  });
+}
+function dress(o, id, base, skin, optic, finish, detail) {
+  const model = base.clone();
+  if (finish >= 0) finishModel(model, finish);
+  o.add(model);
+  const rail = base.userData.rail ?? 0.08;
+  // Aiming lines the eye up with the iron sights or the optic centre.
+  o.userData.sightY = rail + 0.012;
+  if (isBlade(id) || ownSights.has(id) || optic < 0) return;
+  const s = group(o),
+    k = 0.5;
+  sight(s, optic, skin, detail);
+  s.scale.setScalar(k);
+  // The old mounts start 0.11 above the bore; sit them on this rail.
+  s.position.set(0, rail - 0.11 * k, base.userData.railZ ?? -0.05);
+  o.userData.sightY = rail + (optic >= 3 ? 0.13 : optic === 1 ? 0.1 : 0.12) * k;
+  bake(s);
 }
 
 // Smooth tapered shapes for gloves, seams and anatomical folds. The moving

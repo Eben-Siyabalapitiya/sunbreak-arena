@@ -172,7 +172,8 @@ export function wear(e, index) {
   // Bind-pose transforms in the holder: set once, since only mapped bones move.
   model.updateMatrixWorld(true);
   const db = e.rig.bones,
-    keys = rest.keys.filter((k) => db[k]),
+    // Fingers get their own grip below, so only body bones copy the driver.
+    keys = rest.keys.filter((k) => db[k] && !finger.test(k)),
     dr = restOfDriver(),
     held = (o) => {
       const r = new Q();
@@ -202,6 +203,7 @@ export function wear(e, index) {
     v = new V(),
     sc = new V();
   for (const k of keys) now[k] = new Q();
+  const grip = gripOf(model, bones);
   e.root.add(model);
   e.look = model;
   e.lookSync = () => {
@@ -249,7 +251,52 @@ export function wear(e, index) {
           .multiply(turn.clone().multiply(now[side + "Hand"])),
       );
     }
+    const hold = e.relaxed ? 0.35 : 1;
+    for (const g of grip) {
+      const bend = g.bend * hold;
+      if (g.last === bend) continue;
+      g.last = bend;
+      g.b.quaternion.copy(g.rest).multiply(q.setFromAxisAngle(g.axis, bend));
+    }
   };
+}
+const finger = /Thumb|Index|Middle|Ring|Little|Pinky/i;
+// A natural grip: each finger joint turns toward the palm about an axis found
+// from the model's own T-pose, so it works whatever the rig's bone axes are.
+function gripOf(model, bones) {
+  const out = [],
+    down = new V(0, -1, 0),
+    w = new Q();
+  model.updateMatrixWorld(true);
+  model.traverse((b) => {
+    if (!b.isBone || !finger.test(b.name)) return;
+    let up = b.parent,
+      side = null;
+    while (up && !side) {
+      if (up === bones.LeftHand) side = "Left";
+      else if (up === bones.RightHand) side = "Right";
+      up = up.parent;
+    }
+    const child = b.children.find((c) => c.isBone);
+    if (!side || !child) return;
+    const from = b.getWorldPosition(new V()),
+      dir = child.getWorldPosition(new V()).sub(from).normalize(),
+      axis = new V().crossVectors(dir, down);
+    if (axis.lengthSq() < 1e-6) return;
+    b.getWorldQuaternion(w);
+    axis.normalize().applyQuaternion(w.clone().invert());
+    const name = b.name,
+      joint = Number((name.match(/(\d)(?!.*\d)/) || [0, 1])[1]),
+      thumb = /Thumb/i.test(name),
+      index = /Index/i.test(name),
+      trigger = side === "Right";
+    // Trigger hand: the index finger rests straighter along the guard.
+    let bend = thumb ? 0.35 : ([0, 0.95, 1.05, 0.7][joint] ?? 0.8);
+    if (index && trigger) bend *= 0.35;
+    if (!trigger && !thumb) bend *= 0.85;
+    out.push({ b, axis, bend, rest: b.quaternion.clone(), last: null });
+  });
+  return out;
 }
 function align(b, child, target) {
   const origin = b.getWorldPosition(new V()),
@@ -343,6 +390,26 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
     model.position.y = -0.34 * low - 0.06 * (e.landing || 0);
     bones.Spine2.rotateX(-aim * 0.4 + 0.12 * reload);
     bones.Head.rotateX(-aim * 0.32 + 0.16 * reload);
+    // Tuck the legs in the air; bend the knees as the landing lands.
+    e.tuck = T.MathUtils.lerp(
+      e.tuck || 0,
+      e.vy ? 1 : 0,
+      1 - Math.exp(-dt * (e.vy ? 10 : 16)),
+    );
+    if (e.tuck > 0.01 || e.landing > 0.01) {
+      const land = Math.min(1, (e.landing || 0) * 0.8);
+      for (const [side, k] of [
+        ["Left", 1],
+        ["Right", 0.55],
+      ]) {
+        const j = e.tuck * k;
+        bones[side + "UpLeg"].rotateX(-1.05 * j - 0.6 * land);
+        bones[side + "Leg"].rotateX(1.6 * j + 1.1 * land);
+        bones[side + "Foot"].rotateX(-0.45 * j - 0.5 * land);
+      }
+      bones.Spine1.rotateX(0.12 * e.tuck + 0.15 * land);
+      model.position.y -= 0.12 * land;
+    }
     if (low) {
       for (const side of ["Left", "Right"]) {
         bones[side + "UpLeg"].rotateX(-0.78 * low);
@@ -350,9 +417,10 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
         bones[side + "Foot"].rotateX(-0.78 * low);
       }
     }
+    // Menu stance: low ready, muzzle down and forward.
     if (e.hero) {
-      e.g.position.set(-0.065, 0.29, 0.235);
-      e.g.rotation.set(0.34, Math.PI + 0.92, -0.1);
+      e.g.rotation.x -= 0.42;
+      e.g.position.y -= 0.06;
     }
     if (e.seen && !e.hero) e.g.position.y += 0.09 * (1 - run * 0.42);
     e.g.position.z -= 0.05;

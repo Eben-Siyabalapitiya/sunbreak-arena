@@ -323,12 +323,18 @@ export function animate(m, ctx) {
   if (isBlade(id)) {
     const slash = Math.sin(kick * PI);
     if (id === 9) {
+      // Carried off to the left so you can see past it; aiming raises it
+      // to the middle as a guard.
       m.position.set(
-        0.46 - 0.22 * ads + drift,
-        -0.54 + 0.105 * ads + bob - 0.05 * sprint,
-        -0.71 - 0.19 * slash,
+        -0.42 + 0.36 * ads + drift,
+        -0.47 + 0.15 * ads + bob - 0.05 * sprint,
+        -1.05 + 0.05 * ads - 0.22 * slash,
       );
-      m.rotation.set(-0.06, -0.36 + 0.27 * ads, roll - 0.14 + 0.08 * slash);
+      m.rotation.set(
+        -0.04 + 0.1 * slash,
+        0.42 - 0.38 * ads,
+        roll * 0.5 + 0.05 - 0.05 * ads,
+      );
       settle(m, ctx);
       return;
     }
@@ -366,7 +372,15 @@ export function animate(m, ctx) {
   const show = lift + inspect;
   m.position.set(
     0.308 * ready + drift + show * 0.037 + pull * 0.026 + click * 0.036,
-    lerp(-0.285, ctx.scoped ? -0.24 : -0.204, ads) +
+    lerp(
+      -0.285,
+      m.userData.sightY != null
+        ? -m.userData.sightY
+        : ctx.scoped
+          ? -0.24
+          : -0.204,
+      ads,
+    ) +
       bob +
       rise +
       lift * 0.182 +
