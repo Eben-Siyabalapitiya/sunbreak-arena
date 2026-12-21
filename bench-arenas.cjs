@@ -6,7 +6,7 @@ const { chromium } = require("playwright"),
   const b = await chromium.launch({
     channel: "chrome",
     headless: true,
-    args: ["--ignore-gpu-blocklist"],
+    args: ["--ignore-gpu-blocklist",...(process.env.UNCAPPED?["--disable-frame-rate-limit","--disable-gpu-vsync"]:[])],
   });
   try {
     const p = await b.newPage({ viewport: { width: 1366, height: 768 } }),
@@ -32,15 +32,15 @@ const { chromium } = require("playwright"),
         ];
       }),
     );
-    for (let i = 0; i < 3; i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < Number(process.env.LAST_MAP||5); i++) {
       await click("#matchSetup");
       await click("#arenas button:nth-child(" + (i + 1) + ")");
-      if (i === 2) await p.screenshot({ path: "field-menu.jpg" });
+      await p.waitForTimeout(400);if (i === 4) await p.screenshot({ path: "field-menu.jpg" });
       const arena = await p.textContent("#mapTitle");
       await click("#applyMatch");
       await click("#start");
       await p.waitForSelector("#hud");
-      await p.waitForTimeout(1200);
+      await p.waitForSelector("#briefing",{state:"hidden"});await p.waitForTimeout(380);
       await p.mouse.down();
       await p.waitForTimeout(270);
       await p.screenshot({ path: "field-" + i + ".jpg", quality: 90 });

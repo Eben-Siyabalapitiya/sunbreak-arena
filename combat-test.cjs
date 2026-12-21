@@ -95,7 +95,7 @@ const html = read("shell.html")
   }
   try {
     const a = await page();
-    for (let i = 0; i < 3; i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < 5; i++) {
       await a.click("#matchSetup");
       await a.click("#arenas button:nth-child(" + (i + 1) + ")");
       await a.click("#applyMatch");
@@ -110,6 +110,7 @@ const html = read("shell.html")
       await a.keyboard.press("p");
       await a.click("#back");
     }
+    if(process.env.MAPS_ONLY){assert.deepEqual(errors,[]);return}
     const c = await page();
     for (const p of [a, c]) {
       await p.click("#gear");
