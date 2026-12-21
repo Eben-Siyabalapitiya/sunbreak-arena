@@ -11,6 +11,17 @@ window.checks={
   down:()=>{pitch=-1.4},
   solo:()=>{
     const check=(v,m)=>{if(!v)throw Error(m)};
+    if(current.id>=3){
+      const full=current.root.userData.originalDetail;
+      const rays=Array.from({length:150},(_,i)=>new T.Raycaster(new V(0,1.62,14),new V(Math.sin(i*.65),Math.sin(i*2)*.38,Math.cos(i*.65)).normalize(),0,55));
+      function query(target){
+        const before=performance.now(),hits=rays.map(r=>r.intersectObject(target,true)[0]?.distance||-1);
+        return [performance.now()-before,hits]
+      }
+      const [base,oldHits]=query(full),[fast,newHits]=query(current.root.userData.details);
+      check(oldHits.every((v,i)=>Math.abs(v-newHits[i])<1e-5),"ray mismatch");
+      console.log("150 rays (ms)",base,fast);
+    }
     check(!legsRig.g.visible,"duplicate weapon");
     for(const [x,z] of [...current.plan.bots,...current.plan.spots,...zones,current.plan.start]){
       check(walkable({x,z})&&zonePaths.every(path=>path[cell({x,z})]>=0),"unreachable "+x+","+z);
@@ -82,7 +93,7 @@ const html = read("shell.html")
     errors = [];
   async function page() {
     const p = await b.newPage({ viewport: { width: 960, height: 600 } });
-    p.on("pageerror", (e) => {
+    p.on("console",m=>{if(m.text().startsWith("150 rays"))console.log(m.text())});p.on("pageerror", (e) => {
       errors.push(e.message);
       console.error(e.message);
     });

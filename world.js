@@ -1,4 +1,4 @@
-import {districts,district} from "./districts";
+import {districts,district,districtHits} from "./districts";
 import { terrain, weather } from "./wear";
 import { surface } from "./surface";
 import * as T from "three";
@@ -894,7 +894,8 @@ export function arena(s, index) {
   bake(mass, true, stone);
   bake(trim, true);
   bake(far);
-  s.userData.details = trim;
+  s.userData.originalDetail=trim;
+  s.userData.details = index>=3?districtHits(trim):trim;
   if (id !== 0) {
     const rain = id === 2,
       pts = [];

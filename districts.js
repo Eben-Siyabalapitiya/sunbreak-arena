@@ -1,3 +1,4 @@
+import * as T from "three";
 import { box, bar, ball, cyl, group, V, lit } from "./art";
 import { label } from "./world";
 export const districts = [
@@ -352,4 +353,37 @@ export function district(id, s, trim, house, block, solid, rand) {
       }
     }
   }
+}
+
+// Preserve the merged draw calls. Use small, independently bounded index
+// buffers for bullet queries so a miss skips entire blocks of detail.
+export function districtHits(trim) {
+  const cells = new T.Group();
+  for (const mesh of trim.children) {
+    const p = mesh.geometry.getAttribute("position"),
+      groups = new Map();
+    for (let i = 0; i < p.count; i += 3) {
+      const key =
+        Math.floor(p.getX(i) / 6) +
+        ":" +
+        Math.floor(p.getZ(i) / 6) +
+        ":" +
+        Math.floor(p.getY(i) / 4);
+      if (!groups.has(key)) groups.set(key, { box: new T.Box3(), indices: [] });
+      const group = groups.get(key);
+      for (let j = i; j < i + 3; j++) {
+        group.indices.push(j);
+        group.box.expandByPoint(new V().fromBufferAttribute(p, j));
+      }
+    }
+    for (const { box, indices } of groups.values()) {
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", p);
+      g.setIndex(indices);
+      g.boundingBox = box;
+      g.boundingSphere = box.getBoundingSphere(new T.Sphere());
+      cells.add(new T.Mesh(g, mesh.material));
+    }
+  }
+  return cells;
 }
