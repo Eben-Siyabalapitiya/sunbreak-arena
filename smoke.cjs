@@ -81,7 +81,7 @@ async function test() {
     assert.equal(await page.locator("#classes button").count(), 9);
     await click("#classes button:nth-child(5)");
     await click('[data-item="3"]');
-    await click("#carry button:nth-child(2)");
+    await page.evaluate(() => document.querySelector("#equip:not(:disabled)")?.click());
     await click("#lenses button:nth-child(6)");
     await wait("#gearInfo", "5×");
     await click("#reticleBox summary");
@@ -112,7 +112,7 @@ async function test() {
     await wait("#status", "Stop runners");
     await press("v");
     await page.waitForTimeout(480);
-    await press("2");
+    await press("3");
     await page.mouse.down({ button: "right" });
     await page.waitForSelector("#scope", { state: "visible", timeout: 5000 });
     await page.mouse.down();
@@ -120,8 +120,8 @@ async function test() {
     await page.mouse.up();
     await page.mouse.up({ button: "right" });
     for (const [key, name] of Object.entries({
-      2: "Warden",
-      3: "Tanto",
+      3: "Warden",
+      4: "Tanto",
     })) {
       await press(key);
       await wait("#ammo", name);

@@ -1,10 +1,10 @@
 import { gradeAt } from "./wear";
-import { operators, operatorsReady, soldier, wear } from "./operator";
+import { operators, operatorsReady, soldier, wear, fpArms } from "./operator";
 import { createFilm } from "./film";
 import { unlock as audio, mix as mixAudio, cue } from "./audio";
 import { aid, casings } from "./supplies";
 import { throwView, throwTiming, grenade, arcPoints, throwKinds } from "./throw";
-import { icon, classes, slots, bindings, letters, melee } from "./loadout";
+import { icon, classes, slots, bindings, letters, melee, slotNames, slotOf } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
 import map2 from "./assets/map2.jpg";
@@ -169,6 +169,7 @@ try {
   throw e;
 }
 renderer.autoClear = false;
+renderer.localClippingEnabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 renderer.shadowMap.autoUpdate = true;
 const map = new T.Scene(),
@@ -794,7 +795,7 @@ function inspect() {
         kit[j][0] +
         "</span>" +
         (opt.slots.includes(j)
-          ? "<em>" + ["Primary", "Secondary", "Melee"][opt.slots.indexOf(j)] + "</em>"
+          ? "<em>" + slotNames[opt.slots.indexOf(j)] + "</em>"
           : "");
       b.classList.toggle("on", j === i);
       b.onclick = () => {
@@ -808,20 +809,27 @@ function inspect() {
   opt.slots.forEach((id, index) => {
     const b = document.createElement("button");
     b.innerHTML =
-      "<small>" + ["Primary", "Secondary", "Melee"][index] + "</small>" + kit[id][0];
-    b.disabled = melee(i) !== (index === 2);
+      "<small>" + slotNames[index] + "</small>" + kit[id][0];
     b.classList.toggle("on", i === id);
     b.onclick = () => {
-      const old = opt.slots.indexOf(i);
-      if (old >= 0) opt.slots[old] = id;
-      opt.slots[index] = i;
-      opt.gear = opt.slots[0];
-      save();
+      browsing = id;
       inspect();
-      sound("ui");
     };
     $("carry").append(b);
   });
+  // Equip whatever is being looked at into the slot it belongs to.
+  const held = opt.slots.includes(i);
+  $("equip").textContent = held
+    ? "Equipped  •  " + slotNames[slotOf(i)]
+    : "Select  •  " + slotNames[slotOf(i)] + " slot";
+  $("equip").disabled = held;
+  $("equip").onclick = () => {
+    opt.slots[slotOf(i)] = i;
+    opt.gear = opt.slots[0];
+    save();
+    inspect();
+    sound("ui");
+  };
   const picker = (id, labels, selected, onPick) => {
     const el = $(id);
     el.replaceChildren();
@@ -881,7 +889,7 @@ function inspect() {
 $("gear").onclick = () => {
   browsing = opt.gear;
   modal(
-    '<h2>Loadouts</h2><div id="carry"></div><div id="classes"></div><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><div id="gearStats"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div></section><small>Finish</small><div class="pick" id="coating"></div><details id="reticleBox"><summary>Reticle</summary><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></details></div></div>',
+    '<h2>Loadouts</h2><div id="carry"></div><div id="classes"></div><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><button id="equip" class="go"></button><div id="gearStats"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div></section><small>Finish</small><div class="pick" id="coating"></div><details id="reticleBox"><summary>Reticle</summary><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></details></div></div>',
   );
   $("panel").className = "armory";
   $("back").textContent = "Done";
@@ -1422,12 +1430,38 @@ let aimIndex = -1,
   flying = false,
   lastJump = -9;
 const commandHelp =
-  "/xray see enemies through walls · /aimbot lock on to heads while firing, Y switches target · /fly fly through walls (Jump up, Crouch down, double-tap Jump to walk or fly) · /clear turn everything off";
+  "/xray see enemies through walls · /aimbot lock on to heads while firing, Y switches target · /fly fly through walls (Jump up, Crouch down, double-tap Jump to walk or fly) · /health 9999 your health · /health 500 Name or /health 500 all for bots · /clear turn everything off";
 function showCheats() {
   $("cheats").innerHTML = Object.keys(cheats)
     .filter((k) => cheats[k])
     .map((k) => "<span>" + k + "</span>")
     .join("");
+}
+// /health 9999 sets yours; add a bot's name (or "all") to set theirs.
+function setHealth([amount, ...who]) {
+  const value = Math.round(+amount);
+  if (!(value > 0) || value > 1e9) {
+    feed("Use /health 9999, /health 500 Name or /health 500 all");
+    return;
+  }
+  const name = who.join(" ");
+  if (!name || name === "me") {
+    hp = lastHp = value;
+    feed("Your health  •  " + value);
+    return;
+  }
+  const hit = enemies.filter(
+    (e) => e.hp > 0 && (name === "all" || e.name.toLowerCase().startsWith(name)),
+  );
+  if (!hit.length) {
+    feed("No bot called " + name);
+    return;
+  }
+  for (const e of hit) {
+    e.hp = value;
+    e.bar.scale.x = Math.min(1, value / 100);
+  }
+  feed((name === "all" ? "All bots" : hit[0].name) + "  •  health " + value);
 }
 function command(text) {
   const c = text.trim().toLowerCase().replace(/^\//, "");
@@ -1449,7 +1483,8 @@ function command(text) {
     for (const k in cheats) cheats[k] = false;
     flying = false;
     feed("All commands off");
-  } else if (c === "help") feed(commandHelp);
+  } else if (/^(health|hp)\b/.test(c)) setHealth(c.split(/\s+/).slice(1));
+  else if (c === "help") feed(commandHelp);
   else feed("Unknown command: /" + c);
   showCheats();
 }
@@ -1577,12 +1612,12 @@ function selectMenu() {
   };
   draw();
 }
-// Melee goes in slot 3; a gun replaces the gun you are holding (or the
-// primary when you hold the knife). Already carried: just switch to it.
+// Each weapon goes in its own slot (main gun, pistol, sniper, knife or
+// shield), replacing what was there. Already carried: just switch to it.
 function pickWeapon(i) {
   if (!opt.slots.includes(i)) {
-    const slot = melee(i) ? 2 : gunId === opt.slots[1] ? 1 : 0;
-    opt.slots[slot] = i;
+    opt.slots[slotOf(i)] = i;
+    opt.gear = opt.slots[0];
     ammo[i] = kit[i][2];
     $("belt").dataset.rack = "";
     save();
@@ -2080,7 +2115,7 @@ function damage(e, value, crit, source) {
   popup(e.p, value, crit);
   e.flash = 0.15;
   e.bar.visible = true;
-  e.bar.scale.x = Math.max(0.01, e.hp / 100);
+  e.bar.scale.x = Math.min(1, Math.max(0.01, e.hp / 100));
   hitTime = 0.16;
   $("hit").style.color = crit ? "#ffe44d" : "white";
   if (crit) {
@@ -2839,7 +2874,7 @@ function hud() {
               ? "Deck  +" + player.y.toFixed(1) + " m"
               : "",
   );
-  $("life").style.width = hp / 1.5 + "%";
+  $("life").style.width = Math.min(100, hp / 1.5) + "%";
   $("life").style.background = hp < 46 ? "#ff6748" : "";
   $("bearing").style.opacity = Math.max(0, hurt * 3);
   $("bearing").style.transform =
@@ -2998,7 +3033,7 @@ $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
   .join("");
 let tosser = null;
 function drawMatch(dt = 1 / 60) {
-  tosser ||= throwView(front);
+  tosser ||= throwView(front, () => fpArms(opt.operator ?? 0));
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
@@ -3631,7 +3666,7 @@ window.onmousemove = (e) => {
 };
 window.onwheel = (e) => {
   if (state === "play" && !dead)
-    change(opt.slots[(opt.slots.indexOf(gunId) + (e.deltaY > 0 ? 1 : 2)) % 3]);
+    change(opt.slots[(opt.slots.indexOf(gunId) + (e.deltaY > 0 ? 1 : 4)) % 5]);
 };
 window.onkeyup = (e) => {
   keys.delete(e.code);
@@ -3718,7 +3753,7 @@ window.onkeydown = (e) => {
     if (isBlade(gunId)) inspectTime = 2.1;
     else charge(true);
   }
-  if (/^Digit[123]$/.test(k)) change(opt.slots[+k.slice(-1) - 1]);
+  if (/^Digit[1-5]$/.test(k)) change(opt.slots[+k.slice(-1) - 1]);
   const assigned = opt.slots.find(
     (i) => opt.hotkeys[i] && k === "Key" + opt.hotkeys[i],
   );

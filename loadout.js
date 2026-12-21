@@ -13,12 +13,16 @@ export const melee = (i) => [5, 6, 7, 8].includes(i);
 export const letters = "BGHIJKLMNOUXYZ".split("");
 // New guns reuse the closest silhouette; the pistol gets its own.
 const like = { 11: 0, 12: 0, 13: 1, 14: 1, 15: 1, 16: 10, 17: 3 };
+// Five slots: one main gun, one pistol, one sniper, one knife, the shield.
+export const slotNames = ["Primary", "Pistol", "Sniper", "Melee", "Shield"];
+export const slotOf = (i) =>
+  i === 18 ? 1 : [2, 3, 17].includes(i) ? 2 : melee(i) ? 3 : i === 9 ? 4 : 0;
 export function slots(p) {
-  let [a, b, c] = Array.isArray(p.slots) ? p.slots : [p.gear, 1, p.gear];
-  const gun = (i) => [0, 1, 2, 3, 4, 9, 10].includes(i) || (i >= 11 && i <= 18);
-  if (!gun(a)) a = 0;
-  if (!gun(b) || a === b) b = a === 1 ? 0 : 1;
-  return [a, b, melee(c) ? c : 5];
+  const out = [0, 18, 3, 5, 9],
+    old = Array.isArray(p.slots) ? p.slots : [p.gear];
+  for (const i of old)
+    if (Number.isInteger(i) && i >= 0 && i <= 18) out[slotOf(i)] = i;
+  return out;
 }
 export function bindings(p) {
   const out = {};

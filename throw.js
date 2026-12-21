@@ -1,75 +1,5 @@
 import * as T from "three";
-import { group, cyl, ball, box, ring, V, contour, bake } from "./art";
-import { cloth, ripstop } from "./surface";
-
-// Same gloves and sleeves as the weapon hands, so throwing looks like the
-// same person. The fingers wrap a vertical grip centred near GRIP.
-const leather = 0x292a27,
-  suede = 0x3e3e34,
-  fabric = 0x4d4b40,
-  rubber = 0x27292a,
-  GRIP = [-0.035, 0, -0.022],
-  WRIST = new V(0.03, -0.1, 0.045);
-function gripHand(p, tight = 1) {
-  const h = group(p),
-    k = tight,
-    at = (x, z) => [GRIP[0] + (x - GRIP[0]) * k, GRIP[2] + (z - GRIP[2]) * k];
-  ball(h, leather, 0.029, -0.014, 0.017, 0.061, 0.095, 0.077, 3);
-  for (let i = 0; i < 4; i++) {
-    const y = 0.058 - i * 0.042;
-    contour(
-      h,
-      leather,
-      [
-        [0.044, -0.01, 0.017],
-        [0.018, -0.061, 0.021],
-        [-0.036, -0.077, 0.021],
-        [-0.076, -0.065, 0.021],
-        [-0.094, -0.028, 0.019],
-        [-0.089, 0.006, 0.008],
-      ].map(([x, z, w]) => {
-        const [a, b] = at(x, z);
-        return [a, y, b, w];
-      }),
-      18,
-      10,
-    );
-    const [kx, kz] = at(-0.094, -0.037);
-    box(h, suede, kx, y, kz, 0.023, 0.034, 0.042, 0.009);
-  }
-  contour(
-    h,
-    leather,
-    [
-      [0.018, -0.047, 0.033, 0.035],
-      [-0.009, 0.022, 0.064, 0.032],
-      [-0.046, 0.061, 0.068, 0.025],
-      [-0.081, 0.078, 0.046, 0.023],
-      [-0.093, 0.075, 0.019, 0.017],
-    ],
-    20,
-    12,
-  );
-  bake(h, false, cloth);
-  return h;
-}
-// A forearm sleeve from a fixed elbow (off screen) to the moving wrist.
-function sleeve(p) {
-  const o = group(p);
-  cyl(o, fabric, 0, 0.49, 0, 0.073, 0.112, 1, 18);
-  for (let j = 0; j < 3; j++)
-    cyl(o, j === 1 ? 0x3d3b33 : rubber, 0, 0.9 + j * 0.035, 0, 0.083, 0.083, 0.034, 20);
-  bake(o, false, ripstop);
-  return o;
-}
-const up = new V(0, 1, 0);
-function reachSleeve(o, elbow, wrist) {
-  const d = wrist.clone().sub(elbow);
-  o.position.copy(elbow);
-  o.scale.set(1, d.length() / 0.95, 1);
-  o.quaternion.setFromUnitVectors(up, d.normalize());
-}
-
+import { group, cyl, ball, box, ring, V } from "./art";
 // Throwables: kind 0 frag, 1 flashbang, 2 smoke.
 export const throwKinds = ["Frag grenade", "Flashbang", "Smoke grenade"];
 const PULL = 0.42, // reach for the pin and pull it
@@ -121,98 +51,108 @@ const ease = (t) => t * t * (3 - 2 * t),
 
 // First-person hands for throwing. Call every frame with the throw state;
 // returns how far the gun should be lowered (0 to 1).
-export function throwView(front) {
+// Arms come from armsFor(): the player's own character, posed each frame.
+export function throwView(front, armsFor) {
   const root = group(front),
-    right = group(root),
-    left = group(root),
-    rightArm = sleeve(root),
-    leftArm = sleeve(root);
-  gripHand(right);
-  gripHand(left, 0.55);
-  // The left hand is the right hand mirrored.
-  left.scale.x = -1;
-  const held = [0, 1, 2].map((k) => {
-    const g = grenade(k, right);
-    // Seated high so the top and the pin show above the fingers.
-    g.o.position.set(GRIP[0], 0.07, GRIP[2]);
-    g.o.visible = false;
-    return g;
-  });
+    held = [0, 1, 2].map((k) => {
+      const g = grenade(k, root);
+      g.o.visible = false;
+      // Sized to sit in a real hand.
+      g.o.scale.multiplyScalar(0.78);
+      return g;
+    });
   root.visible = false;
-  const elbowR = new V(0.42, -0.62, -0.08),
-    elbowL = new V(-0.42, -0.62, -0.08),
-    w = new V();
   let show = 0,
-    kind = 0;
+    kind = 0,
+    arms = null;
+  const v = (x, y, z) => new V(x, y, z),
+    mix = (a, b, k) => a.clone().lerp(b, k),
+    hintR = v(1, -0.8, 0.2),
+    hintL = v(-1, -0.8, 0.2),
+    // Grenade in the fingers, palm turned in; cocked by the ear; thrown down.
+    inR = [v(-0.35, 0.55, -0.75), v(-1, -0.1, 0.25)],
+    upR = [v(0.05, 1, 0.15), v(-1, 0.1, -0.35)],
+    outR = [v(-0.15, -0.35, -1), v(-0.3, -1, 0.1)],
+    pinL = [v(0.55, 0.35, -0.75), v(0.5, -0.8, 0.1)],
+    aimL = [v(0.2, 0.75, -0.6), v(0.35, 0.1, -1)];
   return (state, dt) => {
     if (state) kind = state.kind;
     show = T.MathUtils.lerp(show, state ? 1 : 0, 1 - Math.exp(-dt * 14));
     root.visible = show > 0.02;
     if (!root.visible) return show;
+    const now = armsFor?.();
+    if (now !== arms) {
+      arms?.root.removeFromParent();
+      arms = now;
+      if (arms) root.add(arms.root);
+    }
     const t = state?.t ?? 1,
       phase = state?.phase ?? "done",
-      drop = (1 - show) * 0.5;
+      drop = v(0, -(1 - show) * 0.5, 0);
     held.forEach((g, i) => (g.o.visible = i === kind));
     const g = held[kind];
-    let r, l, rr, lr;
+    let r, l, rDir, lDir, rCurl, lCurl;
     if (phase === "pull") {
-      // Grenade comes up in front; the left hand pinches the pin and pulls.
+      // Grenade comes up in front; the off hand pinches the pin and pulls.
       const p = t / PULL,
         pulled = seg(p, 0.55, 0.85);
       r = path(p, [
-        [0, 0.24, -0.55, -0.5],
-        [0.35, 0.12, -0.14, -0.56],
-        [1, 0.13, -0.14, -0.56],
+        [0, 0.24, -0.5, -0.45],
+        [0.35, 0.09, -0.15, -0.46],
+        [1, 0.09, -0.15, -0.46],
       ]);
       l = path(p, [
-        [0, -0.26, -0.55, -0.5],
-        [0.45, 0.06, -0.03, -0.47],
-        [0.6, 0.06, -0.03, -0.47],
-        [1, -0.2, -0.12, -0.52],
+        [0, -0.26, -0.5, -0.45],
+        [0.45, 0.0, -0.06, -0.44],
+        [0.6, 0.0, -0.06, -0.44],
+        [1, -0.17, -0.12, -0.5],
       ]);
-      rr = [0.35, 0.5 + Math.PI, -0.15];
-      lr = [0.1, -0.3, 0.9 - 0.3 * pulled];
+      rDir = inR;
+      lDir = pinL;
+      rCurl = 0.85;
+      lCurl = 0.55;
       g.pin.position.set(-0.024 - 0.4 * pulled, 0.07 + 0.08 * pulled, 0.05 * pulled);
       g.pin.visible = p < 0.9;
     } else if (phase === "hold") {
-      // Cocked back by the shoulder, off hand out front to line up the throw.
       const bob = Math.sin(t * 3) * 0.006;
-      r = new V(0.27, -0.08 + bob, -0.6);
-      l = new V(-0.2, -0.12 - bob, -0.6);
-      rr = [0.3, 0.3 + Math.PI, -0.25];
-      // Off hand reaches forward, back of the hand up, to line up the throw.
-      lr = [-1.25, 0.25, 0.15];
+      r = v(0.22, -0.03 + bob, -0.46);
+      l = v(-0.2, -0.04 - bob, -0.5);
+      rDir = upR;
+      lDir = aimL;
+      rCurl = 0.85;
+      lCurl = 0.15;
       g.pin.visible = false;
     } else {
-      // Overarm throw: forward, release, follow through and down.
-      const p = phase === "throw" ? t / THROW : 1;
+      const p = phase === "throw" ? t / THROW : 1,
+        k = seg(p, 0, 1),
+        out = p >= RELEASE / THROW;
       r = path(p, [
-        [0, 0.27, -0.08, -0.6],
-        [RELEASE / THROW, 0.08, -0.06, -0.72],
-        [1, -0.06, -0.5, -0.6],
+        [0, 0.22, -0.03, -0.46],
+        [RELEASE / THROW, 0.07, 0.0, -0.5],
+        [1, -0.04, -0.42, -0.45],
       ]);
       l = path(p, [
-        [0, -0.2, -0.12, -0.6],
-        [1, -0.3, -0.5, -0.45],
+        [0, -0.2, -0.04, -0.5],
+        [1, -0.26, -0.45, -0.4],
       ]);
-      const k = seg(p, 0, 1);
-      rr = [0.3 + 0.8 * k, 0.3 + Math.PI + 0.2 * k, -0.25 + 0.25 * k];
-      lr = [-1.25 + 0.6 * k, 0.25, 0.15];
-      g.o.visible = p < RELEASE / THROW;
+      rDir = [mix(upR[0], outR[0], k), mix(upR[1], outR[1], k)];
+      lDir = aimL;
+      rCurl = out ? 0.15 : 0.85;
+      lCurl = 0.15;
+      g.o.visible = !out;
       g.pin.visible = false;
     }
-    right.position.copy(r).y -= drop;
-    left.position.copy(l).y -= drop;
-    right.rotation.set(...rr);
-    left.rotation.set(...lr);
-    root.updateMatrixWorld(true);
-    for (const [hand, arm, elbow] of [
-      [right, rightArm, elbowR],
-      [left, leftArm, elbowL],
-    ]) {
-      w.copy(WRIST).applyMatrix4(hand.matrix);
-      reachSleeve(arm, elbow.clone().setY(elbow.y - drop), w);
+    // A little further out keeps sleeves from filling the screen.
+    r.multiplyScalar(1.12).add(drop);
+    l.multiplyScalar(1.12).add(drop);
+    if (arms) {
+      arms.pose("Right", r, rDir[0], rDir[1], rCurl, hintR.clone());
+      arms.pose("Left", l, lDir[0], lDir[1], lCurl, hintL.clone());
     }
+    // The grenade sits against the palm, wrapped by the fingers.
+    const n = rDir[1].clone().normalize();
+    g.o.position.copy(r).addScaledVector(n, 0.03).addScaledVector(rDir[0].clone().normalize(), 0.012);
+    g.o.rotation.set(0, 0, 0.15);
     return show;
   };
 }

@@ -568,3 +568,93 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
     e.lookSync?.();
   };
 }
+
+// First-person arms: the chosen character's own arms, hands and fingers,
+// cut off near the camera. pose() puts a palm at a point with a direction
+// for the fingers and the palm, solves the arm and bends the fingers.
+const armsCache = {};
+export function fpArms(index) {
+  const op = operators[index] || operators[0];
+  if (armsCache[op.name]) return armsCache[op.name];
+  if (!source || (op.data && !op.gltf)) return null;
+  const holder = new T.Group(),
+    model = clone((op.gltf || source).scene);
+  holder.add(model);
+  holder.updateMatrixWorld(true);
+  const bones = bonesOf(model),
+    at = (b) => b.getWorldPosition(new V());
+  if (!bones.RightArm || !bones.LeftArm || !bones.RightHand || !bones.LeftHand)
+    return null;
+  // Face away from the camera (-z) with the right arm on the right.
+  if (at(bones.RightArm).x < at(bones.LeftArm).x) model.rotation.y = Math.PI;
+  holder.updateMatrixWorld(true);
+  const arm =
+    at(bones.RightArm).distanceTo(at(bones.RightForeArm)) +
+    at(bones.RightForeArm).distanceTo(at(bones.RightHand));
+  model.scale.multiplyScalar(0.54 / arm);
+  holder.updateMatrixWorld(true);
+  const mid = at(bones.RightArm).add(at(bones.LeftArm)).multiplyScalar(0.5);
+  model.position.add(new V(0, -0.34, 0.02).sub(mid));
+  holder.updateMatrixWorld(true);
+  // Anything closer than this to the camera (body, head, hair) is cut away.
+  const cut = [new T.Plane(new V(0, 0, -1), -0.2)];
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const own = (m) => {
+      m = m.clone();
+      m.clippingPlanes = cut;
+      return m;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(own) : own(o.material);
+    o.frustumCulled = false;
+    o.castShadow = o.receiveShadow = false;
+  });
+  if (bones.Head) bones.Head.scale.setScalar(0.001);
+  const palm = {},
+    curl = { Left: [], Right: [] };
+  // The soldier rig measures its palm back to front.
+  if (!op.gltf)
+    for (const side of ["Left", "Right"]) palmOf(bones[side + "Hand"]) && bones[side + "Hand"].userData.palm.negate();
+  for (const side of ["Left", "Right"]) {
+    const h = bones[side + "Hand"],
+      knuckle = h.children.find((c) => c.isBone && /Middle/i.test(c.name));
+    if (!knuckle) return null;
+    const f = knuckle.position.clone().normalize(),
+      n = palmOf(h).applyQuaternion(h.getWorldQuaternion(new Q()).invert());
+    n.addScaledVector(f, -f.dot(n)).normalize();
+    palm[side] = {
+      basis: new T.Matrix4().makeBasis(f, n, new V().crossVectors(f, n)),
+      knuckle,
+      len: at(knuckle).distanceTo(at(h)),
+    };
+  }
+  for (const g of curlOf(model, bones)) {
+    let up = g.b.parent;
+    while (up && up !== bones.LeftHand && up !== bones.RightHand) up = up.parent;
+    curl[up === bones.LeftHand ? "Left" : "Right"].push(g);
+  }
+  const q = new Q(),
+    m = new T.Matrix4();
+  const out = {
+    root: holder,
+    pose(side, centre, fwd, normal, amount, hint) {
+      const a = bones[side + "Arm"],
+        f = bones[side + "ForeArm"],
+        h = bones[side + "Hand"],
+        p = palm[side];
+      fwd = fwd.clone().normalize();
+      normal = normal.clone().addScaledVector(fwd, -fwd.dot(normal)).normalize();
+      const s = model.matrixWorld.getMaxScaleOnAxis() / model.scale.x,
+        wrist = centre.clone().addScaledVector(fwd, -p.len * 0.55 * s);
+      reach(a, f, h, wrist, hint.clone());
+      m.makeBasis(fwd, normal, new V().crossVectors(fwd, normal)).multiply(
+        new T.Matrix4().copy(p.basis).transpose(),
+      );
+      q.setFromRotationMatrix(m);
+      h.quaternion.copy(h.parent.getWorldQuaternion(new Q()).invert().multiply(q));
+      for (const g of curl[side])
+        g.b.quaternion.copy(g.rest).multiply(new Q().setFromAxisAngle(g.axis, g.bend * amount));
+    },
+  };
+  return (armsCache[op.name] = out);
+}
