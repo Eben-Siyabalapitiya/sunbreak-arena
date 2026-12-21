@@ -1,3 +1,4 @@
+import {court,prism} from "./prism";
 import {districts,district,districtHits} from "./districts";
 import { terrain, weather } from "./wear";
 import { surface } from "./surface";
@@ -99,7 +100,7 @@ export function light(p, sun = false) {
   return d;
 }
 
-export const arenas = ["Dustline", "Frostport", "Blackout","Saffron Gate","Saltwatch"];
+export const arenas = ["Dustline", "Frostport", "Blackout","Saffron Gate","Saltwatch","Prism Court"];
 export const plans = [
   {
     radius: 22,
@@ -198,7 +199,7 @@ export const plans = [
     tone: "#938da2",
   },
 ];
-plans.push(...districts);
+plans.push(...districts,court);
 export function arena(s, index) {
  const id=index>=3?0:index;
   seed = 1221 + index;
@@ -258,6 +259,7 @@ export function arena(s, index) {
       z2: z + d / 2,
     });
   }
+  if(index===5)return prism(s,sun,solid,label);
   function block(x, z, w, d, h, c) {
     solid(x, z, w, d, h);
     box(mass, c, x, h / 2, z, w, h, d);

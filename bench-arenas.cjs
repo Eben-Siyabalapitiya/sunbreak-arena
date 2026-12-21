@@ -32,11 +32,11 @@ const { chromium } = require("playwright"),
         ];
       }),
     );
-    for (let i = Number(process.env.FIRST_MAP||0); i < Number(process.env.LAST_MAP||5); i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < Number(process.env.LAST_MAP||6); i++) {
       if(process.env.DISTRICTS&&[1,2].includes(i))continue;
       await click("#matchSetup");
       await click("#arenas button:nth-child(" + (i + 1) + ")");
-      await p.waitForTimeout(400);if (i === 4) await p.screenshot({ path: "field-menu.jpg" });
+      await p.waitForTimeout(400);if (i === 5) await p.screenshot({ path: "field-menu.jpg" });
       const arena = await p.textContent("#mapTitle");
       await click("#applyMatch");
       await click("#start");

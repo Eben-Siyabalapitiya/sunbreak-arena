@@ -22,6 +22,24 @@ window.checks={
       check(oldHits.every((v,i)=>Math.abs(v-newHits[i])<1e-5),"ray mismatch");
       console.log("150 rays (ms)",base,fast);
     }
+    if(current.id===5){
+      const before=enemies.map(e=>e.p.clone()),excursion=enemies.map(()=>0);
+      for(const sign of [-1,1]){
+        player.set(sign*12,0,sign*12.9);yaw=sign===1?0:Math.PI;vel.set(0,0,0);keys.clear();
+        for(const h of [1.3,2.55]){
+          ground=false;vel.y=8.42;keys.add("KeyW");
+          for(let i=0;i<68;i++){if(i===37)keys.clear();step(1/90);enemies.forEach((e,n)=>excursion[n]=Math.max(excursion[n],dist(e.p,before[n])))}
+          check(Math.abs(player.y-h)<.01,"gallery step "+h+" at "+player.toArray());
+        }
+        player.set(sign*9,0,0);for(let i=0;i<60;i++)move(player,sign*.1,0);
+        check(Math.abs(player.x-sign*15)<.1,"underpass");
+      }
+      check(excursion.every(d=>d>.5),"stationary bot "+JSON.stringify([excursion,before,enemies.map(e=>e.p)]));
+      for(let i=0;i<3;i++){
+        elapsed=i*24+.1;step(.01);check(zoneIndex===i&&zone.position.x===zones[i][0]&&zone.position.z===zones[i][1],"rotation")
+      }
+      respawn();scatter();
+    }
     check(!legsRig.g.visible,"duplicate weapon");
     for(const [x,z] of [...current.plan.bots,...current.plan.spots,...zones,current.plan.start]){
       check(walkable({x,z})&&zonePaths.every(path=>path[cell({x,z})]>=0),"unreachable "+x+","+z);
@@ -32,10 +50,7 @@ window.checks={
       check(Math.abs(test[axis])<=limit-.38,"out of bounds");
       check(!walls.some(w=>w.low===0&&test.x>w.x1&&test.x<w.x2&&test.z>w.z1&&test.z<w.z2),"walked through cover");
     }
-    hp=60;player.copy(pickups[1].o.position);suppliesTick(.01);check(stock[1]===1&&hp===60,"collect");
-    startAid(1);fire=true;suppliesTick(.1);fire=false;check(!treatment&&stock[1]===1,"cancel");
-    startAid(1);suppliesTick(2.95);check(hp===60,"early heal");
-    suppliesTick(.06);check(hp===145&&!stock[1],"medkit");
+    hp=60;lastHp=150;suppliesTick(.01);elapsed+=7.99;suppliesTick(.01);check(hp===60,"early regen");elapsed+=.02;suppliesTick(.02);check(hp===75,"regen");
     const pairs=spawnPairs("78340176");
     check(pairs.length>=9,"spawn count "+pairs.length);
     check(new Set(pairs.map(p=>p[0].toArray().join())).size===pairs.length,"duplicate spawns");
@@ -106,7 +121,7 @@ const html = read("shell.html")
   }
   try {
     const a = await page();
-    for (let i = Number(process.env.FIRST_MAP||0); i < 5; i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < 6; i++) {
       await a.click("#matchSetup");
       await a.click("#arenas button:nth-child(" + (i + 1) + ")");
       await a.click("#applyMatch");
