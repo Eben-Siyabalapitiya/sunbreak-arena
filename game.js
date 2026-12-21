@@ -8,7 +8,8 @@ import { icon, classes, slots, bindings, letters, melee } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
 import map2 from "./assets/map2.jpg";
-const cards = [map0, map1, map2];
+import gate from "./assets/gate.jpg";import port from "./assets/port.jpg";
+const cards = [map0, map1, map2,gate,port];
 import { profiles } from "./profile";
 import { teams } from "./teams";
 import { outfitRig, outfitArms, casual } from "./outfit";
@@ -131,7 +132,7 @@ if (!opt.version3) {
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
 opt.binds = { ...defaultBinds, ...opt.binds };
-if (![0, 1, 2].includes(opt.arenaId)) opt.arenaId = 0;
+if (![0, 1, 2,3,4].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
   opt.version2 = true;
@@ -187,13 +188,13 @@ function loadStage(id) {
       root,
       id,
       obstacles: [...walls],
-      plan: plans[id],
+      theme:id>=3?0:id,plan: plans[id],
       sun: root.children.find((c) => c.isDirectionalLight),
     };
   }
   current = stages[id];
   limit = current.plan.radius;
-  environment(renderer, map, front, lobby, id);
+  environment(renderer, map, front, lobby, current.theme);
   walls.splice(0, walls.length, ...current.obstacles);
   zones.splice(0, zones.length, ...current.plan.sites);
   map.add(current.root);
@@ -467,7 +468,7 @@ $("matchSetup").onclick = () => {
       [
         "Market alleys · midday",
         "Freight lanes · blue hour",
-        "Stepped roofs · midnight rain",
+        "Stepped roofs · midnight rain","Spice market · twin gates","Fishing port · lighthouse",
       ][i] +
       "   /   " +
       (plans[i].radius * 2 + " × " + plans[i].radius * 2) +
@@ -983,7 +984,7 @@ function sound(type, j = 0, source = null) {
     type,
     j,
     source,
-    height > 0.25 ? "metal" : ["sand", "metal", "concrete"][current.id],
+    height > 0.25 ? "metal" : ["sand", "metal", "concrete"][current.theme],
   );
 }
 addEventListener("pointerdown", audio, true);
@@ -1619,7 +1620,7 @@ function puff(p, flash = false) {
   f.position.copy(p);
   f.life = f.left = flash ? 0.048 : 0.49;
   f.material.color.setHex(
-    flash ? 0xffb74e : current.id === 0 ? 0xb9aa91 : 0xbfc5c9,
+    flash ? 0xffb74e : current.theme === 0 ? 0xb9aa91 : 0xbfc5c9,
   );
   f.material.blending = flash ? T.AdditiveBlending : T.NormalBlending;
   f.material.rotation = rand() * PI;
@@ -2467,7 +2468,7 @@ function step(dt) {
   }
   if (!dead) {
     move(player, vel.x * dt, vel.z * dt);
-    let floor = gradeAt(current.id, player.x, player.z),
+    let floor = gradeAt(current.theme, player.x, player.z),
       ceiling = Infinity;
     for (let w of walls)
       if (
@@ -2809,7 +2810,7 @@ function drawMatch(dt = 1 / 60) {
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
-  if (opt.quality) film(current.id);
+  if (opt.quality) film(current.theme);
   else renderer.render(map, cam);
   let m = equip[gunId],
     blade = isBlade(gunId);
@@ -3261,7 +3262,7 @@ function start() {
       "Stay out of fire for 8 seconds and your health comes back.",
       "Hold " + keyName(opt.binds.smoke) + " to aim smoke, release to throw.",
       "Press 3 for your melee slot.",
-    ][stage] +
+    "Use the outer alleys to flank the bridge.","Follow the lighthouse back to the long lane."][stage] +
     "</div>";
   loading.hidden = false;
   loading.animate(
@@ -3713,7 +3714,7 @@ function loop(now) {
   let dt = clamp((now - last) / 1000, 0.00001, 0.08);
   last = now;
   clock += dt;
-  mixAudio(opt.volume, state === "home" ? 3 : current.id, eye, yaw || 0);
+  mixAudio(opt.volume, state === "home" ? 3 : current.theme, eye, yaw || 0);
   current.root.userData.advance?.(dt);
   if (state === "home") drawLobby(dt);
   else if (state === "play" || (duel && state === "pause")) {

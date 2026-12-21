@@ -2235,3 +2235,4 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #binds .bind:hover { border-color: #d9b56b; }
 #binds .bind.listening { border-color: #d9b56b; color: #d9b56b; }
 #binds .resetKeys { margin-top: 8px; }
+.mapPanel #arenas{grid-template-rows:repeat(5,1fr);gap:5px}.mapPanel #arenas button{height:clamp(40px,7vh,62px);text-align:left}.mapPanel #arenas img{min-width:0}.mapPanel #mapView img{height:clamp(150px,30vh,260px);object-fit:cover}

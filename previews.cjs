@@ -44,14 +44,14 @@ const html = read("shell.html")
     );
     await p.goto("http://127.0.0.1:4173/");
     await p.waitForSelector("#boot", { state: "hidden" });
-    for (let i = 0; i < 3; i++) {
+    for (let i = Number(process.env.FIRST_MAP||0); i < 5; i++) {
       fs.writeFileSync(
-        "assets/map" + i + ".jpg",
+        i<3?"assets/map" + i + ".jpg":i===3?"assets/gate.jpg":"assets/port.jpg",
         Buffer.from(await p.evaluate((i) => captureArena(i), i), "base64"),
       );
       fs.mkdirSync("comparison", { recursive: true });
       fs.writeFileSync(
-        "comparison/" + ["Dustline", "Frostport", "Blackout"][i] + ".jpg",
+        "comparison/" + ["Dustline", "Frostport", "Blackout","Saffron Gate","Saltwatch"][i] + ".jpg",
         Buffer.from(
           await p.evaluate((i) => captureArena(i, true), i),
           "base64",

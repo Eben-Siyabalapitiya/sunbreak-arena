@@ -1,3 +1,4 @@
+import {districts,district,districtHits} from "./districts";
 import { terrain, weather } from "./wear";
 import { surface } from "./surface";
 import * as T from "three";
@@ -98,7 +99,7 @@ export function light(p, sun = false) {
   return d;
 }
 
-export const arenas = ["Dustline", "Frostport", "Blackout"];
+export const arenas = ["Dustline", "Frostport", "Blackout","Saffron Gate","Saltwatch"];
 export const plans = [
   {
     radius: 22,
@@ -197,9 +198,11 @@ export const plans = [
     tone: "#938da2",
   },
 ];
-export function arena(s, id) {
-  seed = 1221 + id;
-  const R = plans[id].radius,
+plans.push(...districts);
+export function arena(s, index) {
+ const id=index>=3?0:index;
+  seed = 1221 + index;
+  const R = plans[index].radius,
     base = group(s),
     mass = group(s),
     trim = group(s),
@@ -353,6 +356,7 @@ export function arena(s, id) {
           }
       }
     }
+    if(index>=3)district(index,s,trim,house,block,solid,rand);else {
     house(1, -12, 8, 7, 6.9, 0);
     for (let k = -2; k <= 2; k++) {
       const q = group(trim, 1 + k * 1.37, 4.38, -8.44);
@@ -497,6 +501,7 @@ export function arena(s, id) {
     }
   }
 
+  }
   if (id === 1) {
     const snow = 0xe2ebf3,
       iron = 0x404956;
@@ -883,13 +888,14 @@ export function arena(s, id) {
     s,
     id,
     R,
-    weather(s, trim, id, R, walls, plans[id], solid, rand),
+    weather(s, trim, id, R, walls, plans[index], solid, rand),
   );
   bake(base, false, ground);
   bake(mass, true, stone);
   bake(trim, true);
   bake(far);
-  s.userData.details = trim;
+  s.userData.originalDetail=trim;
+  s.userData.details = index>=3?districtHits(trim):trim;
   if (id !== 0) {
     const rain = id === 2,
       pts = [];
