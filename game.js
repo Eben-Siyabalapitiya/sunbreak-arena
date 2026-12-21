@@ -12,7 +12,7 @@ import gate from "./assets/gate.jpg";import port from "./assets/port.jpg";
 import prismCard from "./assets/prism.jpg";
 const cards = [map0, map1, map2,gate,port,prismCard];
 import { profiles } from "./profile";
-import { teams } from "./teams";
+import { party } from "./party";
 import { outfitRig, outfitArms, casual } from "./outfit";
 let wardrobeData = null;
 const standard = { shoulders: 1, waist: 1, limbs: 1, stride: 1 };
@@ -1163,9 +1163,10 @@ for (let j = 0; j < 8; j++) {
   q.rotation.y = (j * PI) / 4;
   box(q, zMat, 0, 0.19, 3, 0.06, 0.38, 0.06);
 }
-const enemyColors = [0xb9533a, 0xb46f43, 0x9f433d, 0xad5d4c, 0xb95944],
+const enemyColors = [0xb9533a, 0xb46f43, 0x9f433d, 0xad5d4c, 0xb95944, 0xb46f43, 0x9f433d],
   names = ["Flint", "Nova", "Lynx", "Echo", "Vex"];
-for (let j = 0; j < 5; j++) {
+// Five bots, plus two spare bodies so a full party of eight fits.
+for (let j = 0; j < 7; j++) {
   let o = pilot(map, ["", enemyColors[j], 0x715e43, 0xff9734], false, j % 4);
   o.root.traverse((part) => (part.castShadow = false));
   let shadow = blob(map, 0, 0, 1.85, 1.39);
@@ -1187,13 +1188,17 @@ for (let j = 0; j < 5; j++) {
     shadow,
   });
 }
-function spawn(e, first = false) {
-  let pair = first
+const bench = enemies.slice();
+enemies.length = 5;
+function spawn(e, first = false, at = null) {
+  let pair = at
+    ? at
+    : first
     ? current.plan.bots[e.j]
     : current.plan.bots
         .filter(([x, z]) => dist(player, { x, z }) > 11)
         .sort(() => rand() - 0.5)[0];
-  if (opt.mode === 2)
+  if (opt.mode === 2 && !at)
     pair = [
       [0, 0],
       [-2, 6],
@@ -1240,7 +1245,6 @@ function spawn(e, first = false) {
 const pickups = [],
   shells = casings(map, walls);
 let stock = [0, 0],
-  remoteStock = [0, 0],
   treatment = null,
   hurtAt = -99,
   lastHp = 150,
@@ -1262,10 +1266,9 @@ function scatter() {
   hurtAt = -99;
   lastHp = hp;
   stock = [0, 0];
-  remoteStock = [0, 0];
   treatment = null;
   shells.reset();
-  let seed = duel ? Number(duel.code) + duel.round : Math.floor(rand() * 1e8);
+  let seed = Math.floor(rand() * 1e8);
   const choices = current.plan.spots.map((_, i) => i);
   pickups.forEach((item, i) => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -1280,6 +1283,21 @@ function scatter() {
 if (location.search.includes("test"))
   (window.sbAngle = (a) => (showAngle = a)),
   (window.sbHero = () => hero),
+  (window.sbNet = {
+    info: () => ({
+      state, hp, score, enemyScore, kills, losses, dead,
+      freeze: duel?.freeze,
+      me: player.toArray(),
+      men: enemies.map((e) => ({ id: e.pid, name: e.name, hp: e.hp, friend: e.friend, seen: e.root.visible, at: e.p.toArray() })),
+    }),
+    hit: (id, n = 60) => damage(enemies.find((e) => e.pid === id), n, false, "KR-21"),
+    go(x, z, a, tilt = 0) {
+      player.set(x, 0, z);
+      yaw = a;
+      pitch = tilt;
+    },
+  }),
+  (window.sbArms = () => fpArms(0)),
   window.sbTest = () => {
     hp = 40;
   };
@@ -1294,31 +1312,21 @@ function startAid(type) {
   treatment = { type, time: aid[type].seconds };
   sound("cloth");
 }
-function applyAid(type, guest = false) {
-  const bag = guest ? remoteStock : stock;
-  if (!bag[type]) return;
-  const target = guest ? enemies[0] : null;
-  const life = guest ? target.hp : hp;
-  if (life <= 0 || life >= 150) return;
-  bag[type]--;
-  const next = Math.min(150, life + aid[type].value);
-  if (guest) target.hp = next;
-  else {
-    hp = next;
-    healed = 1.3;
-    sound("orb");
-  }
-  if (duel?.host) duel.send(["aid", duel.round, +guest, type, next]);
+function applyAid(type) {
+  if (!stock[type] || hp <= 0 || hp >= 150) return;
+  stock[type]--;
+  hp = Math.min(150, hp + aid[type].value);
+  healed = 1.3;
+  sound("orb");
 }
 function suppliesTick(dt) {
   if (hp < lastHp) hurtAt = elapsed;
   lastHp = hp;
-  if (!dead && hp > 0 && hp < 150 && elapsed - hurtAt >= REGEN_DELAY) {
+  if (!duel && !dead && hp > 0 && hp < 150 && elapsed - hurtAt >= REGEN_DELAY) {
     if ((regenAt -= dt) <= 0) {
       regenAt = REGEN_EVERY;
       hp = lastHp = Math.min(150, hp + REGEN_STEP);
       healed = 0.5;
-      duel?.send(["regen", duel.round, hp]);
     }
   } else regenAt = 0;
   if (treatment) {
@@ -1326,73 +1334,32 @@ function suppliesTick(dt) {
     else if ((treatment.time -= dt) <= 0) {
       const type = treatment.type;
       treatment = null;
-      if (duel && !duel.host) duel.send(["use", duel.round, type]);
-      else applyAid(type);
+      applyAid(type);
     }
   }
   pickups.forEach(({ o, type, spot }, i) => {
     const item = pickups[i];
     if (spot < 0) {
-      if ((!duel || duel.host) && (item.wait -= dt) <= 0) {
+      if (!duel && (item.wait -= dt) <= 0) {
         const free = current.plan.spots
           .map((_, j) => j)
           .filter((j) => !pickups.some((p) => p.spot === j));
         const next = free[Math.floor(rand() * free.length)];
         placeSupply(i, next);
-        duel?.send(["drop", duel.round, i, next]);
       }
       return;
     }
     o.rotation.y = elapsed * 0.84 + i;
     o.position.y = 0.43 + 0.045 * Math.cos(elapsed * 3 + i);
-    if (duel && (!duel.host || duel.freeze)) return;
     const close = (p) => p.distanceToSquared(o.position) < 1.75;
     const mine = !dead && stock[type] < aid[type].max && close(player);
-    const theirs =
-      !mine && duel && remoteStock[type] < aid[type].max && close(duel.dest);
-    if (!mine && !theirs) return;
-    (mine ? stock : remoteStock)[type]++;
-    if (mine) {
-      sound("snap");
-      feed("+1 " + aid[type].name + "  ·  " + (4 + type));
-    }
+    if (!mine) return;
+    stock[type]++;
+    sound("snap");
+    feed("+1 " + aid[type].name + "  ·  " + (4 + type));
     placeSupply(i, -1);
     item.wait = 12 + rand() * 9;
-    duel?.send(["take", duel.round, i, +!!theirs]);
   });
-}
-function supplyPacket(m) {
-  const [, round, i, j, value] = m;
-  if (m[0] === "regen" && i > 0 && i <= 150) {
-    enemies[0].hp = i;
-    enemies[0].bar.scale.x = i / 150;
-    return;
-  }
-  if (duel.host) {
-    if (m[0] === "use" && aid[i]) applyAid(i, true);
-    return;
-  }
-  if (m[0] === "take" && pickups[i]?.spot >= 0) {
-    placeSupply(i, -1);
-    if (j) {
-      const k = pickups[i].type;
-      stock[k]++;
-      feed("+1 " + aid[k].name);
-      sound("snap");
-    }
-  }
-  if (m[0] === "drop" && pickups[i] && current.plan.spots[j]) placeSupply(i, j);
-  if (m[0] === "aid" && aid[j] && value > 0 && value <= 150) {
-    if (i) {
-      hp = value;
-      stock[j] = Math.max(0, stock[j] - 1);
-      healed = 1.3;
-      sound("orb");
-    } else {
-      enemies[0].hp = value;
-      enemies[0].bar.scale.x = value / 150;
-    }
-  }
 }
 let fx = [],
   orbs = [],
@@ -1467,7 +1434,7 @@ function command(text) {
   const c = text.trim().toLowerCase().replace(/^\//, "");
   if (!c) return;
   if (duel) {
-    feed("Commands are off in online 1v1");
+    feed("Commands are off in online matches");
     return;
   }
   const name = { xtray: "xray", xray: "xray", aimbot: "aimbot", fly: "fly", noclip: "fly" }[c];
@@ -1731,7 +1698,7 @@ function launch(kind = 0) {
 }
 const clouds = [];
 function tactical(kind, p, remote = false) {
-  if (!remote) duel?.send(["tactic", duel.round, kind, p.x, p.y, p.z]);
+  if (!remote && duel) duel.send(["tactic", duel.round, kind, p.x, p.y, p.z]);
   sound("boom", 0, p);
   if (kind === 1) {
     const exposed = (a) => {
@@ -1934,7 +1901,7 @@ function explode(at, local = false, label = "Comet blast") {
   let direct = false;
   duel?.send(["blast", duel.round, at.x, at.y, at.z]);
   for (const e of enemies) {
-    if (e.hp <= 0) continue;
+    if (e.hp <= 0 || e.friend) continue;
     const delta = e.p
         .clone()
         .add(new V(0, 1, 0))
@@ -2024,7 +1991,9 @@ function effects(dt) {
     if (
       a < n ||
       o.life <= 0 ||
-      enemies.some((e) => e.hp > 0 && dist(e.p, p) < 0.83 && p.y < 2.3)
+      enemies.some(
+        (e) => e.hp > 0 && !e.friend && dist(e.p, p) < 0.83 && p.y < 2.3,
+      )
     ) {
       orbs.splice(i, 1);
       map.remove(o.m);
@@ -2106,8 +2075,8 @@ function damage(e, value, crit, source) {
     const bullet =
       source === "Comet blast" ||
       (source !== "Frag grenade" && !isBlade(gunId));
-    if (duel.host) adjudicate(value, false, bullet, crit);
-    else duel.send(["hit", duel.round, value, +bullet, +crit]);
+    if (duel.host) adjudicate(duel.id, e.pid, value, bullet, crit);
+    else duel.send(["hit", e.pid, value, +bullet, +crit]);
     return;
   }
   if (crit) heads++;
@@ -2185,7 +2154,7 @@ function pickTarget(origin, d, limit, melee = false) {
       : Infinity;
   }
   for (const enemy of enemies) {
-    if (enemy.hp <= 0 || !enemy.root.visible) continue;
+    if (enemy.hp <= 0 || enemy.friend || !enemy.root.visible) continue;
     enemy.head.updateWorldMatrix(true, false);
     const head = melee ? Infinity : entry(enemy.head, 0.018, 0.207);
     const body = Math.min(
@@ -2603,7 +2572,8 @@ function step(dt) {
   suppliesTick(dt);
   throwTick(dt);
   if (dead > 0) {
-    dead -= dt;
+    // Online, the party leader says when and where you come back.
+    dead = duel ? Math.max(0.01, dead - dt) : dead - dt;
     if (dead <= 0) respawn();
   }
   inv -= dt;
@@ -2780,7 +2750,7 @@ function step(dt) {
   zone.position.set(zones[zoneIndex][0], 0, zones[zoneIndex][1]);
   zone.visible = !duel && !opt.mode;
   if (duel) {
-    duelTick(dt);
+    partyTick(dt);
     effects(dt);
     return;
   }
@@ -2822,16 +2792,20 @@ function hud() {
   $text(
     "time",
     clockText(
-      timed() ? Math.max(0, opt.minutes * 60 - elapsed + 0.999) : elapsed,
+      duel
+        ? Math.max(0, duel.ends - secs())
+        : timed()
+          ? Math.max(0, opt.minutes * 60 - elapsed + 0.999)
+          : elapsed,
     ),
   );
-  $text("mode", duel ? "Duel · 1v1" : modes[opt.mode]);
+  $text("mode", duel ? (duel.mode ? "Team match" : "Free for all") : modes[opt.mode]);
   $text(
     "status",
     duel
       ? duel.freeze > 0
-        ? "Round " + (duel.round + 1) + " · " + Math.ceil(duel.freeze)
-        : "First to 5 · " + duel.code
+        ? "Starting in " + Math.ceil(duel.freeze)
+        : "First to " + duel.goal + " kills"
       : opt.mode === 2
         ? drills
           ? "T • Stop runners"
@@ -3015,7 +2989,7 @@ function hud() {
   for (let { o } of pickups) if (o.visible) dot(o.position, 0.38, "#77ffce");
   if (!duel && !opt.mode) dot(zone.position, 3, "#d9ff426e");
   for (let e of enemies) {
-    if (e.hp > 0 && e.seen) dot(e.p, 0.58, "#ff4b54");
+    if (e.hp > 0 && e.seen) dot(e.p, 0.58, e.friend ? "#5cb6ff" : "#ff4b54");
   }
   ctx.translate(player.x, player.z);
   ctx.rotate(-yaw);
@@ -3032,8 +3006,72 @@ $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
 let tosser = null;
+// Your character's own arms hold the gun: the trigger hand wraps the pistol
+// grip from the right, the support hand cups the handguard from below, and
+// both follow the reload. Knives and the shield keep their own hands.
+const ax = new V(),
+  ay = new V(),
+  az = new V(),
+  armHintR = new V(0.35, -1, 0.3),
+  armHintL = new V(-0.35, -1, 0.3);
+function holdGun(m, blade, tossing) {
+  const arms = fpArms(0),
+    parts = m.userData.parts,
+    grip = m.userData.grip;
+  const holding = !!arms && !blade && m.visible && tossing < 0.02 && !!grip && !!parts;
+  if (parts)
+    for (const k of ["arm", "glove", "sleeve", "right"]) parts[k].visible = !holding;
+  if (!arms) return;
+  if (arms.root.parent !== front) front.add(arms.root);
+  arms.root.visible = holding || tossing > 0.02;
+  if (!holding) {
+    if (tossing > 0.02) arms.fit(1, 0);
+    return;
+  }
+  m.updateMatrixWorld(true);
+  m.matrixWorld.extractBasis(ax, ay, az);
+  const gs = ax.length();
+  ax.normalize();
+  ay.normalize();
+  az.normalize();
+  const len = arms.palm("Right"),
+    [ty, tz] = grip.trigger,
+    [sy, sz] = grip.support;
+  const trigger = m
+    .localToWorld(new V(0, ty, tz))
+    .addScaledVector(ax, grip.half * gs + len * 0.18)
+    .addScaledVector(ay, len * 0.3);
+  const supportAt = m
+    .localToWorld(new V(0, sy, sz))
+    .addScaledVector(ay, -len * 0.3)
+    .addScaledVector(ax, len * 0.12);
+  // The body sits behind and below the hands, so both always reach and the
+  // elbows stay low, out of the way of the sights.
+  arms.shoulders(1.9, trigger.clone().lerp(supportAt, 0.5).add(new V(0.05, -0.55, 0.6)), 0.4);
+  arms.pose(
+    "Right",
+    trigger,
+    ay.clone().multiplyScalar(-0.6).addScaledVector(az, -0.8),
+    ax.clone().negate(),
+    1,
+    armHintR.clone(),
+  );
+  const shift = (m.userData.handShift || new V()).clone().applyMatrix4(
+      new T.Matrix4().extractRotation(m.matrixWorld),
+    ).multiplyScalar(gs),
+    held = m.userData.held || 0,
+    support = supportAt.clone().add(shift);
+  arms.pose(
+    "Left",
+    support,
+    ax.clone().multiplyScalar(0.55).addScaledVector(az, -0.85),
+    ay.clone().lerp(ax, 0.6 * held),
+    1 - 0.45 * Math.sin(held * PI),
+    armHintL.clone(),
+  );
+}
 function drawMatch(dt = 1 / 60) {
-  tosser ||= throwView(front, () => fpArms(opt.operator ?? 0));
+  tosser ||= throwView(front, () => fpArms(0));
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
@@ -3076,6 +3114,7 @@ function drawMatch(dt = 1 / 60) {
   const tossing = tosser(throwing, dt);
   m.position.y -= 0.7 * tossing;
   m.visible = m.visible && tossing < 0.85;
+  holdGun(m, blade, tossing);
   renderer.clearDepth();
   renderer.render(front, fp);
   hud();
@@ -3135,285 +3174,495 @@ function badge() {
   renderer.setViewport(0, 0, innerWidth, innerHeight);
 }
 
+// Online matches. `duel` is the party while a match runs; its leader decides
+// every hit, health value and respawn, so all players see the same result.
 let duel = null;
-const rivalShield = gun(9, skins[0]);
-enemies[0].body.add(rivalShield);
-rivalShield.position.set(-0.04, 0.17, 0.35);
-rivalShield.rotation.y = PI;
-rivalShield.visible = false;
-function showGuard(level) {
-  rivalShield.visible = !!level;
-  rivalShield.position.y = level === 2 ? 0.3 : 0.17;
-  enemies[0].g.visible = !level;
+const MATCH_TIME = 600,
+  RESPAWN = 3,
+  secs = () => performance.now() / 1000;
+const tag = (e, friend) => {
+  if (!e.tag) {
+    const c = document.createElement("canvas");
+    c.width = 256;
+    c.height = 48;
+    e.tag = new T.Sprite(
+      new T.SpriteMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }),
+    );
+    e.tag.material.map.colorSpace = T.SRGBColorSpace;
+    e.tag.scale.set(1.15, 0.216, 1);
+    e.tag.position.y = 2.14;
+    e.root.add(e.tag);
+  }
+  const g = e.tag.material.map.image.getContext("2d");
+  g.clearRect(0, 0, 256, 48);
+  g.font = "700 30px 'Barlow Condensed', Arial";
+  g.textAlign = "center";
+  g.lineWidth = 5;
+  g.strokeStyle = "#0b1016";
+  g.fillStyle = friend ? "#8fd0ff" : "#ff9384";
+  g.strokeText(e.name, 128, 34);
+  g.fillText(e.name, 128, 34);
+  e.tag.material.map.needsUpdate = true;
+};
+function paintSide(e, friend) {
+  e.friend = friend;
+  const [diamond, bar] = e.marker.children;
+  diamond.material = lit(friend ? 0x4aa8ff : 0xf05647);
+  bar.material = lit(friend ? 0x4aa8ff : 0xff3849);
 }
-// The random room number gives both peers the same shuffled list.
-// Only use separated, reachable pairs behind cover.
-function spawnPairs(code) {
-  const pairs = [];
-  for (let x = 2 - limit; x <= limit - 2; x += 2)
-    for (let z = 9; z <= limit - 2; z += 2) {
-      const a = new V(x, 0, z),
-        b = new V(-x, 0, -z);
-      if (
-        !walkable(a) ||
-        !walkable(b) ||
-        zonePaths[0][cell(a)] < 0 ||
-        zonePaths[0][cell(b)] < 0
-      )
-        continue;
-      const delta = b.clone().sub(a);
-      if (
-        trace(new V(x, 1.62, z), delta.clone().normalize()) <
-        delta.length() - 1
-      )
-        pairs.push([a, b]);
+function showGuard(e, level) {
+  if (!e.shield) {
+    if (!level) return;
+    e.shield = gun(9, skins[0]);
+    e.body.add(e.shield);
+    e.shield.position.set(-0.04, 0.17, 0.35);
+    e.shield.rotation.y = PI;
+  }
+  e.shield.visible = !!level;
+  e.shield.position.y = level === 2 ? 0.3 : 0.17;
+  e.g.visible = !level;
+}
+// The five bots come back when the match is over.
+function restoreBots() {
+  for (const e of bench) {
+    e.root.visible = e.shadow.visible = false;
+    if (e.tag) e.tag.visible = false;
+    e.scan.hidden = true;
+    showGuard(e, 0);
+    paintSide(e, false);
+    if (e.op != null) wear(e, e.j % 3);
+    e.op = null;
+    e.air = undefined;
+    e.crouch = 0;
+  }
+  enemies.splice(0, enemies.length, ...bench.slice(0, 5));
+}
+const avatar = (id) => enemies.find((e) => e.pid === id);
+const sameTeam = (a, b) => duel.mode === 1 && a.team === b.team;
+function openSpots() {
+  return grid.filter(
+    (p, i) =>
+      walk[i] &&
+      zonePaths[0][i] >= 0 &&
+      Math.max(Math.abs(p.x), Math.abs(p.z)) < limit - 1.5,
+  );
+}
+const facing = (p) => Math.atan2(p.x, p.z);
+// Starting places: teams at opposite ends, free for all spread out.
+function startSpots(room) {
+  prepareArena(room.arenaId);
+  const all = openSpots().sort(() => rand() - 0.5),
+    far = Math.max(...all.map((p) => Math.abs(p.z))) * 0.62,
+    taken = [];
+  return room.players.map((man) => {
+    const own = room.mode
+      ? all.filter((p) => (man.team ? -p.z : p.z) > far)
+      : all;
+    let best = own[0],
+      top = -1;
+    for (const p of own.slice(0, 120)) {
+      const near = Math.min(room.mode ? 3 : 99, ...taken.map((q) => dist(p, q)));
+      if (near > top) (top = near), (best = p);
     }
-  let seed = Number(code);
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-  for (let i = pairs.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [pairs[i], pairs[j]] = [pairs[j], pairs[i]];
-  }
-  const sequence = [];
-  while (pairs.length) {
-    const prev = sequence.at(-1);
-    const i = prev
-      ? pairs.findIndex(
-          ([a, b]) =>
-            Math.min(a.distanceTo(prev[0]), b.distanceTo(prev[0])) >= 9,
-        )
-      : 0;
-    const pair = pairs.splice(Math.max(i, 0), 1)[0];
-    sequence.push(random() < 0.5 ? pair : pair.reverse());
-  }
-  return sequence;
+    taken.push(best);
+    return [man.id, best.x, best.z, facing(best)];
+  });
 }
-const stopTeam = teams(
-  modal,
-  close,
-  (room) => {
-    duel = room;
-    room.round = 0;
-    room.next = 0;
-    room.dest = new V();
-    room.freeze = 0;
-    start();
-  },
-  receiveDuel,
-  () => {
-    if (duel) leave();
-  },
-  () => opt.arenaId,
-);
-function roundStart() {
-  const e = enemies[0];
-  respawn();
-  scatter();
-  duel.spawns ??= spawnPairs(duel.code);
-  const pair = duel.spawns[duel.round % duel.spawns.length];
-  const rival = pair[+duel.host];
-  player.copy(pair[+!duel.host]);
-  yaw = Math.atan2(player.x - rival.x, player.z - rival.z);
-  duel.guard = 0;
-  showGuard(0);
-  for (const b of enemies) {
-    b.hp = 0;
-    b.root.visible = b.shadow.visible = false;
-    b.scan.hidden = true;
+// Respawn well away from living opponents.
+function spawnSpot(man) {
+  const foes = [...duel.men.values()].filter(
+    (m) => m !== man && m.hp > 0 && !sameTeam(m, man),
+  );
+  const all = openSpots().sort(() => rand() - 0.5).slice(0, 60);
+  let best = all[0],
+    top = -1;
+  for (const p of all) {
+    const near = Math.min(99, ...foes.map((m) => dist(p, m.pos)));
+    if (near > top) (top = near), (best = p);
   }
-  spawn(e, true);
-  e.p.copy(rival);
-  duel.dest.copy(e.p);
-  e.root.rotation.y = yaw;
-  e.name = "Rival";
-  e.crouch = 0;
-  hp = e.hp = 150;
-  duel.freeze = 2;
-  duel.ready = false;
+  return best;
+}
+function matchStart() {
+  duel.men = new Map();
+  duel.freeze = 3;
   duel.next = 0;
+  duel.over = false;
+  duel.ends = secs() + MATCH_TIME;
+  const spots = new Map(duel.spots.map(([id, ...at]) => [id, at]));
+  restoreBots();
+  enemies.length = 0;
+  const mine = duel.players.find((p) => p.id === duel.id);
+  for (const p of duel.players) {
+    if (p.wait) continue;
+    duel.men.set(p.id, {
+      id: p.id,
+      name: p.name,
+      team: p.team,
+      hp: 150,
+      k: 0,
+      d: 0,
+      pos: new V(),
+      yaw: 0,
+      guard: 0,
+      safe: 0,
+      hurtAt: -99,
+      regenAt: 0,
+      back: 0,
+    });
+    if (p.id === duel.id) continue;
+    const e = bench[enemies.length];
+    enemies.push(e);
+    e.pid = p.id;
+    e.name = p.name;
+    e.op = p.op;
+    wear(e, p.op);
+    e.dest = new V();
+    paintSide(e, !!duel.mode && p.team === mine.team);
+    tag(e, e.friend);
+  }
+  for (const id of duel.men.keys()) arrive(id, ...(spots.get(id) || [0, 0, 0]));
 }
-function syncRound(home, away, left, right, crit, value) {
-  if (!duel) return;
-  const e = enemies[0],
-    host = duel.host;
-  score = host ? left : right;
-  enemyScore = host ? right : left;
-  const life = host ? home : away;
-  if (life < hp) {
-    lastHit = Math.atan2(e.p.x - player.x, e.p.z - player.z) - yaw;
+function arrive(id, x, z, turn) {
+  const man = duel.men.get(id);
+  if (!man) return;
+  man.hp = 150;
+  man.pos.set(x, 0, z);
+  man.safe = secs() + 1.5;
+  man.hurtAt = -99;
+  if (id === duel.id) {
+    respawn();
+    player.set(x, 0, z);
+    yaw = turn;
+    return;
+  }
+  const e = avatar(id);
+  spawn(e, true, [x, z]);
+  e.hp = 150;
+  e.dest.set(x, 0, z);
+  e.crouch = e.air = e.aim = 0;
+  e.root.rotation.y = turn + PI;
+  e.tag.visible = true;
+  showGuard(e, 0);
+}
+// Leader only: tell everyone, then apply it here too.
+function say(m) {
+  duel.send(m);
+  partyEvent(m);
+}
+function adjudicate(from, to, value, bullet, crit) {
+  const a = duel?.men?.get(from),
+    b = duel?.men?.get(to),
+    now = secs();
+  if (!duel?.host || duel.over || duel.freeze > 0 || !a || !b || a === b) return;
+  if (b.hp <= 0 || now < b.safe || sameTeam(a, b) || !(value > 0)) return;
+  if (bullet && defended(b.guard, b.yaw, b.pos, a.pos))
+    return say(["block", from, to]);
+  value = Math.min(270, Math.round(value));
+  const left = Math.max(0, b.hp - value);
+  b.hurtAt = now;
+  b.regenAt = 0;
+  if (!left) b.back = now + RESPAWN;
+  say(["hp", to, left, from, value, +crit]);
+  if (!left && tally(a) >= duel.goal) say(["end"]);
+}
+// A side's kills: the whole team, or just that player in free for all.
+const tally = (man) =>
+  duel.mode
+    ? [...duel.men.values()].reduce((n, m) => n + (m.team === man.team ? m.k : 0), 0)
+    : man.k;
+function standing() {
+  const me = duel.men.get(duel.id);
+  score = tally(me);
+  enemyScore = Math.max(
+    0,
+    ...[...duel.men.values()].filter((m) => m !== me && !sameTeam(m, me)).map(tally),
+  );
+}
+function partyEvent(m) {
+  if (!duel?.men || duel.over) return;
+  const [kind, id, x, y, value, crit] = m,
+    man = duel.men.get(id);
+  if (kind === "end") return partyOver();
+  if (!man) return;
+  const e = avatar(id);
+  if (kind === "spawn") return arrive(id, x, y, value);
+  if (kind === "block") {
+    if (x === duel.id) blocked();
+    else if (id === duel.id) feed("Blocked by shield");
+    return;
+  }
+  if (kind === "heal") {
+    man.hp = x;
+    if (e) {
+      e.hp = x;
+      e.bar.scale.x = x / 150;
+    } else {
+      hp = lastHp = x;
+      healed = 0.5;
+    }
+    return;
+  }
+  if (kind !== "hp") return;
+  const by = duel.men.get(y),
+    mine = y === duel.id;
+  man.hp = x;
+  if (e) {
+    e.hp = x;
+    e.bar.visible = x < 150;
+    e.bar.scale.x = Math.max(0.01, x / 150);
+  } else {
+    hp = lastHp = x;
     hurt = 0.38;
     sound("hurt");
+    const foe = avatar(y);
+    if (foe) lastHit = Math.atan2(foe.p.x - player.x, foe.p.z - player.z) - yaw;
   }
-  if ((host ? away : home) < e.hp) {
-    if (crit) {
-      heads++;
-      toast = 1.2;
-      killText = "Headshot";
-    }
+  if (mine && e) {
     popup(e.p, value, crit);
     hitTime = 0.16;
     $("hit").style.color = crit ? "#ffe44d" : "white";
     sound(crit ? "head" : "hit");
+    if (crit) heads++;
   }
-  hp = life;
-  e.hp = host ? away : home;
-  e.bar.visible = e.hp < 150;
-  e.bar.scale.x = e.hp / 150;
-  if (home > 0 && away > 0) return;
-  const won = hp > 0;
-  if (won) {
+  if (x > 0) return;
+  if (by) by.k++;
+  man.d++;
+  standing();
+  if (e) {
+    burst(e.p.clone().add(new V(0, 1, 0)), enemyColors[e.j], 24);
+    e.marker.visible = e.tag.visible = false;
+    e.fall = 0.66;
+  } else {
+    dead = RESPAWN;
+    losses++;
+    streak = 0;
+    fire = zoom = false;
+  }
+  feed(
+    (mine ? "You" : by?.name || "?") + "   ›   " + (e ? man.name : "You"),
+    !e || (e.friend && !mine),
+  );
+  if (mine) {
     kills++;
+    streak++;
     sound("kill");
-  } else losses++;
-  if (score >= 5 || enemyScore >= 5) {
-    state = "end";
-    $("ally").textContent = score;
-    $("rival").textContent = enemyScore;
-    stopTeam();
-    if (document.pointerLockElement) document.exitPointerLock();
-    modal(
-      '<div class="tag">Team duel</div><h2>' +
-        (won ? "Victory" : "Defeat") +
-        "</h2><p>Final score · " +
-        score +
-        " — " +
-        enemyScore +
-        "</p>" +
-        summary(won),
-      leave,
-    );
-    $("back").textContent = "Main menu";
-    return;
+    toast = 1.42;
+    killText = (crit ? "Headshot  •  " : "") + man.name + " eliminated";
   }
-  feed(won ? "Round won" : "Round lost", !won);
-  duel.round++;
-  for (const o of orbs) map.remove(o.m);
-  orbs = [];
-  updateSmoke(10);
-  roundStart();
 }
-function adjudicate(value, remote, bullet, crit) {
-  if (!duel?.host || duel.freeze > 0) return;
-  const guard = remote
-    ? defended(guardState(), yaw, player, duel.dest)
-    : defended(duel.guard, duel.facing, duel.dest, player);
-  if (bullet && guard) {
-    if (remote) blocked();
-    else duel.send(["block", duel.round]);
-    return;
-  }
-  const home = Math.max(0, hp - (remote ? value : 0)),
-    away = Math.max(0, enemies[0].hp - (remote ? 0 : value));
-  const packet = [
-    home,
-    away,
-    score + Number(!away),
-    enemyScore + Number(!home),
-    +crit,
-    value,
-  ];
-  duel.send(["result", duel.round, ...packet]);
-  syncRound(...packet);
-}
-function receiveDuel(m) {
-  if (!duel || m[1] !== duel.round || state === "end") return;
-  const e = enemies[0];
-  supplyPacket(m);
-  if (
-    m[0] === "tactic" &&
-    m.length === 6 &&
-    [1, 2].includes(m[2]) &&
-    m.slice(3).every((x) => Math.abs(x) < 80)
-  )
-    tactical(m[2], new V(...m.slice(3)), true);
-  if (
-    m[0] === "blast" &&
-    m.length === 5 &&
-    m.slice(2).every((n) => Math.abs(n) < 100)
-  )
-    explode(new V(...m.slice(2)));
-  if (m[0] === "block" && !duel.host) blocked();
-  if (m[0] === "move" && m.length === 11) {
-    duel.guard = m[10] === 2 ? 2 : m[10] === 1 ? 1 : 0;
-    duel.facing = m[5];
-    showGuard(duel.guard);
-    duel.dest.set(
-      clamp(m[2], -limit, limit),
-      clamp(m[3], 0, 10),
-      clamp(m[4], -limit, limit),
+const pace3 = (n) => Math.round(n * 100) / 100;
+const myMove = () => [
+  pace3(player.x),
+  pace3(player.y),
+  pace3(player.z),
+  pace3(yaw),
+  pace3(crouch),
+  pace3(pitch),
+  +!ground,
+  +(kick > 0.51),
+  guardState(),
+];
+function moved(id, v) {
+  const man = duel.men.get(id);
+  if (!man || man.hp <= 0 || v.length !== 9) return;
+  man.pos.set(clamp(v[0], -limit, limit), clamp(v[1], 0, 10), clamp(v[2], -limit, limit));
+  man.yaw = v[3];
+  man.guard = v[8] === 2 ? 2 : v[8] === 1 ? 1 : 0;
+  man.move = v;
+  const e = avatar(id);
+  if (!e) return;
+  e.dest.copy(man.pos);
+  e.root.rotation.y = v[3] + PI;
+  e.crouch = clamp(v[4], 0, 1);
+  e.aim = v[5];
+  e.air = v[6] ? 1 : 0;
+  showGuard(e, man.guard);
+  if (v[7] && e.flash <= 0) {
+    e.flash = 0.12;
+    sound("bot", e.j % 4, e.p);
+    const from = e.p.clone().add(new V(0, 1.3, 0)),
+      way = new V(-Math.sin(v[3]) * Math.cos(v[5]), Math.sin(v[5]), -Math.cos(v[3]) * Math.cos(v[5]));
+    effect(
+      from.clone().addScaledVector(way, 0.8),
+      from.clone().addScaledVector(way, 9),
+      e.friend ? 0x8fd0ff : 0xff6449,
+      0.012,
+      0.065,
     );
-    e.root.rotation.y = m[5] + PI;
-    e.crouch = clamp(m[6], 0, 1);
-    e.aim = m[7];
-    e.air = m[8] ? 1 : 0;
-    duel.ready = true;
-    if (m[9] && e.flash <= 0) {
-      e.flash = 0.12;
-      sound("bot", e.j % 4, e.p);
-      effect(
-        e.p.clone().add(new V(0, 1.3, 0)),
-        eye.clone().lerp(e.p, 0.17),
-        0xff6449,
-        0.012,
-        0.065,
-      );
+  }
+}
+// Everyone's position in one packet, 25 times a second.
+function snapshot(now) {
+  if (now < (duel.snap || 0)) return;
+  duel.snap = now + 0.04;
+  const all = ["snap"];
+  for (const man of duel.men.values())
+    if (man.hp > 0 && man.move) all.push(man.id, ...man.move);
+  duel.send(all);
+}
+// The leader's bookkeeping runs on a timer so it survives a hidden tab.
+setInterval(() => {
+  if (!duel?.host || !duel.men || duel.over) return;
+  const now = secs();
+  for (const man of duel.men.values()) {
+    if (man.hp <= 0) {
+      if (now >= man.back) {
+        const p = spawnSpot(man);
+        say(["spawn", man.id, p.x, p.z, facing(p)]);
+      }
+    } else if (man.hp < 150 && now - man.hurtAt >= REGEN_DELAY && now >= man.regenAt) {
+      man.regenAt = now + REGEN_EVERY;
+      say(["heal", man.id, Math.min(150, man.hp + REGEN_STEP)]);
     }
   }
-  if (m[0] === "hit" && m.length === 5 && m[2] > 0)
-    adjudicate(Math.min(m[2], 270), true, !!m[3], !!m[4]);
-  if (
-    !duel.host &&
-    m[0] === "result" &&
-    m.length === 8 &&
-    m[7] > 0 &&
-    m[7] <= 270 &&
-    m.slice(2, 7).every((v) => v >= 0 && v <= 150)
-  )
-    syncRound(...m.slice(2));
-}
-function duelTick(dt) {
-  const e = enemies[0];
-  if (duel.ready) duel.freeze = Math.max(0, duel.freeze - dt);
-  duel.next -= dt;
-  if (duel.next <= 0) {
-    duel.next = 1 / 30;
-    duel.send([
-      "move",
-      duel.round,
-      player.x,
-      player.y,
-      player.z,
-      yaw,
-      crouch,
-      pitch,
-      +!ground,
-      +(kick > 0.51),
-      guardState(),
-    ]);
+  snapshot(now);
+  if (now > duel.ends) say(["end"]);
+}, 40);
+function receiveParty(from, m) {
+  if (!duel?.men || duel.over) return;
+  if (m[0] === "tactic" || m[0] === "blast") {
+    const at = m.slice(m[0] === "tactic" ? 3 : 2);
+    if (m[1] !== duel.round || at.length !== 3 || at.some((n) => Math.abs(n) > 100)) return;
+    if (duel.host) duel.send(m, from);
+    if (m[0] === "blast") explode(new V(...at));
+    else if (m[2] === 1 || m[2] === 2) tactical(m[2], new V(...at), true);
+    return;
   }
-  const a = e.p.clone();
-  e.p.lerp(duel.dest, 1 - Math.exp(-dt * 28));
-  e.shadow.position.set(e.p.x, 0.026, e.p.z);
-  e.marker.quaternion.copy(e.root.quaternion).invert().multiply(cam.quaternion);
-  e.seen =
-    trace(
-      eye,
-      e.p
-        .clone()
-        .add(new V(0, 1.3, 0))
-        .sub(eye)
-        .normalize(),
-      70,
-    ) >=
-    dist(e.p, player) - 0.2;
-  e.flash = Math.max(0, e.flash - dt);
-  const foot = Math.floor(e.gait / PI);
-  pose(e, dt, elapsed, (e.p.x - a.x) / dt, (e.p.z - a.z) / dt, e.aim || 0);
-  if (!e.air && Math.floor(e.gait / PI) !== foot) sound("step", 0, e.p);
+  if (duel.host) {
+    if (m[0] === "move") {
+      moved(from, m.slice(1));
+      snapshot(secs());
+    } else if (m[0] === "hit") adjudicate(from, m[1], m[2], !!m[3], !!m[4]);
+  } else if (m[0] === "snap") {
+    for (let i = 1; i + 9 < m.length; i += 10)
+      if (m[i] !== duel.id) moved(m[i], m.slice(i + 1, i + 10));
+  } else partyEvent(m);
 }
+function partyTick(dt) {
+  duel.freeze = Math.max(0, duel.freeze - dt);
+  const me = duel.men.get(duel.id);
+  if (me.hp > 0) {
+    if (duel.host) moved(duel.id, myMove());
+    else if ((duel.next -= dt) <= 0) {
+      duel.next = 0.04;
+      duel.send(["move", ...myMove()]);
+    }
+  }
+  for (const e of enemies) {
+    if (e.hp <= 0) {
+      if (e.fall > 0) {
+        e.collapse?.(dt);
+        e.fall -= dt;
+        e.root.rotation.x = -1.48 * (1 - T.MathUtils.smoothstep(e.fall, 0, 0.66));
+        e.p.y = Math.max(0.07, e.p.y - dt * 3);
+        if (e.fall <= 0) e.root.visible = e.shadow.visible = false;
+      }
+      continue;
+    }
+    const a = e.p.clone();
+    e.p.lerp(e.dest, 1 - Math.exp(-dt * 18));
+    e.shadow.position.set(e.p.x, 0.026, e.p.z);
+    e.marker.quaternion.copy(e.root.quaternion).invert().multiply(cam.quaternion);
+    const to = e.p.clone().add(new V(0, 1.3, 0)).sub(eye),
+      n = to.length();
+    e.seen = e.friend || trace(eye, to.normalize(), n) >= n - 0.2;
+    e.flash = Math.max(0, e.flash - dt);
+    const foot = Math.floor(e.gait / PI);
+    pose(e, dt, elapsed, (e.p.x - a.x) / dt, (e.p.z - a.z) / dt, e.aim || 0);
+    if (!e.air && Math.floor(e.gait / PI) !== foot) sound("step", 0, e.p);
+  }
+}
+// Someone joined or left the party.
+function rosterChanged(room) {
+  if (!duel?.men || duel.over) return;
+  for (const id of [...duel.men.keys()]) {
+    if (room.players.some((p) => p.id === id)) continue;
+    const e = avatar(id);
+    feed(duel.men.get(id).name + " left");
+    duel.men.delete(id);
+    if (!e) continue;
+    e.root.visible = e.shadow.visible = false;
+    enemies.splice(enemies.indexOf(e), 1);
+  }
+  standing();
+  const men = [...duel.men.values()];
+  if (duel.host && !men.some((a) => men.some((b) => a !== b && !sameTeam(a, b))))
+    say(["end"]);
+}
+function partyOver() {
+  duel.over = true;
+  state = "end";
+  popupStep(0);
+  standing();
+  const won = score > enemyScore,
+    even = score === enemyScore;
+  if (document.pointerLockElement) document.exitPointerLock();
+  sound(won ? "win" : "orb");
+  modal(
+    '<div class="tag">' +
+      (duel.mode ? "Team match" : "Free for all") +
+      " / " +
+      arenas[current.id] +
+      "</div><h2>" +
+      (even ? "Draw" : won ? "Victory" : "Defeat") +
+      "</h2><p>" +
+      score +
+      " — " +
+      enemyScore +
+      '</p><div id="finalBoard" class="board"></div>' +
+      summary(won) +
+      '<button class="go" id="again">Back to party »</button>',
+    leave,
+  );
+  partyRows($("finalBoard"));
+  $("back").textContent = "Leave party";
+  $("again").onclick = () => {
+    leave(true);
+    squad.show();
+  };
+  squad.over();
+}
+function partyRows(board) {
+  board.replaceChildren();
+  const row = (tone, ...cells) => {
+    for (const value of cells) {
+      const b = document.createElement("span");
+      b.textContent = value;
+      if (tone) b.style.color = tone;
+      board.append(b);
+    }
+  };
+  const me = duel.men.get(duel.id),
+    men = [...duel.men.values()].sort((a, b) => b.k - a.k || a.d - b.d);
+  row("", duel.mode ? "Player" : "Free for all", "Kills", "Deaths", "K/D");
+  const list = (part, tone) => {
+    for (const m of part)
+      row(m === me ? "#e9ff70" : tone, m.name, m.k, m.d, (m.k / Math.max(1, m.d)).toFixed(2));
+  };
+  if (duel.mode) {
+    list(men.filter((m) => m.team === me.team), "#8fd0ff");
+    list(men.filter((m) => m.team !== me.team), "#ff9384");
+  } else list(men, "");
+}
+const squad = party({
+  modal,
+  close,
+  arenas,
+  arenaId: () => opt.arenaId,
+  me: () => ({ name: opt.callsign, op: opt.operator ?? 0 }),
+  spots: startSpots,
+  begin(room) {
+    if (duel) leave(true);
+    duel = room;
+    start();
+  },
+  receive: receiveParty,
+  roster: rosterChanged,
+  joined: (name) => feed(name + " joined the party"),
+  quit() {
+    if (duel) leave();
+  },
+});
 
 function prepareArena(selected) {
   if (selected !== current.id) {
@@ -3430,6 +3679,7 @@ const accuracy = () =>
   shots ? Math.round((100 * Math.min(landed, shots)) / shots) : 0;
 function scoreboard() {
   const board = $("standings");
+  if (duel) return partyRows(board);
   board.replaceChildren();
   const row = (...cells) => {
     for (const value of cells) {
@@ -3441,8 +3691,7 @@ function scoreboard() {
   row("Operator", "Kills", "Deaths", "K/D");
   const add = (name, k, d) => row(name, k, d, (k / Math.max(1, d)).toFixed(2));
   add(opt.callsign, kills, losses);
-  if (duel) add("Opponent", losses, kills);
-  else for (const e of enemies) add(e.name, e.frags, e.downs);
+  for (const e of enemies) add(e.name, e.frags, e.downs);
   row("Accuracy", accuracy() + "%", "Headshots", heads);
 }
 function summary(win) {
@@ -3482,14 +3731,14 @@ function start() {
     "linear-gradient(transparent,#080d14f5),url(" + cards[stage] + ")";
   loading.innerHTML =
     "<small>DEPLOYING &nbsp; / &nbsp; " +
-    (duel ? "1V1" : modes[opt.mode]) +
+    (duel ? (duel.mode ? "TEAMS" : "FREE FOR ALL") : modes[opt.mode]) +
     "</small><strong>" +
     arenas[stage] +
     "</strong><div>" +
     [
       "Stay out of fire for 8 seconds and your health comes back.",
       "Hold " + keyName(opt.binds.smoke) + " to aim smoke, release to throw.",
-      "Press 3 for your melee slot.",
+      "Press 4 for your melee slot.",
     "Use the outer alleys to flank the bridge.","Follow the lighthouse back to the long lane.","Use the two steps on each wing to reach the gallery."][stage] +
     "</div>";
   loading.hidden = false;
@@ -3521,7 +3770,7 @@ function start() {
   orbs = [];
   updateSmoke(10);
   respawn();
-  if (duel) roundStart();
+  if (duel) matchStart();
   else
     enemies.forEach((e) => {
       e.name = names[e.j];
@@ -3533,10 +3782,11 @@ function start() {
   sound("ui");
 }
 $("start").onclick = start;
-function leave() {
+// keep: go back to the menu but stay in the party.
+function leave(keep = false) {
+  if (keep !== true) squad.stop();
   if (duel) {
-    stopTeam();
-    showGuard(0);
+    restoreBots();
     duel = null;
     prepareArena(opt.arenaId);
     document.exitPointerLock?.();
@@ -3548,7 +3798,7 @@ function leave() {
   $("hud").hidden = $("dialog").hidden = true;
   $("home").hidden = false;
   shells.reset();
-  for (let e of enemies) e.root.visible = e.shadow.visible = false;
+  for (let e of bench) e.root.visible = e.shadow.visible = false;
   zone.visible = false;
   for (let item of pickups) item.o.visible = false;
   advanceBlasts(1);
@@ -3578,13 +3828,15 @@ function pauseMenu() {
   };
   $("restart").onclick = start;
   if (duel) {
-    $("restart").hidden = true;
+    $("restart").hidden = !duel.host;
+    $("restart").textContent = "End match for everyone";
+    $("restart").onclick = () => say(["end"]);
     $("panel").querySelector(".tag").textContent =
-      "Team " + duel.code + " / " + arenas[current.id];
-    $("panel").querySelector("h2").textContent = "Duel in progress";
+      "Party " + duel.code + " / " + arenas[current.id];
+    $("panel").querySelector("h2").textContent = "Match in progress";
     $("panel").querySelector("p").textContent =
       "The match continues while this menu is open.";
-    $("back").textContent = "Leave team";
+    $("back").textContent = "Leave party";
   }
   $("guide").onclick = $("help").onclick;
   $("pref").onclick = $("settings").onclick;
@@ -4026,7 +4278,7 @@ leave();
 Promise.all([
   profile.load(),
   operatorsReady.then(() => {
-    for (const e of enemies) soldier(e);
+    for (const e of bench) soldier(e);
     if (!fullFit && !portraitFace) soldier(hero, opt.skin, opt.operator);
   }),
 ])

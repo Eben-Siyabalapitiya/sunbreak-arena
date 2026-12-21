@@ -644,7 +644,10 @@ export function fpArms(index) {
     curl = { Left: [], Right: [] };
   // The soldier rig measures its palm back to front.
   if (!op.gltf)
-    for (const side of ["Left", "Right"]) palmOf(bones[side + "Hand"]) && bones[side + "Hand"].userData.palm.negate();
+    for (const side of ["Left", "Right"]) {
+      palmOf(bones[side + "Hand"]);
+      bones[side + "Hand"].userData.palm.negate();
+    }
   for (const side of ["Left", "Right"]) {
     const h = bones[side + "Hand"],
       knuckle = h.children.find((c) => c.isBone && /Middle/i.test(c.name));
@@ -667,6 +670,31 @@ export function fpArms(index) {
     m = new T.Matrix4();
   const out = {
     root: holder,
+    // Size and depth: throwing uses real proportions; holding a gun uses
+    // bigger, longer arms so the hands match the close-up weapon.
+    fit(scale, x = 0, y = 0, z = 0) {
+      if (scale === 1) this.narrow(1);
+      holder.scale.setScalar(scale);
+      holder.position.set(x, y, z);
+      holder.updateMatrixWorld(true);
+    },
+    // Puts the shoulders a set offset from a point (camera space).
+    shoulders(scale, at, narrow = 1) {
+      this.narrow(narrow);
+      this.fit(scale, at.x, at.y + 0.34 * scale, at.z - 0.02 * scale);
+    },
+    // Brings the shoulders in toward the chest (1 = as modelled).
+    narrow(f) {
+      for (const k of ["LeftShoulder", "RightShoulder", "LeftArm", "RightArm"]) {
+        const b = bones[k];
+        if (!b) continue;
+        b.userData.home ??= b.position.clone();
+        b.position.copy(b.userData.home).multiplyScalar(f);
+      }
+    },
+    palm(side) {
+      return palm[side].len * model.matrixWorld.getMaxScaleOnAxis() / model.scale.x;
+    },
     pose(side, centre, fwd, normal, amount, hint) {
       const a = bones[side + "Arm"],
         f = bones[side + "ForeArm"],

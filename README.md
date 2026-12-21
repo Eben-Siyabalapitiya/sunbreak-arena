@@ -2,15 +2,15 @@
 
 [Play in your browser](https://eben-siyabalapitiya.github.io/sunbreak-arena/)
 
-A desktop arcade FPS with three arenas, solo matches against five bots and private two-player duels.
+A desktop arcade FPS with three arenas, solo matches against five bots and private online parties of up to eight.
 
 Open **docs/index.html** directly in a WebGL 2 desktop browser, choose a finish and starting item, then click **Deploy**. The game captures the mouse during play. Use a keyboard and mouse. Progress and preferences are local to this browser.
 
 ## Map and time
 
-Choose **Map & time** below the lobby title. Dustline has sandstone alleys and a domed market square. Frostport has long open lanes between snowy shipping containers. Blackout has connected rooftop heights and a rain-slick courtyard. Your choice is saved in this browser. Set minutes and seconds for Hardpoint or Team Deathmatch. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The host chooses the duel map.
+Choose **Map & time** below the lobby title. Dustline has sandstone alleys and a domed market square. Frostport has long open lanes between snowy shipping containers. Blackout has connected rooftop heights and a rain-slick courtyard. Your choice is saved in this browser. Set minutes and seconds for Hardpoint or Team Deathmatch. Check **Ignore score limits** for a full timed match. With that checked, 00:00 gives endless play. Practice stays unlimited. The party leader chooses the online map.
 
-In **Loadouts**, click an item and then its slot. Slots 1 and 2 hold two different guns or a gun and Bastion. Slot 3 holds a knife or axe. Assign extra keys in **Settings → Weapon shortcuts**. Comet explodes on impact, damaging nearby rivals within 4.6 m with a clear line to the blast. Bastion automatically blocks frontal shots in bot matches and duels. Hold right click to widen the guard. Melee and frag grenades bypass it. Direct firearm headshots deal double damage. Duel starts rotate through separated positions behind cover. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+In **Loadouts**, click an item and then its slot. Slots 1 and 2 hold two different guns or a gun and Bastion. Slot 3 holds a knife or axe. Assign extra keys in **Settings → Weapon shortcuts**. Comet explodes on impact, damaging nearby rivals within 4.6 m with a clear line to the blast. Bastion automatically blocks frontal shots in bot matches and online. Hold right click to widen the guard. Melee and frag grenades bypass it. Direct firearm headshots deal double damage. Online respawns are placed away from living opponents. Models adapted in scale, orientation and palette from [Weapon Pack of 10/100 Part 7](https://sketchfab.com/3d-models/weapon-pack-of-10100-part-7-5df895ad4114498d89775a226ee51c3b) by OBUR Games under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ## Play with a friend
 
@@ -79,7 +79,7 @@ Try the stepped ventilation units on Blackout to reach the roofs.
 
 ## Build and check
 
-Run `node previews.cjs` to render the comparison JPGs and refresh the three picker pictures before building. Run `node bench-arenas.cjs` for a 10-second firing sample per arena and `node combat-test.cjs` for navigation, items, hit detection and the two-browser duel test. The duel test requires access to PeerJS.
+Run `node previews.cjs` to render the comparison JPGs and refresh the three picker pictures before building. Run `node bench-arenas.cjs` for a 10-second firing sample per arena and `node combat-test.cjs` for navigation, items, and hit detection. Run `node party-test.cjs 8` for a full online party test with eight browsers. It requires access to PeerJS.
 
 Use Node.js and npm. Run `npm ci` then `npm run build`. Play.html contains the whole game in one file. The hosted docs/index.html loads docs/portrait-data.js on first photo fit and docs/body-data.js on first body fit. The docs directory is served by GitHub Pages from main. No server is needed locally. For local HTTP testing, run `python -m http.server 4173 --bind 127.0.0.1 --directory docs`.
 
@@ -106,7 +106,7 @@ Photo fitting uses [MediaPipe Tasks Vision](https://github.com/google-ai-edge/me
 
 ## Progress and media
 
-Finish a bot match or duel to earn 75 XP plus 35 per kill, 15 per headshot and 125 for a win. Every 500 XP adds a level. Levels 2, 3 and 4 unlock Abyss, the Prism optic and Gilded. Accuracy counts trigger rounds that hit at least one opponent. Practice is unranked. Team Deathmatch is a solo challenge against five bots.
+Finish a bot match or online match to earn 75 XP plus 35 per kill, 15 per headshot and 125 for a win. Every 500 XP adds a level. Levels 2, 3 and 4 unlock Abyss, the Prism optic and Gilded. Accuracy counts trigger rounds that hit at least one opponent. Practice is unranked. Team Deathmatch is a solo challenge against five bots.
 
 [Audio credits](assets/audio/CREDITS.md) cover the CC0 sources. Click or press a key to enable browser audio. Native and Ultra run screen-space ambient shading, highlight bloom, colour grading and FXAA. Fast disables these passes.
 

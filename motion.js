@@ -409,12 +409,12 @@ export function animate(m, ctx) {
       inspect * 0.009,
     0.132 * ready +
       sprint * (0.53 + walk * 0.071) +
-      lift * 0.397 +
+      lift * 0.16 +
       inspect * 0.941 +
       pull * 0.061 +
       drift * 0.41,
     -0.035 * ready -
-      lift * 0.63 +
+      lift * 0.42 +
       roll -
       0 -
       pull * 0.12 +
@@ -438,25 +438,74 @@ export function animate(m, ctx) {
   const grip = new V(0.052, 0.019, 0)
     .applyQuaternion(pack.quaternion)
     .add(pack.position);
-  const flex = Math.sin(grab * PI);
-  // Real guns are narrower than the old ones, so the hand sits closer in.
-  const [holdZ, holdY] = holds[id];
-  glove.position.set(0.041, -0.001 + holdY, holdZ).lerp(grip, grab);
-  glove.position.x -= 0.118 * flex;
-  glove.position.y -= 0.155 * flex;
-  glove.rotation.set(
-    pack.rotation.x * grab + 0.22 * flex,
-    pack.rotation.y * grab + 0.14 * flex,
-    pack.rotation.z * grab - 0.27 * flex,
-  );
+  // The support hand's reload path, in the gun's own space: to the magazine,
+  // down out of view with it, back up with a fresh one, seat it and return.
+  // The shotgun feeds shells into its loading port, then racks the pump.
+  const [holdZ, holdY, gripZ, gripY] = holds[id];
+  const rest = new V(0.041, -0.001 + holdY, holdZ);
+  let hand = rest;
+  if (r > 0) {
+    const magZ = id === 18 ? gripZ + 0.012 : gripZ + (holdZ - gripZ) * 0.35,
+      magY = id === 18 ? gripY - 0.1 : Math.min(holdY, gripY) - 0.035,
+      at = (x, y, z) => new V(x, y, z),
+      mag = at(0.03, magY, magZ),
+      seat = at(0.03, magY - 0.035, magZ),
+      below = at(-0.06, magY - 0.34, magZ + 0.2);
+    const keys =
+      id === 10
+        ? (() => {
+            const port = at(0.025, holdY - 0.03, gripZ - 0.07),
+              under = at(-0.04, holdY - 0.24, gripZ + 0.08);
+            return [
+              [0, rest],
+              [0.1, port],
+              [0.2, under],
+              [0.3, port],
+              [0.4, under],
+              [0.5, port],
+              [0.6, under],
+              [0.7, port],
+              [0.82, rest],
+              [0.88, at(rest.x, rest.y, rest.z + 0.09)],
+              [0.96, rest],
+            ];
+          })()
+        : [
+            [0, rest],
+            [0.14, mag],
+            [0.2, seat],
+            [0.38, below],
+            [0.52, below],
+            [0.68, seat],
+            [0.74, mag],
+            [0.8, mag],
+            [0.95, rest],
+          ];
+    hand = keys.at(-1)[1];
+    for (let i = 1; i < keys.length; i++)
+      if (r <= keys[i][0]) {
+        const [t0, a] = keys[i - 1],
+          [t1, b] = keys[i];
+        hand = a.clone().lerp(b, T.MathUtils.smoothstep(r, t0, t1));
+        break;
+      }
+  }
+  // How far into the reload the hand has left the handguard (0 to 1).
+  const held = r > 0 ? curve(r, [[0, 0], [0.12, 1], [0.86, 1], [0.97, 0]]) : 0,
+    flex = Math.sin(held * PI);
+  glove.position.copy(hand);
+  // The real arms follow the same path: offset from rest, and how open.
+  m.userData.handShift = hand.clone().sub(rest);
+  m.userData.held = held;
+  glove.rotation.set(0.35 * held, 0.1 * held, -0.25 * held);
   for (const [j, [seg, tip]] of fingers.entries()) {
-    const opening = Math.max(0, Math.sin(Math.PI * grab ** (1 + j * 0.14)));
-    seg.rotation.z = -0.041 - opening * 0.38 + grab * 0.38;
+    const opening = Math.max(0, Math.sin(Math.PI * held ** (1 + j * 0.14)));
+    seg.rotation.z = -0.041 - opening * 0.38 + held * 0.38;
     seg.rotation.y = 0.031 * (j - 1.5) + opening * (1.5 - j) * 0.088;
-    tip.rotation.z = grab * 0.476 - opening * 0.94 + 0.022 * j;
+    tip.rotation.z = held * 0.476 - opening * 0.94 + 0.022 * j;
   }
   thumb.rotation.x = 0.12 * flex;
-  thumb.rotation.z = 0.32 * flex - 0.14 * grab;
+  thumb.rotation.z = 0.32 * flex - 0.14 * held;
   const sleeve = m.userData.parts.sleeve;
   const start = new V(0.415, -0.528, -0.162)
     .sub(m.position)

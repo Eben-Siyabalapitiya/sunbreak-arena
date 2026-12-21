@@ -137,66 +137,8 @@ const html = read("shell.html")
       await a.click("#back");
     }
     if(process.env.MAPS_ONLY){assert.deepEqual(errors,[]);return}
-    const c = await page();
-    for (const p of [a, c]) {
-      await p.click("#gear");
-      await p.click('[data-item="9"]');
-      await p.click("#carry button:nth-child(2)");
-      await p.click("#back");
-    }
-    await a.click("#createTeam");
-    await a.waitForSelector("#copyTeam");
-    const code = await a.textContent("#number");
-    await c.click("#joinTeam");
-    await c.fill("#teamInput", code);
-    await c.click("#connectTeam");
-    const both = (fn) => Promise.all([a, c].map(fn));
-    await both((p) => p.click("#ready"));
-    const wait = async (r) =>
-      both((p) =>
-        p.waitForFunction((r) => {
-          const s = checks.inspect();
-          return s.round === r && s.freeze === 0;
-        }, r),
-      );
-    const status = (p) => p.evaluate(() => checks.inspect());
-    await wait(0);
-    const [host, guest] = await both(status);
-    assert.equal(host.spawns, guest.spawns);
-    assert.deepEqual(host.position, guest.rival);
-    assert.deepEqual(guest.position, host.rival);
-    for (const [defender, attacker] of [
-      [c, a],
-      [a, c],
-    ]) {
-      await defender.keyboard.press("2");
-      await attacker.waitForFunction(() => checks.inspect().guard === 1);
-      await attacker.evaluate(() => checks.hit(52));
-      await defender.waitForFunction(() => checks.inspect().block > 0);
-      assert.equal((await status(defender)).hp, 150);
-      await defender.keyboard.press("1");
-      await attacker.waitForFunction(() => checks.inspect().guard === 0);
-    }
-    await c.evaluate(() => checks.hit(52));
-    await a.waitForFunction(() => checks.inspect().hp === 98);
-    await a.evaluate(() => checks.hit(52));
-    await c.waitForFunction(() => checks.inspect().hp === 98);
-    await c.evaluate(() => checks.collect());
-    await c.waitForFunction(
-      () => document.querySelector("#kitCount").textContent === "×1",
-    );
-    await c.keyboard.press("5");
-    await c.waitForFunction(() => checks.inspect().hp === 150);
-    await a.evaluate(() => checks.hit(190));
-    await wait(1);
-    const [h, g] = await both(status);
-    assert.notDeepEqual(h.position, host.position);
-    assert.deepEqual(h.position, g.rival);
-    assert.deepEqual(g.position, h.rival);
+    // Online matches are covered by party-test.cjs.
     assert.deepEqual(errors, []);
-    console.log(
-      "Both shields, guest damage, synchronized random respawn passed",
-    );
   } finally {
     await b.close();
   }

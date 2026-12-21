@@ -2294,3 +2294,193 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #belt > div {
   min-width: 0;
 }
+/* Party lobby */
+#dialog #panel.wide {
+  width: min(860px, 94vw);
+  max-width: none;
+}
+#party .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+}
+#party .code {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 2px 12px;
+}
+#party .code small {
+  grid-column: 1 / -1;
+  color: #aab3ba;
+}
+#party #number {
+  font: 700 28px monospace;
+  letter-spacing: 3px;
+  padding: 0;
+  margin: 0;
+  background: none;
+  width: auto;
+}
+#party button {
+  width: auto;
+  margin: 0;
+}
+#party #copyTeam {
+  padding: 8px 14px;
+}
+#party .rules {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+#party .rules label {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  color: #aab3ba;
+}
+#party .rules select {
+  width: 100%;
+  height: 40px;
+  margin: 0;
+}
+#party .seg {
+  display: flex;
+  height: 40px;
+}
+#party .seg button {
+  flex: 1;
+  padding: 0 10px;
+  color: #c9ced3;
+  background: #0b1014;
+}
+#party .seg button.on {
+  color: #10151a;
+  background: #e6c079;
+  opacity: 1;
+}
+#partySides.sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+#partySides .side {
+  padding: 12px;
+  background: #0a0f13a6;
+  border-top: 3px solid #e6c079;
+}
+#partySides .side.side0 {
+  border-color: #5cb6ff;
+}
+#partySides .side.side1 {
+  border-color: #ff8268;
+}
+#partySides .side.over {
+  background: #23303a;
+}
+#partySides h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+#partySides h3 small {
+  color: #aab3ba;
+}
+.mates {
+  display: grid;
+  gap: 6px;
+}
+.solo .mates {
+  grid-template-columns: 1fr 1fr;
+}
+.mate {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 42px;
+  padding: 0 6px 0 12px;
+  background: #1b2329;
+}
+.mate[draggable="true"] {
+  cursor: grab;
+}
+.mate span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mate.you {
+  background: #2a343b;
+}
+.mate i {
+  margin-left: 8px;
+  font-size: 11px;
+  font-style: normal;
+  color: #e6c079;
+}
+.mate.empty {
+  color: #68737b;
+  background: none;
+  outline: 1px dashed #37434b;
+  outline-offset: -1px;
+}
+#party .mate button {
+  padding: 5px 10px;
+  font-size: 12px;
+  background: #0b1014;
+}
+#party .shuffle {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 8px 18px;
+}
+#party #partyNote {
+  min-height: 20px;
+  margin: 10px 0;
+  color: #ffb09c;
+}
+#party #partyStart {
+  width: 100%;
+}
+#finalBoard {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 6px 12px;
+  margin: 14px 0;
+}
+@media (max-width: 640px) {
+  #partySides.sides,
+  #party .rules {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 720px) {
+  #dialog #panel.wide {
+    padding-top: 18px;
+    padding-bottom: 18px;
+  }
+  #party .rules {
+    margin: 12px 0;
+  }
+  .mate {
+    height: 34px;
+  }
+  #partySides .side {
+    padding: 8px 12px;
+  }
+  #party #partyNote {
+    margin: 4px 0;
+  }
+  #party #partyStart,
+  .wide #back {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}

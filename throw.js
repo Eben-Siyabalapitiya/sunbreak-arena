@@ -84,7 +84,7 @@ export function throwView(front, armsFor) {
     if (now !== arms) {
       arms?.root.removeFromParent();
       arms = now;
-      if (arms) root.add(arms.root);
+      if (arms) front.add(arms.root);
     }
     const t = state?.t ?? 1,
       phase = state?.phase ?? "done",
