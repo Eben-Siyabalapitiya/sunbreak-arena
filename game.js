@@ -1415,9 +1415,12 @@ function burst(p, c, n = 11) {
 }
 // Practice commands typed in the console (/). Off in online 1v1.
 const cheats = { xray: false, aimbot: false, fly: false };
-let aimIndex = -1;
+let aimIndex = -1,
+  // With /fly on, double-tapping jump switches between flying and walking.
+  flying = false,
+  lastJump = -9;
 const commandHelp =
-  "/xray see enemies through walls · /aimbot lock on to heads while firing, Y switches target · /fly fly through walls (Jump up, Crouch down) · /clear turn everything off";
+  "/xray see enemies through walls · /aimbot lock on to heads while firing, Y switches target · /fly fly through walls (Jump up, Crouch down, double-tap Jump to walk or fly) · /clear turn everything off";
 function showCheats() {
   $("cheats").innerHTML = Object.keys(cheats)
     .filter((k) => cheats[k])
@@ -1435,10 +1438,14 @@ function command(text) {
   if (name) {
     cheats[name] = !cheats[name];
     feed("/" + name + (cheats[name] ? " on" : " off"));
-    if (name === "fly" && !cheats.fly) vel.set(0, 0, 0);
+    if (name === "fly") {
+      flying = cheats.fly;
+      vel.set(0, 0, 0);
+    }
     if (name === "aimbot") aimIndex = -1;
   } else if (c === "clear") {
     for (const k in cheats) cheats[k] = false;
+    flying = false;
     feed("All commands off");
   } else if (c === "help") feed(commandHelp);
   else feed("Unknown command: /" + c);
@@ -2638,7 +2645,7 @@ function step(dt) {
     vel.x = mix(vel.x, motion.x, a);
     vel.z = mix(vel.z, motion.z, a);
   }
-  if (!dead && cheats.fly && !duel) {
+  if (!dead && cheats.fly && flying && !duel) {
     const look = new V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)),
       side = new V(Math.cos(yaw), 0, -Math.sin(yaw)),
       up = +held("jump") - (held("crouch") || keys.has("ControlLeft")),
@@ -2989,7 +2996,7 @@ $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
   .join("");
 let tosser = null;
 function drawMatch(dt = 1 / 60) {
-  tosser ||= throwView(front, (g) => bladeGlove(g, skins[opt.skin]));
+  tosser ||= throwView(front);
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
@@ -3681,7 +3688,15 @@ window.onkeydown = (e) => {
   if (k === "KeyY" && cheats.aimbot) cycleTarget();
   if (dead) return;
   keys.add(k);
-  if (k === opt.binds.jump && ground) {
+  if (k === opt.binds.jump && cheats.fly) {
+    if (elapsed - lastJump < 0.3) {
+      flying = !flying;
+      vel.set(0, 0, 0);
+      feed(flying ? "Flying" : "Walking");
+      lastJump = -9;
+    } else lastJump = elapsed;
+  }
+  if (k === opt.binds.jump && ground && !flying) {
     low = false;
     vel.y = 8.42;
     ground = false;
