@@ -2,7 +2,8 @@ import { gradeAt } from "./wear";
 import { operators, operatorsReady, soldier, wear } from "./operator";
 import { createFilm } from "./film";
 import { unlock as audio, mix as mixAudio, cue } from "./audio";
-import { aid, supplyMeshes, casings, healView } from "./supplies";
+import { aid, casings } from "./supplies";
+import { throwView, throwTiming, grenade, arcPoints, throwKinds } from "./throw";
 import { icon, classes, slots, bindings, letters, melee } from "./loadout";
 import map0 from "./assets/map0.jpg";
 import map1 from "./assets/map1.jpg";
@@ -77,6 +78,47 @@ let opt = {
   damageNumbers: true,
   operator: 0,
 };
+// Rebindable keys (KeyboardEvent.code). Control and the right Shift stay as
+// extra crouch and sprint keys.
+const defaultBinds = {
+  forward: "KeyW",
+  back: "KeyS",
+  left: "KeyA",
+  right: "KeyD",
+  jump: "Space",
+  crouch: "KeyC",
+  sprint: "ShiftLeft",
+  reload: "KeyR",
+  frag: "KeyE",
+  flash: "KeyQ",
+  smoke: "KeyF",
+  inspect: "KeyV",
+};
+const bindNames = {
+  forward: "Move forward",
+  back: "Move back",
+  left: "Move left",
+  right: "Move right",
+  jump: "Jump",
+  crouch: "Crouch",
+  sprint: "Sprint",
+  reload: "Reload",
+  frag: "Frag grenade (hold to aim)",
+  flash: "Flashbang (hold to aim)",
+  smoke: "Smoke (hold to aim)",
+  inspect: "Inspect",
+};
+const keyName = (c) =>
+  !c
+    ? "—"
+    : c
+        .replace(/^Key/, "")
+        .replace(/^Digit/, "")
+        .replace(/^Numpad/, "Num ")
+        .replace(/(Left|Right)$/, "")
+        .replace("Control", "Ctrl")
+        .replace("Arrow", "↑→↓←".includes(c) ? "" : "Arrow ");
+const held = (a) => keys.has(opt.binds[a]);
 try {
   Object.assign(opt, JSON.parse(localStorage.sunbreak1));
 } catch {}
@@ -88,6 +130,7 @@ if (!opt.version3) {
 }
 opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
+opt.binds = { ...defaultBinds, ...opt.binds };
 if (![0, 1, 2].includes(opt.arenaId)) opt.arenaId = 0;
 if (!opt.version2) {
   opt.fps = true;
@@ -515,6 +558,55 @@ $("settings").onclick = () => {
   boxKeys.innerHTML =
     "<summary>Weapon shortcuts · 1 / 2 / 3</summary><p>Assign an extra key to any item. Only carried items respond. Assigning a used key moves it.</p>";
   $("quality").parentElement.after(boxKeys);
+  const binds = document.createElement("details");
+  binds.id = "binds";
+  binds.open = true;
+  binds.innerHTML =
+    "<summary>Key bindings</summary><p>Click an action, then press the new key. Esc cancels.</p>";
+  boxKeys.before(binds);
+  const drawBinds = () => {
+    binds.querySelectorAll(".line,.resetKeys").forEach((n) => n.remove());
+    for (const [a, label] of Object.entries(bindNames)) {
+      const line = document.createElement("div"),
+        b = document.createElement("button");
+      line.className = "line";
+      line.textContent = label;
+      b.className = "bind";
+      b.textContent = keyName(opt.binds[a]);
+      b.onclick = () => {
+        b.textContent = "Press a key…";
+        b.classList.add("listening");
+        const take = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          window.removeEventListener("keydown", take, true);
+          if (e.code !== "Escape") {
+            // A key already in use swaps over to this action's old key.
+            const other = Object.keys(opt.binds).find(
+              (k) => opt.binds[k] === e.code,
+            );
+            if (other) opt.binds[other] = opt.binds[a];
+            opt.binds[a] = e.code;
+            save();
+          }
+          drawBinds();
+        };
+        window.addEventListener("keydown", take, true);
+      };
+      line.append(b);
+      binds.append(line);
+    }
+    const reset = document.createElement("button");
+    reset.className = "resetKeys";
+    reset.textContent = "Reset keys";
+    reset.onclick = () => {
+      opt.binds = { ...defaultBinds };
+      save();
+      drawBinds();
+    };
+    binds.append(reset);
+  };
+  drawBinds();
   for (const [j, item] of kit.entries()) {
     const line = document.createElement("label");
     line.className = "line";
@@ -599,18 +691,23 @@ $("help").onclick = () =>
   modal(
     "<h2>Controls</h2>" +
       Object.entries({
-        Crouch: "C / Control",
+        Crouch: keyName(opt.binds.crouch) + " / Ctrl",
         Scoreboard: "Tab",
-        Smoke: "F",
-        "Move • Jump": "W A S D  /  Space",
+        "Smoke · hold to aim": keyName(opt.binds.smoke),
+        "Move • Jump":
+          ["forward", "left", "back", "right"]
+            .map((a) => keyName(opt.binds[a]))
+            .join(" ") +
+          "  /  " +
+          keyName(opt.binds.jump),
         "Fire • Hold to aim": "Left  /  Right mouse",
         "Switch gear": "1 / 2 / 3 or Wheel",
-        Reload: "R",
-        Inspect: "V",
+        Reload: keyName(opt.binds.reload),
+        Inspect: keyName(opt.binds.inspect),
         "Practice movement": "T",
-        "Hold to sprint": "Shift",
-        Flashbang: "Q",
-        "Frag grenade": "E",
+        "Hold to sprint": keyName(opt.binds.sprint),
+        "Flashbang · hold to aim": keyName(opt.binds.flash),
+        "Frag grenade · hold to aim": keyName(opt.binds.frag),
         "Pause • Release mouse": "Esc  /  P",
         Fullscreen: "F11",
       })
@@ -618,7 +715,7 @@ $("help").onclick = () =>
           ([n, v]) => '<div class="line">' + n + "<kbd>" + v + "</kbd></div>",
         )
         .join("") +
-      "<p>Aim and fire together to shoot while zoomed. Walk over supplies to collect them. Press 4 for a wrap (+35 HP in 1.5s) or 5 for a medkit (+85 HP in 3s). Firing cancels healing without spending the item. Every third kill in a streak restocks equipment and grants 5 seconds of faster fire.</p>",
+      "<p>Aim and fire together to shoot while zoomed. Health regenerates: 8 seconds after you were last hit, you recover 15 HP every half second until full. Every third kill in a streak restocks equipment and grants 5 seconds of faster fire.</p>",
   );
 $("full").onclick = () =>
   document.fullscreenElement
@@ -1124,11 +1221,19 @@ function spawn(e, first = false) {
   e.scan.hidden = true;
   e.root.rotation.y = 0;
 }
-const pickups = supplyMeshes(map),
+// Health comes back on its own, so there are no heal pickups.
+const pickups = [],
   shells = casings(map, walls);
 let stock = [0, 0],
   remoteStock = [0, 0],
-  treatment = null;
+  treatment = null,
+  hurtAt = -99,
+  lastHp = 150,
+  regenAt = 0;
+// Health regeneration: 8 seconds after the last hit, +15 every half second.
+const REGEN_DELAY = 8,
+  REGEN_STEP = 15,
+  REGEN_EVERY = 0.5;
 function placeSupply(index, spot) {
   const item = pickups[index];
   item.spot = spot;
@@ -1139,6 +1244,8 @@ function placeSupply(index, spot) {
   }
 }
 function scatter() {
+  hurtAt = -99;
+  lastHp = hp;
   stock = [0, 0];
   remoteStock = [0, 0];
   treatment = null;
@@ -1156,8 +1263,9 @@ function scatter() {
 }
 // Test hook for screenshot scripts; only with ?test in the address.
 if (location.search.includes("test"))
+  (window.sbAngle = (a) => (showAngle = a)),
+  (window.sbHero = () => hero),
   window.sbTest = () => {
-    stock[0] = stock[1] = 2;
     hp = 40;
   };
 function startAid(type) {
@@ -1188,6 +1296,16 @@ function applyAid(type, guest = false) {
   if (duel?.host) duel.send(["aid", duel.round, +guest, type, next]);
 }
 function suppliesTick(dt) {
+  if (hp < lastHp) hurtAt = elapsed;
+  lastHp = hp;
+  if (!dead && hp > 0 && hp < 150 && elapsed - hurtAt >= REGEN_DELAY) {
+    if ((regenAt -= dt) <= 0) {
+      regenAt = REGEN_EVERY;
+      hp = lastHp = Math.min(150, hp + REGEN_STEP);
+      healed = 0.5;
+      duel?.send(["regen", duel.round, hp]);
+    }
+  } else regenAt = 0;
   if (treatment) {
     if (fire || dead || reload) treatment = null;
     else if ((treatment.time -= dt) <= 0) {
@@ -1230,6 +1348,11 @@ function suppliesTick(dt) {
 }
 function supplyPacket(m) {
   const [, round, i, j, value] = m;
+  if (m[0] === "regen" && i > 0 && i <= 150) {
+    enemies[0].hp = i;
+    enemies[0].bar.scale.x = i / 150;
+    return;
+  }
   if (duel.host) {
     if (m[0] === "use" && aid[i]) applyAid(i, true);
     return;
@@ -1285,23 +1408,108 @@ function burst(p, c, n = 11) {
     );
   }
 }
+let throwing = null;
+const arcBuffer = new Float32Array(3 * 56),
+  // The arc is a trail of dots, easy to read against any ground.
+  arcLine = new T.InstancedMesh(
+    new T.SphereGeometry(0.055, 8, 6),
+    new T.MeshBasicMaterial({
+      color: 0xf4efe2,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+    }),
+    56,
+  ),
+  arcMark = new T.Mesh(
+    new T.RingGeometry(0.38, 0.55, 40).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0xf4efe2,
+      transparent: true,
+      opacity: 0.8,
+      depthTest: false,
+    }),
+  );
+arcLine.frustumCulled = false;
+arcLine.renderOrder = arcMark.renderOrder = 999;
+arcLine.visible = arcMark.visible = false;
+map.add(arcLine, arcMark);
+if (location.search.includes("test"))
+  window.sbArc = () => [arcLine.count, arcLine.visible, arcMark.position.toArray()];
+const markTint = [0xff7a4d, 0xf4efe2, 0x9fd1a8];
+function readyThrow(kind, key) {
+  if (throwing || duel?.freeze || reload || [orb, scan, dash][kind] > 0) {
+    if ([orb, scan, dash][kind] > 0) feed(throwKinds[kind] + " not ready");
+    return;
+  }
+  zoom = false;
+  throwing = { kind, key, phase: "pull", t: 0, release: false };
+  sound("cloth");
+}
+function letGo() {
+  // Releasing early still finishes pulling the pin before the throw.
+  throwing.letGo = true;
+}
+function throwTick(dt) {
+  const th = throwing;
+  arcLine.visible = arcMark.visible = false;
+  if (!th) return;
+  if (dead || state !== "play") {
+    throwing = null;
+    return;
+  }
+  th.t += dt;
+  if (th.phase === "pull" && th.t >= throwTiming.PULL) {
+    th.phase = th.letGo ? "throw" : "hold";
+    th.t = 0;
+  } else if (th.phase === "hold" && th.letGo) {
+    th.phase = "throw";
+    th.t = 0;
+  }
+  if (th.phase === "hold" || th.phase === "pull") {
+    const { count, end } = arcPoints(
+      eye,
+      dir.clone().multiplyScalar(18),
+      trace,
+      1.12,
+      6,
+      arcBuffer,
+    );
+    const at = new T.Matrix4();
+    let dots = 0;
+    for (let i = 1; i < count; i += 1) {
+      // Skip dots right in front of the camera.
+      const dx = arcBuffer[i * 3] - eye.x,
+        dy = arcBuffer[i * 3 + 1] - eye.y,
+        dz = arcBuffer[i * 3 + 2] - eye.z;
+      if (dx * dx + dy * dy + dz * dz < 4) continue;
+      at.makeTranslation(arcBuffer[i * 3], arcBuffer[i * 3 + 1], arcBuffer[i * 3 + 2]);
+      arcLine.setMatrixAt(dots++, at);
+    }
+    arcLine.count = dots;
+    arcLine.instanceMatrix.needsUpdate = true;
+    arcMark.position.copy(end).y = Math.max(0.03, end.y - 0.15);
+    arcMark.material.color.setHex(markTint[th.kind]);
+    arcLine.material.color.setHex(markTint[th.kind]);
+    arcLine.visible = arcMark.visible = th.phase === "hold";
+  }
+  if (th.phase === "throw") {
+    if (!th.release && th.t >= throwTiming.RELEASE) {
+      th.release = true;
+      launch(th.kind);
+    }
+    if (th.t >= throwTiming.THROW) throwing = null;
+  }
+}
 function launch(kind = 0) {
-  if (treatment || duel?.freeze || [orb, scan, dash][kind] > 0) return;
+  if (duel?.freeze || [orb, scan, dash][kind] > 0) return;
   if (kind === 0) orb = 8;
   else if (kind === 1) scan = 12;
   else dash = 14;
   sound("cloth");
-  const m = ball(
-    map,
-    lit([0x514d39, 0x95978d, 0x5e6a60][kind]),
-    0,
-    0,
-    0,
-    0.095,
-    0.133,
-    0.095,
-  );
-  m.position.copy(eye);
+  const m = grenade(kind, map).o;
+  m.scale.setScalar(1.6);
+  m.position.copy(eye).addScaledVector(dir, 0.3);
   orbs.push({ kind, m, v: dir.clone().multiplyScalar(18), life: 1.12 });
   feed(["Frag grenade", "Flashbang", "Smoke grenade"][kind]);
 }
@@ -1593,6 +1801,7 @@ function effects(dt) {
       a = trace(p, d, n),
       last = p.clone();
     p.addScaledVector(d, a);
+    o.m.rotation.x -= dt * 9;
     o.v.y -= 6 * dt;
     o.life -= dt;
 
@@ -1778,6 +1987,7 @@ function pickTarget(origin, d, limit, melee = false) {
 }
 const detailRay = new T.Raycaster();
 function shoot() {
+  if (throwing) return;
   const [name, , cap, delay, power, , , scatter, count] = kit[gunId],
     slash = isBlade(gunId);
   if (cap && !ammo[gunId]) {
@@ -2174,6 +2384,7 @@ function step(dt) {
   boost -= dt;
   healed -= dt;
   suppliesTick(dt);
+  throwTick(dt);
   if (dead > 0) {
     dead -= dt;
     if (dead <= 0) respawn();
@@ -2212,14 +2423,14 @@ function step(dt) {
     zoom && !reload && !swap && !dead ? 1 : 0,
     1 - Math.exp(-dt * 17),
   );
-  let x = +keys.has("KeyD") - keys.has("KeyA"),
-    z = +keys.has("KeyS") - keys.has("KeyW");
+  let x = +held("right") - held("left"),
+    z = +held("back") - held("forward");
   crouch = mix(
     crouch,
     !dead &&
       (opt.crouchToggle
         ? low
-        : keys.has("KeyC") ||
+        : held("crouch") ||
           keys.has("ControlLeft") ||
           keys.has("ControlRight"))
       ? 1
@@ -2229,7 +2440,7 @@ function step(dt) {
   const fast =
     !treatment &&
     crouch < 0.12 &&
-    (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
+    (held("sprint") || keys.has("ShiftRight")) &&
     z < 0 &&
     !zoom &&
     !fire &&
@@ -2378,17 +2589,6 @@ function hud() {
     s = String(s);
     if ($(id).textContent !== s) $(id).textContent = s;
   };
-  $text("wrapCount", "×" + stock[0]);
-  $text("kitCount", "×" + stock[1]);
-  $("treat").hidden = !treatment;
-  if (treatment) {
-    $text(
-      "healingText",
-      aid[treatment.type].name + "  ·  " + treatment.time.toFixed(1) + "s",
-    );
-    $("healingFill").style.transform =
-      "scaleX(" + (1 - treatment.time / aid[treatment.type].seconds) + ")";
-  }
   $text("ally", Math.floor(score));
   $text("rival", Math.floor(enemyScore));
   $text(
@@ -2603,9 +2803,9 @@ $("pin").innerHTML = '<b id="letter"></b><span id="meters"></span>';
 $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
   .map((s) => "<div><b></b><small>" + s + "</small></div>")
   .join("");
-let medic = null;
+let tosser = null;
 function drawMatch(dt = 1 / 60) {
-  medic ||= healView(front, (g) => bladeGlove(g, skins[opt.skin]));
+  tosser ||= throwView(front, (g) => bladeGlove(g, skins[opt.skin]));
   shells.advance(dt);
   lightHands(dt);
   renderer.clear();
@@ -2640,12 +2840,13 @@ function drawMatch(dt = 1 / 60) {
       0.39,
     ),
   });
-  const healing = medic(treatment, aid, elapsed, dt);
-  m.position.y -= 0.6 * healing;
-  m.visible = m.visible && healing < 0.9;
   const downView = T.MathUtils.smoothstep(-pitch, 0.91, 1.42) * (1 - ads);
   m.position.x += downView * 0.237;
   m.position.y -= downView * (blade ? 0.16 : 0.235);
+  // The gun drops away while a grenade is in hand.
+  const tossing = tosser(throwing, dt);
+  m.position.y -= 0.7 * tossing;
+  m.visible = m.visible && tossing < 0.85;
   renderer.clearDepth();
   renderer.render(front, fp);
   hud();
@@ -3057,8 +3258,8 @@ function start() {
     arenas[stage] +
     "</strong><div>" +
     [
-      "Press 5 to use a medkit. Firing cancels healing.",
-      "Press F to throw smoke and break sightlines.",
+      "Stay out of fire for 8 seconds and your health comes back.",
+      "Hold " + keyName(opt.binds.smoke) + " to aim smoke, release to throw.",
       "Press 3 for your melee slot.",
     ][stage] +
     "</div>";
@@ -3236,6 +3437,7 @@ window.onwheel = (e) => {
 };
 window.onkeyup = (e) => {
   keys.delete(e.code);
+  if (throwing?.key === e.code && throwing.phase !== "throw") letGo();
   if (e.code === "Tab") $("standings").hidden = true;
 };
 // While playing, stop the browser acting on game keys (Ctrl+W/S/D, Alt, F-keys…)
@@ -3279,23 +3481,23 @@ window.onkeydown = (e) => {
   }
   if (dead) return;
   keys.add(k);
-  if (k === "Space" && ground) {
+  if (k === opt.binds.jump && ground) {
     low = false;
     vel.y = 8.42;
     ground = false;
     sound("cloth");
   }
-  if ((k === "KeyC" || k.startsWith("Control")) && opt.crouchToggle) low = !low;
-  if (k === "KeyF") launch(2);
-  if (k === "Digit4" || k === "Digit5") startAid(k === "Digit4" ? 0 : 1);
-  if (k === "KeyQ") launch(1);
-  if (k === "KeyE" && !treatment && !duel?.freeze) launch();
+  if ((k === opt.binds.crouch || k.startsWith("Control")) && opt.crouchToggle)
+    low = !low;
+  if (k === opt.binds.frag) readyThrow(0, k);
+  if (k === opt.binds.flash) readyThrow(1, k);
+  if (k === opt.binds.smoke) readyThrow(2, k);
   if (!duel && k === "KeyT" && opt.mode === 2) {
     drills = !drills;
     feed(drills ? "Runners moving" : "Runners stationary");
   }
-  if (k === "KeyV") inspectTime = inspectTime > 0 ? 0 : 2.1;
-  if (k === "KeyR") {
+  if (k === opt.binds.inspect) inspectTime = inspectTime > 0 ? 0 : 2.1;
+  if (k === opt.binds.reload) {
     if (isBlade(gunId)) inspectTime = 2.1;
     else charge(true);
   }

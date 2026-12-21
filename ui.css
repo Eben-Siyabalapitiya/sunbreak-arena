@@ -2218,3 +2218,20 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #reticleBox[open] summary::before {
   content: "− ";
 }
+
+/* Key bindings */
+#binds .line { display: flex; justify-content: space-between; align-items: center; }
+#binds .bind {
+  min-width: 92px;
+  padding: 5px 10px;
+  font: 600 13px Hud, sans-serif;
+  letter-spacing: 0.04em;
+  background: #1b2228;
+  color: #eae6dc;
+  border: 1px solid #3a4650;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#binds .bind:hover { border-color: #d9b56b; }
+#binds .bind.listening { border-color: #d9b56b; color: #d9b56b; }
+#binds .resetKeys { margin-top: 8px; }

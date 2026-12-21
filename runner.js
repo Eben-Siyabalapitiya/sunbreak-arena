@@ -661,7 +661,8 @@ export function pilot(
   const g = gun(type, finish, hero, optic);
   g.userData.blade = isBlade(type);
   body.add(g);
-  g.scale.setScalar(0.522);
+  // Real-world size next to the characters: a rifle is about half their height.
+  g.scale.setScalar(isBlade(type) ? 0.522 : 0.68);
   const o = {
     body,
     root,

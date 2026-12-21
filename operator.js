@@ -203,7 +203,21 @@ export function wear(e, index) {
     v = new V(),
     sc = new V();
   for (const k of keys) now[k] = new Q();
-  const grip = gripOf(model, bones);
+  const grip = curlOf(model, bones);
+  // Each hand's rest frame: wrist-to-knuckle direction and palm normal.
+  const palm = {};
+  for (const side of ["Left", "Right"]) {
+    const h = bones[side + "Hand"],
+      knuckle = h?.children.find((c) => c.isBone && /Middle/i.test(c.name));
+    if (!h || !knuckle) continue;
+    const f = knuckle.position.clone().normalize(),
+      n = palmOf(h).applyQuaternion(h.getWorldQuaternion(new Q()).invert());
+    n.addScaledVector(f, -f.dot(n)).normalize();
+    palm[side] = {
+      basis: new T.Matrix4().makeBasis(f, n, new V().crossVectors(f, n)),
+      knuckle,
+    };
+  }
   e.root.add(model);
   e.look = model;
   e.lookSync = () => {
@@ -251,6 +265,7 @@ export function wear(e, index) {
           .multiply(turn.clone().multiply(now[side + "Hand"])),
       );
     }
+    handsOnGun(e, bones, palm);
     const hold = e.relaxed ? 0.35 : 1;
     for (const g of grip) {
       const bend = g.bend * hold;
@@ -261,15 +276,106 @@ export function wear(e, index) {
   };
 }
 const finger = /Thumb|Index|Middle|Ring|Little|Pinky/i;
+// Which way the palm faces in the bind pose (world space), from the hand's own
+// shape: the knuckles span the back of the hand and the thumb sits on the
+// palm side of that plane. Models differ, so this is measured, not assumed.
+function palmOf(h) {
+  if (h.userData.palm) return h.userData.palm.clone();
+  const find = (re) => {
+    let hit = null;
+    h.traverse((b) => !hit && b.isBone && re.test(b.name) && (hit = b));
+    return hit;
+  };
+  const at = (b) => b.getWorldPosition(new V()),
+    base = at(h),
+    index = find(/Index1/i),
+    middle = find(/Middle1/i),
+    pinky = find(/Little1|Pinky1|Ring1/i),
+    thumb = find(/Thumb2/i) || find(/Thumb1/i);
+  let n = new V(0, -1, 0);
+  if (index && middle && pinky && thumb) {
+    const fwd = at(middle).sub(base).normalize(),
+      across = at(index).sub(at(pinky)).normalize();
+    n.crossVectors(fwd, across).normalize();
+    if (n.dot(at(thumb).sub(base)) < 0) n.negate();
+  }
+  h.userData.palm = n;
+  return n.clone();
+}
+// Hands go to fixed points on the gun: the trigger hand wraps the pistol grip
+// from the outside, the support hand cups the handguard from below.
+const ax = new V(),
+  ay = new V(),
+  az = new V(),
+  basis = new T.Matrix4(),
+  turn = new Q();
+function handsOnGun(e, bones, palm) {
+  const g = e.g,
+    grip = g?.userData.grip;
+  if (!grip || !g.visible || e.relaxed) return;
+  g.updateMatrixWorld(true);
+  const gs = g.matrixWorld.getMaxScaleOnAxis();
+  g.matrixWorld.extractBasis(ax, ay, az);
+  ax.normalize();
+  ay.normalize();
+  az.normalize();
+  for (const side of ["Right", "Left"]) {
+    const a = bones[side + "Arm"],
+      f = bones[side + "ForeArm"],
+      h = bones[side + "Hand"],
+      p = palm[side];
+    if (!a || !f || !h || !p) continue;
+    const shoulder = a.getWorldPosition(new V()),
+      other = bones[(side === "Right" ? "Left" : "Right") + "Arm"],
+      // Which side of the gun this hand is on, from the shoulders themselves:
+      // the gun sits off to one side, so both can be on the same side of it.
+      sx =
+        Math.sign(
+          g.worldToLocal(shoulder.clone()).x -
+            g.worldToLocal(other.getWorldPosition(new V())).x,
+        ) || 1,
+      trigger = side === "Right",
+      len = p.knuckle.getWorldPosition(new V()).distanceTo(h.getWorldPosition(new V()));
+    let centre, fwd, normal;
+    if (trigger) {
+      const [y, z] = grip.trigger;
+      centre = g
+        .localToWorld(new V(0, y, z))
+        .addScaledVector(ax, sx * (grip.half * gs + len * 0.18))
+        .addScaledVector(ay, len * 0.3);
+      normal = ax.clone().multiplyScalar(-sx);
+      fwd = ay.clone().multiplyScalar(-0.78).addScaledVector(az, -0.5);
+    } else {
+      const [y, z] = grip.support;
+      centre = g
+        .localToWorld(new V(0, y, z))
+        .addScaledVector(ay, -len * 0.32)
+        .addScaledVector(ax, sx * len * 0.3);
+      normal = ay.clone();
+      fwd = ax.clone().multiplyScalar(-sx * 0.55).addScaledVector(az, -0.85);
+    }
+    fwd.addScaledVector(normal, -fwd.dot(normal)).normalize();
+    const wrist = centre.addScaledVector(fwd, -len * 0.55),
+      elbow = new V(sx * 0.4, -1, 0.3).applyQuaternion(g.getWorldQuaternion(turn));
+    reach(a, f, h, wrist, elbow);
+    basis.makeBasis(fwd, normal, new V().crossVectors(fwd, normal));
+    turn.setFromRotationMatrix(
+      basis.multiply(new T.Matrix4().copy(p.basis).transpose()),
+    );
+    h.quaternion.copy(
+      h.parent.getWorldQuaternion(new Q()).invert().multiply(turn),
+    );
+  }
+}
 // A natural grip: each finger joint turns toward the palm about an axis found
 // from the model's own T-pose, so it works whatever the rig's bone axes are.
-function gripOf(model, bones) {
+function curlOf(model, bones) {
   const out = [],
-    down = new V(0, -1, 0),
     w = new Q();
   model.updateMatrixWorld(true);
   model.traverse((b) => {
-    if (!b.isBone || !finger.test(b.name)) return;
+    const part = b.name.match(/(Thumb|Index|Middle|Ring|Little|Pinky)(\d)/i);
+    if (!b.isBone || !part || /end/i.test(b.name)) return;
     let up = b.parent,
       side = null;
     while (up && !side) {
@@ -281,19 +387,20 @@ function gripOf(model, bones) {
     if (!side || !child) return;
     const from = b.getWorldPosition(new V()),
       dir = child.getWorldPosition(new V()).sub(from).normalize(),
-      axis = new V().crossVectors(dir, down);
+      axis = new V().crossVectors(dir, palmOf(side === "Left" ? bones.LeftHand : bones.RightHand));
     if (axis.lengthSq() < 1e-6) return;
     b.getWorldQuaternion(w);
     axis.normalize().applyQuaternion(w.clone().invert());
     const name = b.name,
-      joint = Number((name.match(/(\d)(?!.*\d)/) || [0, 1])[1]),
+      joint = Number(part[2]),
       thumb = /Thumb/i.test(name),
       index = /Index/i.test(name),
       trigger = side === "Right";
     // Trigger hand: the index finger rests straighter along the guard.
     let bend = thumb ? 0.35 : ([0, 0.95, 1.05, 0.7][joint] ?? 0.8);
-    if (index && trigger) bend *= 0.35;
-    if (!trigger && !thumb) bend *= 0.85;
+    if (index && trigger) bend *= 0.75;
+    // A handguard is thinner than a fist: wrap it, don't clench through it.
+    if (!trigger && !thumb) bend *= [0, 0.45, 1, 1][joint] ?? 1;
     out.push({ b, axis, bend, rest: b.quaternion.clone(), last: null });
   });
   return out;
@@ -426,6 +533,8 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
     e.g.position.z -= 0.05;
     e.g.rotation.z -= reload * 0.55;
     e.g.rotation.x -= reload * 0.32;
+    // Hand offsets were tuned for the old gun size.
+    const k = 0.522 / e.g.scale.x;
     for (let i = 0; i < 2; i++) {
       const [a, b, h, finger] = arms[i],
         s = i ? 1 : -1;
@@ -435,7 +544,7 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
           s * 0.079,
           -0.135 - (i ? 0.32 * reload : 0),
           i ? -0.33 + 0.35 * reload : 0.116,
-        ),
+        ).multiplyScalar(k),
       );
       reach(
         a,
@@ -452,7 +561,7 @@ export function soldier(e, skin, look = e.j % 3 || 0) {
             0,
             -0.11 - (i ? 0.32 * reload : 0),
             i ? -0.45 + 0.35 * reload : -0.03,
-          ),
+          ).multiplyScalar(k),
         ),
       );
     }

@@ -660,6 +660,14 @@ function sight(o, optic, skin, detail) {
     for (let j = 0; j < 3; j++)
       ring(o, j === 1 ? b : ink, 0, 0.21, -0.057 - j * 0.019, 0.081, 0.013);
     for (let i of [-1, 1]) B(l, i * 0.085, 0.21, -0.043, 0.012, 0.017, 0.006);
+  } else if (optic === 2) {
+    // Delta: a compact tube red dot with flip caps and an adjuster knob.
+    B(ink, 0, 0.135, -0.05, 0.09, 0.05, 0.12, r);
+    C(a, 0, 0.2, -0.05, 0.062, 0.15);
+    for (const z of [-0.13, 0.03]) C(b, 0, 0.2, z, 0.067, 0.022);
+    C(black, 0, 0.2, 0.042, 0.05, 0.006);
+    B(ink, 0.068, 0.2, -0.05, 0.03, 0.036, 0.036, 0.006);
+    B(ink, 0, 0.27, -0.05, 0.036, 0.024, 0.036, 0.006);
   } else {
     B(ink, 0, 0.135, -0.052, 0.165, 0.046, 0.108, r);
     for (let s of [-1, 1]) {
@@ -709,7 +717,36 @@ function finishModel(root, finish) {
     m.material = finishMats.get(key);
   });
 }
+// The handguard's underside at the support hand and the pistol grip's
+// half-width, read from the model itself (gun units).
+function gripOf(base, id) {
+  if (base.userData.grip !== undefined) return base.userData.grip;
+  const hold = holds[id];
+  if (!hold) return (base.userData.grip = null);
+  const [sz, , gz, gy] = hold,
+    v = new V();
+  let under = Infinity,
+    half = 0;
+  base.updateMatrixWorld(true);
+  base.traverse((m) => {
+    if (!m.isMesh) return;
+    const p = m.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      if (Math.abs(v.z - sz) < 0.03 && Math.abs(v.x) < 0.06 && v.y > -0.09 && v.y < 0.06)
+        under = Math.min(under, v.y);
+      if (Math.abs(v.z - gz) < 0.025 && Math.abs(v.y - gy) < 0.03)
+        half = Math.max(half, Math.abs(v.x));
+    }
+  });
+  return (base.userData.grip = {
+    support: [isFinite(under) ? under : -0.03, sz],
+    trigger: [gy, gz],
+    half: half || 0.02,
+  });
+}
 function dress(o, id, base, skin, optic, finish, detail) {
+  o.userData.grip = gripOf(base, id);
   const model = base.clone();
   if (finish >= 0) finishModel(model, finish);
   o.add(model);
@@ -717,13 +754,24 @@ function dress(o, id, base, skin, optic, finish, detail) {
   // Aiming lines the eye up with the iron sights or the optic centre.
   o.userData.sightY = rail + 0.012;
   if (isBlade(id) || ownSights.has(id) || optic < 0) return;
+  // Sights wear the gun's own dark matte tones, or the chosen finish, so they
+  // read as part of the weapon rather than a bolt-on.
+  const tone = (c) => new T.Color(c).multiplyScalar(0.55).getHex(),
+    matte =
+      finish >= 0
+        ? ["", ...skins[finish].slice(1).map(tone)]
+        : ["", 0x26282a, 0x1c1d1f, 0x2e3134];
   const s = group(o),
-    k = 0.5;
-  sight(s, optic, skin, detail);
+    k = optic >= 3 ? 0.34 : 0.45,
+    z = base.userData.railZ ?? -0.05;
+  sight(s, optic, matte, detail);
   s.scale.setScalar(k);
   // The old mounts start 0.11 above the bore; sit them on this rail.
-  s.position.set(0, rail - 0.11 * k, base.userData.railZ ?? -0.05);
-  o.userData.sightY = rail + (optic >= 3 ? 0.13 : optic === 1 ? 0.1 : 0.12) * k;
+  s.position.set(0, rail - 0.11 * k, z);
+  // A low rail section under the mount, so it seats on the receiver.
+  box(o, ink, 0, rail + 0.004, z - (optic >= 3 ? 0.06 : 0.02) * k, 0.046, 0.016, optic >= 3 ? 0.16 : 0.1, 0.004);
+  o.userData.sightY =
+    rail + (optic >= 3 ? 0.13 : optic === 1 ? 0.1 : optic === 2 ? 0.09 : 0.12) * k;
   bake(s);
 }
 
