@@ -2281,3 +2281,5 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #pickItems button svg { width: 84px; height: 30px; }
 #pickItems button small { opacity: 0.6; font-size: 11px; }
 #pickItems button.held { border-color: #d9b56b; }
+
+.mapPanel #arenas{grid-template-rows:repeat(6,1fr)}.mapPanel #arenas button{height:clamp(36px,6.4vh,54px)}
