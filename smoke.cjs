@@ -49,6 +49,7 @@ async function test() {
         { timeout: 5000 },
       );
     await click("#suit");
+    await click("#customFace summary");
     await click("#bodyMode");
     await page.locator("#shoulders").press("End");
     assert.equal(await page.inputValue("#shoulders"), "132");
@@ -77,14 +78,18 @@ async function test() {
     await click("#dyes button:nth-child(3)");
     await click("#lockerBack");
     await click("#gear");
-    assert.equal(await page.locator("#items button").count(), 19);
+    assert.equal(await page.locator("#classes button").count(), 9);
+    await click("#classes button:nth-child(5)");
     await click('[data-item="3"]');
     await click("#carry button:nth-child(2)");
     await click("#lenses button:nth-child(6)");
     await wait("#gearInfo", "5×");
+    await click("#reticleBox summary");
     await click("#reticles button:nth-child(3)");
+    await click("#classes button:nth-child(2)");
     await click('[data-item="1"]');
-    await wait("#gearName", "ARP-9");
+    await wait("#gearName", "Vanta-9");
+    await click("#classes button:nth-child(1)");
     await click('[data-item="0"]');
     await click("#back");
     await click("#modes button:nth-child(3)");
@@ -115,12 +120,12 @@ async function test() {
     await page.mouse.up();
     await page.mouse.up({ button: "right" });
     for (const [key, name] of Object.entries({
-      2: "G28",
+      2: "Warden",
       3: "Tanto",
     })) {
       await press(key);
       await wait("#ammo", name);
-      if (name === "G28") {
+      if (name === "Warden") {
         await page.mouse.down({ button: "right" });
         await page.waitForSelector("#scope.optic5", {
           state: "visible",

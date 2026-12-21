@@ -75,6 +75,7 @@ let opt = {
   arenaId: 0,
   fullClock: false,
   damageNumbers: true,
+  operator: 0,
 };
 try {
   Object.assign(opt, JSON.parse(localStorage.sunbreak1));
@@ -239,8 +240,8 @@ function resize() {
   }
   portrait.position.set(
     0,
-    bodyPanel ? 1.07 : 1.397,
-    bodyPanel ? (showAction === 3 ? 5.83 : 4.11) : 1.99,
+    bodyPanel ? 1.07 : 1.12,
+    bodyPanel ? (showAction === 3 ? 5.83 : 4.11) : 3.55,
   );
   if (bodyPanel && closePortrait) portrait.position.set(0, 1.555, 0.944);
   portrait.position.y +=
@@ -576,6 +577,24 @@ $("settings").onclick = () => {
       if (k === "quality") resize();
     };
 };
+// Every third-party asset is credited here, as its license asks.
+$("credits").onclick = () =>
+  modal(
+    "<h2>Credits</h2><div class='credits'>" +
+      [
+        ["Operators", "Kaede: Game Ready Low Poly Tactical Character by DanlyVostok. Elle: Elle - Sci-Fi Anime Girl by Kai Sama. Ren: Anime Character Model - Boy by VR Avatars. All CC BY 4.0, via Sketchfab, retargeted for Sunbreak."],
+        ["Weapons", "Weapon Pack of 10/100 Parts 1, 2, 3, 4, 7 and 8 by OBUR Games, CC BY 4.0, via Sketchfab. Resized and recolored. Weapon names in Sunbreak are fictional."],
+        ["Vanguard", "Soldier model and motion clips from the three.js examples (Mixamo), MIT."],
+        ["Arena textures and sky", "Poly Haven, CC0."],
+        ["Sound", "CC0 samples from OpenGameArt, trimmed and normalized."],
+        ["Fonts", "Barlow Condensed, Space Grotesk and Chakra Petch, SIL Open Font License 1.1."],
+        ["Code libraries", "three.js (MIT), PeerJS (MIT), MediaPipe Tasks Vision (Apache 2.0)."],
+        ["Privacy", "Sunbreak runs in your browser. Photos used for a custom face stay on your device. Online 1v1 connects you directly to the other player, who can see your IP address, so only play with people you trust."],
+      ]
+        .map(([h, t]) => "<h3>" + h + "</h3><p>" + t + "</p>")
+        .join("") +
+      "<p class='smallPrint'>CC BY 4.0: creativecommons.org/licenses/by/4.0. Sunbreak is a fan-made game and is not affiliated with any weapon manufacturer.</p></div>",
+  );
 $("help").onclick = () =>
   modal(
     "<h2>Controls</h2>" +
@@ -625,31 +644,47 @@ function inspect() {
     k = kit[i],
     blade = isBlade(i);
   $("gearInfo").textContent = blade
-    ? k[4] +
-      " damage  ·  " +
-      k[3] +
-      "s swing" +
-      (i === 9 ? " · Blocks frontal shots · Aim for wider guard" : "")
-    : k[2] +
-      " rounds  ·  " +
-      k[4] +
-      (k[8] > 1 ? " × " + k[8] : "") +
-      " damage  ·  " +
-      magnify(i) +
-      "× zoom";
+    ? i === 9
+      ? "Blocks shots from the front"
+      : "Melee"
+    : k[2] + " rounds  ·  " + magnify(i) + "× optic";
+  const bar = (label, v) =>
+    "<div class='stat'><span>" +
+    label +
+    "</span><i><b style='width:" +
+    Math.round(Math.max(0.06, Math.min(1, v)) * 100) +
+    "%'></b></i></div>";
+  $("gearStats").innerHTML = blade
+    ? bar("Damage", k[4] / 130) + bar("Speed", 0.2 / k[3])
+    : bar("Damage", ((k[4] * k[8]) / 110) ** 0.7) +
+      bar("Fire rate", 0.055 / k[3]) +
+      bar("Accuracy", 1 - k[7] / 0.08) +
+      bar("Reload", 1.1 / k[5]);
+  // One weapon class at a time keeps the list short.
+  const group = classes.findIndex((c) => c[1].includes(i));
+  $("classes").replaceChildren();
+  classes.forEach(([name, list], c) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.classList.toggle("on", c === group);
+    b.onclick = () => {
+      browsing = list[0];
+      inspect();
+    };
+    $("classes").append(b);
+  });
   $("items").replaceChildren();
-  for (const [name, list] of classes) {
-    const head = document.createElement("small");
-    head.textContent = name;
-    $("items").append(head);
+  for (const [name, list] of [classes[group]]) {
     for (const j of list) {
       const b = document.createElement("button");
       b.dataset.item = j;
       b.innerHTML =
         icon(j) +
+        "<span>" +
         kit[j][0] +
+        "</span>" +
         (opt.slots.includes(j)
-          ? "   [" + (opt.slots.indexOf(j) + 1) + "]"
+          ? "<em>" + ["Primary", "Secondary", "Melee"][opt.slots.indexOf(j)] + "</em>"
           : "");
       b.classList.toggle("on", j === i);
       b.onclick = () => {
@@ -662,7 +697,8 @@ function inspect() {
   $("carry").replaceChildren();
   opt.slots.forEach((id, index) => {
     const b = document.createElement("button");
-    b.textContent = index + 1 + " · " + kit[id][0];
+    b.innerHTML =
+      "<small>" + ["Primary", "Secondary", "Melee"][index] + "</small>" + kit[id][0];
     b.disabled = melee(i) !== (index === 2);
     b.classList.toggle("on", i === id);
     b.onclick = () => {
@@ -735,7 +771,7 @@ function inspect() {
 $("gear").onclick = () => {
   browsing = opt.gear;
   modal(
-    '<h2>Loadouts</h2><small>Select an item, then choose its slot</small><div id="carry"></div><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><small>Finish</small><div class="pick" id="coating"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div><small>Reticle • all optics</small><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></section><small>Drag to rotate</small></div></div>',
+    '<h2>Loadouts</h2><div id="carry"></div><div id="classes"></div><div id="loadout"><div id="items"></div><div><div id="display"><i id="sample"></i></div><div class="line"><span id="gearName"></span><kbd id="gearType"></kbd></div><p id="gearInfo"></p><div id="gearStats"></div><section id="sights"><small>Optic</small><div class="pick" id="lenses"></div></section><small>Finish</small><div class="pick" id="coating"></div><details id="reticleBox"><summary>Reticle</summary><div class="row"><div id="reticles" class="pick"></div><div id="hues" class="pick"></div></div></details></div></div>',
   );
   $("panel").className = "armory";
   $("back").textContent = "Done";
@@ -1577,8 +1613,9 @@ function popup(at, value, crit) {
   document.body.append(el);
   popups.push({
     el,
-    at: at.clone().add(new V((Math.random() - 0.5) * 0.6, 1.95, 0)),
+    at: at.clone().add(new V((Math.random() - 0.5) * 0.4, 1.85, 0)),
     t: 0,
+    side: Math.random() < 0.5 ? -1 : 1,
   });
 }
 function popupStep(dt) {
@@ -1592,7 +1629,7 @@ function popupStep(dt) {
     }
     const s = p.at
       .clone()
-      .setY(p.at.y + p.t * 0.7)
+      .setY(p.at.y + p.t * 0.45)
       .project(cam);
     p.el.style.opacity = s.z < 1 ? Math.min(1, (0.85 - p.t) * 4) : 0;
     p.el.style.transform =
@@ -1600,8 +1637,10 @@ function popupStep(dt) {
       ((s.x + 1) / 2) * innerWidth +
       "px," +
       ((1 - s.y) / 2) * innerHeight +
-      "px) translate(-50%,-50%) scale(" +
-      (1 + Math.max(0, 0.15 - p.t) * 4) +
+      "px) translate(-50%,-50%) translateX(" +
+      p.t * 26 * p.side +
+      "px) scale(" +
+      (p.t < 0.07 ? 1.45 - p.t * 6.4 : 1) +
       ")";
   }
 }
@@ -3405,9 +3444,11 @@ function wardrobe(open) {
 }
 function updateOperators() {
   $("operatorPick").innerHTML = "";
+  if (!operators[opt.operator]) opt.operator = 0;
+  $("operatorName").textContent = operators[opt.operator].name;
   operators.forEach((o, i) => {
     const b = document.createElement("button");
-    b.textContent = o.name;
+    b.innerHTML = "<b>" + o.name + "</b><small>" + o.role + "</small>";
     b.classList.toggle("on", i === opt.operator);
     b.onclick = () => {
       opt.operator = i;
@@ -3421,7 +3462,7 @@ function updateOperators() {
 function updatePoses() {
   updateOperators();
   $("poses").innerHTML = "";
-  ["Stand", "Run", "Strafe", "Jump", "Crouch"].forEach((label, i) => {
+  ["Idle", "Run", "Strafe", "Jump", "Crouch"].forEach((label, i) => {
     let b = document.createElement("button");
     b.textContent = label;
     b.classList.toggle("on", i === showAction);

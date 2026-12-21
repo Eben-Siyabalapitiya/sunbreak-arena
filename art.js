@@ -24,10 +24,10 @@ export const skins = [
 ];
 // name, type, magazine, fire delay, damage, reload, zoom, spread, pellets
 export const kit = [
-  ["K2", "Assault rifle", 30, 0.092, 26, 1.4, 1.48, 0.014, 1],
-  ["ARP-9", "Submachine gun", 30, 0.064, 19, 1.2, 1.3, 0.024, 1],
-  ["VSS", "Suppressed marksman", 20, 0.16, 42, 1.6, 2, 0.009, 1],
-  ["G28", "Marksman rifle", 10, 0.5, 95, 1.85, 3.4, 0.005, 1],
+  ["KR-21", "Assault rifle", 30, 0.092, 26, 1.4, 1.48, 0.014, 1],
+  ["Vanta-9", "Submachine gun", 30, 0.064, 19, 1.2, 1.3, 0.024, 1],
+  ["Whisper", "Suppressed marksman", 20, 0.16, 42, 1.6, 2, 0.009, 1],
+  ["Warden", "Marksman rifle", 10, 0.5, 95, 1.85, 3.4, 0.005, 1],
   ["Comet", "RPG · blast radius", 3, 0.76, 118, 2, 1.3, 0.008, 1],
   ["Tanto", "Quick blade", 0, 0.31, 56, 0, 1.08, 0, 1],
   ["Cyclone", "Spiral blade", 0, 0.44, 82, 0, 1.08, 0, 1],
@@ -35,14 +35,14 @@ export const kit = [
   ["Hawk", "Heavy axe", 0, 0.67, 128, 0, 1.08, 0, 1],
   ["Bastion", "Shield · frontal guard", 0, 0.64, 74, 0, 1.06, 0, 1],
   ["Tempest", "Pump shotgun", 7, 0.72, 15, 1.9, 1.25, 0.075, 9],
-  ["AK-47", "Assault rifle", 30, 0.1, 31, 1.55, 1.45, 0.017, 1],
-  ["SCAR-L", "Assault rifle", 30, 0.094, 27, 1.5, 1.5, 0.013, 1],
-  ["MP5", "Submachine gun", 30, 0.075, 21, 1.25, 1.3, 0.02, 1],
-  ["Vector", "Submachine gun", 25, 0.055, 17, 1.3, 1.25, 0.025, 1],
-  ["P90", "Submachine gun", 50, 0.067, 18, 1.85, 1.3, 0.022, 1],
-  ["PKM", "Light machine gun", 100, 0.082, 25, 3.3, 1.4, 0.022, 1],
-  ["Barrett .50", "Anti-materiel sniper", 5, 0.95, 150, 2.5, 4.5, 0.004, 1],
-  ["Desert Eagle", "Heavy pistol", 7, 0.33, 48, 1.3, 1.2, 0.012, 1],
+  ["KV-47", "Assault rifle", 30, 0.1, 31, 1.55, 1.45, 0.017, 1],
+  ["Strider", "Assault rifle", 30, 0.094, 27, 1.5, 1.5, 0.013, 1],
+  ["Hornet", "Submachine gun", 30, 0.075, 21, 1.25, 1.3, 0.02, 1],
+  ["Vex", "Submachine gun", 25, 0.055, 17, 1.3, 1.25, 0.025, 1],
+  ["Pike", "Submachine gun", 50, 0.067, 18, 1.85, 1.3, 0.022, 1],
+  ["Gorgon", "Light machine gun", 100, 0.082, 25, 3.3, 1.4, 0.022, 1],
+  ["Titan .50", "Anti-materiel sniper", 5, 0.95, 150, 2.5, 4.5, 0.004, 1],
+  ["Raptor .44", "Heavy pistol", 7, 0.33, 48, 1.3, 1.2, 0.012, 1],
 ];
 // Which gunshot sample each weapon plays.
 export const voice = (id) =>

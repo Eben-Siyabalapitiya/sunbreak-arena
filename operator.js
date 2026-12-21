@@ -11,10 +11,10 @@ let source;
 // Downloaded Sketchfab characters (CC BY 4.0). The original soldier rig stays
 // as an invisible driver, and each character copies its pose every frame.
 export const operators = [
-  { name: "Kaede", data: kaedeData, credit: "DanlyVostok" },
-  { name: "Elle", data: elleData, credit: "Kai Sama" },
-  { name: "Ren", data: renData, credit: "VR Avatars" },
-  { name: "Vanguard" },
+  { name: "Kaede", role: "Assault", data: kaedeData, credit: "DanlyVostok" },
+  { name: "Elle", role: "Recon", data: elleData, credit: "Kai Sama" },
+  { name: "Ren", role: "Breacher", data: renData, credit: "VR Avatars" },
+  { name: "Vanguard", role: "Heavy" },
 ];
 const loader = new GLTFLoader();
 export const operatorsReady = Promise.all([

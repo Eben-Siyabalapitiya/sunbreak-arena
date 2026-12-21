@@ -600,16 +600,22 @@ footer strong {
   z-index: 4;
   pointer-events: none;
   font:
-    italic 800 28px Display,
+    700 21px Hud,
+    UI,
     sans-serif;
-  color: #fff;
-  text-shadow:
-    0 2px 0 #000,
-    0 0 6px #000;
+  letter-spacing: 0.04em;
+  color: #f1ede4;
+  -webkit-text-stroke: 3px #0b0d0e;
+  paint-order: stroke fill;
 }
 .dmg.crit {
-  color: #ffd23a;
-  font-size: 34px;
+  color: #ff6a3d;
+  font-size: 25px;
+}
+.dmg.crit::before {
+  content: "✕ ";
+  font-size: 0.7em;
+  vertical-align: 0.15em;
 }
 /* Tactical palette: bone white, steel grey and a muted signal red. */
 body {
@@ -2019,4 +2025,196 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
 #operatorPick button.on:hover {
   background: #ddd5c4;
   color: #15191c;
+}
+
+/* Operators screen */
+#operatorPick {
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 14px 0 6px;
+}
+#operatorPick button {
+  height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 0 14px;
+  text-align: left;
+}
+#operatorPick button b {
+  font: italic 800 22px Display, sans-serif;
+  letter-spacing: 0.02em;
+}
+#operatorPick button small {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+#locker .line.small {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  border: 0;
+  margin-top: 14px;
+}
+#poses {
+  grid-template-columns: repeat(5, 1fr);
+  margin: 6px 0 16px;
+}
+#poses button:first-child {
+  grid-column: auto;
+}
+#poses button {
+  height: 32px;
+  font-size: 11px;
+}
+#customFace {
+  border-top: 1px solid #ffffff1c;
+  padding-top: 12px;
+}
+#customFace summary {
+  cursor: pointer;
+  font-size: 13px;
+  opacity: 0.75;
+  list-style: none;
+}
+#customFace summary::before {
+  content: "+ ";
+}
+#customFace[open] summary::before {
+  content: "− ";
+}
+#customFace[open] summary {
+  margin-bottom: 10px;
+}
+/* Home */
+#credits.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  height: auto;
+  margin: 14px 0 0;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.5;
+  box-shadow: none;
+}
+#credits.link:hover {
+  opacity: 0.9;
+  background: none;
+}
+.credits {
+  max-height: 58vh;
+  overflow: auto;
+  padding-right: 8px;
+}
+.credits h3 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+.credits p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Loadouts: slots, class tabs, short list, stat bars */
+#carry button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 52px;
+  padding: 0 14px;
+  font: italic 800 19px Display, sans-serif;
+  text-transform: uppercase;
+}
+#carry button small {
+  font: 600 10px UI, sans-serif;
+  letter-spacing: 0.16em;
+  opacity: 0.6;
+}
+#classes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px;
+}
+#classes button {
+  flex: auto;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+#items {
+  justify-content: flex-start;
+  align-content: start;
+}
+#items button {
+  flex: none;
+}
+#credits.link {
+  position: fixed;
+  left: 82px;
+  bottom: 18px;
+}
+#items button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+#items button em {
+  margin-left: auto;
+  font: 600 9px UI, sans-serif;
+  font-style: normal;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+#gearStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 22px;
+  margin: 2px 0 12px;
+}
+.stat {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  align-items: center;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.stat i {
+  height: 5px;
+  background: #ffffff1a;
+}
+.stat b {
+  display: block;
+  height: 100%;
+  background: var(--acid);
+}
+#reticleBox summary {
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+  list-style: none;
+}
+#reticleBox summary::before {
+  content: "+ ";
+}
+#reticleBox[open] summary::before {
+  content: "− ";
 }

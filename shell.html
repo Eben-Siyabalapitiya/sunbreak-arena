@@ -52,6 +52,7 @@
         <div class="buttons">
           <button id="start" class="go">Deploy <b>»</b></button>
         </div>
+        <button id="credits" class="link">Credits &amp; licenses</button>
         <div class="teamBtns" title="Online 1v1 over a direct connection. Only play with friends you trust.">
           <span>1V1 A FRIEND</span
           ><button id="createTeam">Host</button
@@ -59,13 +60,15 @@
         </div>
       </section>
       <section id="locker" hidden>
-        <div class="tag"><i></i>Character</div>
-        <h2>Vega</h2>
+        <div class="tag"><i></i>Operators</div>
+        <h2 id="operatorName">Kaede</h2>
         <p>Drag the character to rotate</p>
-        <div class="line">Operator</div>
         <div id="operatorPick"></div>
-        <div id="poses"></div>
         <div class="line" id="lockerDyes">Camo</div>
+        <div class="line small">Preview</div>
+        <div id="poses"></div>
+        <details id="customFace">
+          <summary>Custom face from a photo</summary>
         <input
           id="localImage"
           type="file"
@@ -128,6 +131,7 @@
           Use a clear front view of yourself or someone who agrees. Open Profile
           to save your fitted character on this browser.
         </p>
+        </details>
         <button id="lockerBack">‹ Main menu</button>
       </section>
       <div id="heroTag">

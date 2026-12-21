@@ -1,14 +1,13 @@
 export const classes = [
-  ["Assault rifles", [0, 11, 12]],
+  ["Rifles", [0, 11, 12]],
   ["SMGs", [1, 13, 14, 15]],
-  ["Machine guns", [16]],
+  ["LMG", [16]],
+  ["Shotgun", [10]],
   ["Marksman", [2, 3, 17]],
-  ["Shotguns", [10]],
-  ["Pistols", [18]],
-  ["Launchers", [4]],
-  ["Shields", [9]],
-  ["Knives", [5, 6, 7]],
-  ["Axes", [8]],
+  ["Pistol", [18]],
+  ["Launcher", [4]],
+  ["Shield", [9]],
+  ["Melee", [5, 6, 7, 8]],
 ];
 export const melee = (i) => [5, 6, 7, 8].includes(i);
 export const letters = "BGHIJKLMNOUXYZ".split("");

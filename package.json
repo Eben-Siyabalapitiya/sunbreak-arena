@@ -18,6 +18,7 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@fontsource/chakra-petch": "^5.3.1",
     "prettier": "^3.10.3"
   },
   "private": true
