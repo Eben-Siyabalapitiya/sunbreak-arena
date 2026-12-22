@@ -17,6 +17,7 @@ import {
   kit,
   isBlade,
   holds,
+  pulse,
 } from "./art";
 import { cloth, ripstop } from "./surface";
 const { smoothstep, lerp } = T.MathUtils;
@@ -232,6 +233,47 @@ function settle(m, ctx) {
   m.position.set(u.s[0], u.s[1], u.s[2]);
   m.rotation.set(u.s[3], u.s[4], u.s[5]);
 }
+function along(t, keys) {
+  for (let i = 1; i < keys.length; i++)
+    if (t <= keys[i][0]) {
+      const [t0, a] = keys[i - 1],
+        [t1, b] = keys[i];
+      return a.clone().lerp(b, smoothstep(t, t0, t1));
+    }
+  return keys.at(-1)[1].clone();
+}
+// The pieces of a gun that move by themselves. Guns whose ammunition is not
+// visible on the model get a magazine, shell or rocket to hold instead.
+function looseParts(m, id) {
+  const u = m.userData;
+  if (u.loose || !u.grip) return u.loose || {};
+  const [, , gripZ, gripY] = holds[id],
+    loose = { mag: m.getObjectByName("mag"), pump: m.getObjectByName("pump") };
+  if (id === 18) {
+    loose.mag = group(m, 0, gripY - 0.012, gripZ + 0.004);
+    box(loose.mag, 0x25272a, 0, 0, 0, 0.022, 0.115, 0.044, 0.003);
+    box(loose.mag, 0x17181a, 0, -0.058, 0, 0.027, 0.01, 0.052, 0.002);
+    box(loose.mag, 0xb08a46, 0, 0.06, -0.004, 0.012, 0.01, 0.03, 0.004);
+    loose.mag.rotation.x = -0.2;
+    loose.spare = true;
+  }
+  if (id === 4) {
+    const rocket = pulse();
+    if (rocket) {
+      loose.mag = group(m, 0, 0, -0.78);
+      loose.mag.add(rocket);
+      loose.spare = true;
+    }
+  }
+  if (id === 10) {
+    loose.shell = group(m);
+    cyl(loose.shell, 0x8e2b22, 0, 0, -0.012, 0.0105, 0.0105, 0.05, 12).rotation.x = PI / 2;
+    cyl(loose.shell, 0xb08a46, 0, 0, 0.02, 0.0112, 0.0112, 0.016, 12).rotation.x = PI / 2;
+    loose.shell.visible = false;
+  }
+  loose.home = loose.mag?.position.clone();
+  return (u.loose = loose);
+}
 export function animate(m, ctx) {
   const {
     id,
@@ -423,9 +465,11 @@ export function animate(m, ctx) {
   // Pistols sit higher and more central at the hip.
   if (id === 18) {
     m.position.x -= 0.07 * ready;
-    m.position.y += 0.075 * ready;
+    m.position.y += 0.115 * ready;
     m.position.z += 0.04 * ready;
   }
+  // Deep stocks would fill the view when aiming; hold those further out.
+  m.position.z -= ({ 12: 0.09, 13: 0.14 }[id] || 0) * ads;
   settle(m, ctx);
   const { arm, glove, fingers, thumb, pack, led } = m.userData.parts;
   led.visible = !(r > 0.083 && r < 0.523);
@@ -441,61 +485,77 @@ export function animate(m, ctx) {
   // The support hand's reload path, in the gun's own space: to the magazine,
   // down out of view with it, back up with a fresh one, seat it and return.
   // The shotgun feeds shells into its loading port, then racks the pump.
-  const [holdZ, holdY, gripZ, gripY] = holds[id];
-  const rest = new V(0.041, -0.001 + holdY, holdZ);
+  const [holdZ, , gripZ, gripY] = holds[id];
+  const holdY = m.userData.grip?.support[0] ?? -0.04;
+  const rest = new V(0, holdY, holdZ);
   let hand = rest;
-  if (r > 0) {
-    const magZ = id === 18 ? gripZ + 0.012 : gripZ + (holdZ - gripZ) * 0.35,
-      magY = id === 18 ? gripY - 0.1 : Math.min(holdY, gripY) - 0.035,
-      at = (x, y, z) => new V(x, y, z),
-      mag = at(0.03, magY, magZ),
-      seat = at(0.03, magY - 0.035, magZ),
-      below = at(-0.06, magY - 0.34, magZ + 0.2);
-    const keys =
-      id === 10
-        ? (() => {
-            const port = at(0.025, holdY - 0.03, gripZ - 0.07),
-              under = at(-0.04, holdY - 0.24, gripZ + 0.08);
-            return [
-              [0, rest],
-              [0.1, port],
-              [0.2, under],
-              [0.3, port],
-              [0.4, under],
-              [0.5, port],
-              [0.6, under],
-              [0.7, port],
-              [0.82, rest],
-              [0.88, at(rest.x, rest.y, rest.z + 0.09)],
-              [0.96, rest],
-            ];
-          })()
-        : [
-            [0, rest],
-            [0.14, mag],
-            [0.2, seat],
-            [0.38, below],
-            [0.52, below],
-            [0.68, seat],
-            [0.74, mag],
-            [0.8, mag],
-            [0.95, rest],
-          ];
-    hand = keys.at(-1)[1];
-    for (let i = 1; i < keys.length; i++)
-      if (r <= keys[i][0]) {
-        const [t0, a] = keys[i - 1],
-          [t1, b] = keys[i];
-        hand = a.clone().lerp(b, T.MathUtils.smoothstep(r, t0, t1));
-        break;
-      }
+  const u = m.userData,
+    loose = looseParts(m, id),
+    at = (x, y, z) => new V(x, y, z);
+  // Shots work the shotgun's pump a moment later, hand and all.
+  if (kick > (u.pumpKick ?? 0) + 0.3) u.pumpAt = time;
+  u.pumpKick = kick;
+  let rack = curve(time - (u.pumpAt ?? -9), [[0, 0], [0.16, 0], [0.29, 1], [0.33, 1], [0.5, 0]]);
+  let held = 0,
+    out = null;
+  if (r > 0 && id === 10) {
+    // Shells go in one at a time from below, then the pump is racked.
+    const port = at(0, -0.075, -0.13),
+      low = at(-0.05, -0.24, -0.05),
+      keys = [[0, rest], [0.08, low]];
+    for (let i = 0; i < 4; i++)
+      keys.push([0.16 + i * 0.17, port], [0.19 + i * 0.17, port], [0.25 + i * 0.17, low]);
+    keys.splice(-1, 1, [0.8, rest]);
+    hand = along(r, keys);
+    held = curve(r, [[0, 0], [0.08, 1], [0.7, 1], [0.8, 0]]);
+    rack = Math.max(rack, curve(r, [[0, 0], [0.83, 0], [0.88, 1], [0.9, 1], [0.96, 0]]));
+    const beat = (r - 0.08) / 0.17;
+    if (loose.shell) {
+      loose.shell.visible = beat > 0 && r < 0.7 && beat % 1 < 0.6;
+      loose.shell.position.copy(hand).add(at(0.01, 0.028, -0.03));
+    }
+  } else if (r > 0) {
+    // Grab the magazine, pull it clear, bring a fresh one up, seat it.
+    const box = u.grip?.mag,
+      grab =
+        id === 18
+          ? at(0, gripY - 0.075, gripZ + 0.02)
+          : id === 4
+            ? at(0, -0.02, -1.0)
+            : box
+              ? at((box.min.x + box.max.x) / 2, id === 15 ? box.max.y : lerp(box.min.y, box.max.y, 0.38), (box.min.z + box.max.z) / 2)
+              : at(0, gripY, gripZ - 0.12),
+      clear = id === 15 ? at(-0.05, 0.1, 0.02) : id === 4 ? at(0, 0, -0.16) : at(-0.01, -0.13, 0.03),
+      away = id === 15 ? at(-0.3, -0.1, 0.1) : id === 4 ? at(-0.2, -0.3, 0.1) : at(-0.12, -0.36, 0.1);
+    out = along(r, [
+      [0, at(0, 0, 0)],
+      [0.16, at(0, 0, 0)],
+      [0.27, clear],
+      [0.38, away],
+      [0.46, away],
+      [0.57, clear],
+      [0.67, at(0, id === 15 ? 0.006 : -0.012, 0)],
+      [0.7, at(0, id === 15 ? 0.006 : -0.012, 0)],
+      [0.73, at(0, 0, 0)],
+      [1, at(0, 0, 0)],
+    ]);
+    held = curve(r, [[0, 0], [0.14, 1], [0.76, 1], [0.92, 0]]);
+    hand = rest.clone().lerp(grab.clone().add(out), held);
   }
-  // How far into the reload the hand has left the handguard (0 to 1).
-  const held = r > 0 ? curve(r, [[0, 0], [0.12, 1], [0.86, 1], [0.97, 0]]) : 0,
+  if (loose.pump) {
+    loose.pump.position.z = 0.085 * rack;
+    if (rack) hand = hand.clone().add(at(0, 0, 0.085 * rack * (1 - held)));
+  }
+  if (loose.mag) {
+    loose.mag.position.copy(loose.home);
+    if (out) loose.mag.position.add(out);
+    // Spares that live out of sight only show while they are in the hand.
+    if (loose.spare) loose.mag.visible = r > (id === 4 ? 0.4 : 0.16) && r < 0.735;
+  }
     flex = Math.sin(held * PI);
   glove.position.copy(hand);
   // The real arms follow the same path: offset from rest, and how open.
-  m.userData.handShift = hand.clone().sub(rest);
+  m.userData.handAt = hand;
   m.userData.held = held;
   glove.rotation.set(0.35 * held, 0.1 * held, -0.25 * held);
   for (const [j, [seg, tip]] of fingers.entries()) {
@@ -533,6 +593,7 @@ export function animate(m, ctx) {
 export function bladeGlove(m, skin) {
   const palm = group(m, 0, -0.018, 0);
   palm.scale.setScalar(0.9);
+  m.userData.fist = palm;
   ball(palm, ink, 0.033, -0.021, 0.001, 0.067, 0.108, 0.084, 3);
   for (let i = 0; i < 4; i++) {
     const y = [-0.073, -0.029, 0.019, 0.068][i],

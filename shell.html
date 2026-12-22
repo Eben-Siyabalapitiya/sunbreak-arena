@@ -12,6 +12,7 @@
   <body>
     <div id="briefing" hidden></div>
     <canvas id="world"></canvas>
+    <div id="veil" hidden></div>
     <div id="home">
       <header>
         <svg viewBox="0 0 60 44" width="54" fill="currentColor">
@@ -36,15 +37,15 @@
         /><span id="rank"></span><progress id="xpBar" max="500"></progress>
       </div>
       <section id="menu">
-        <div class="tag">VS BOTS &nbsp;·&nbsp; OFFLINE</div>
-        <h1>QUICK PLAY</h1>
-        <button id="matchSetup" title="Choose map and match length"></button>
+        <h1 id="mapName"></h1>
+        <p id="mapMood"></p>
         <div id="modes"></div>
         <div id="explain"></div>
         <div class="line">
           Bot level
           <div id="diff"></div>
         </div>
+        <button id="matchSetup" title="Match length and score limits"></button>
         <div class="line" id="suitRow">
           Camo
           <div id="dyes"></div>
@@ -52,13 +53,15 @@
         <div class="buttons">
           <button id="start" class="go">Deploy <b>»</b></button>
         </div>
-        <button id="credits" class="link">Credits &amp; licenses</button>
         <div class="teamBtns" title="Online with up to 8 players over a direct connection. Only play with friends you trust.">
-          <span>PLAY WITH FRIENDS</span
-          ><button id="createTeam">Create</button
+          <span>Play with friends</span
+          ><button id="createTeam">Create party</button
           ><button id="joinTeam">Join</button>
         </div>
       </section>
+      <div id="mapStrip" role="group" aria-label="Map"></div>
+      <button id="gunCard" title="Change loadout"></button>
+      <button id="credits" class="link">Credits &amp; licenses</button>
       <section id="locker" hidden>
         <div class="tag"><i></i>Operators</div>
         <h2 id="operatorName">Kaede</h2>
@@ -190,7 +193,14 @@
     </div>
     <div id="dialog" hidden><article id="panel"></article></div>
     <div id="stats"></div>
-    <div id="boot">Loading Sunbreak…</div>
+    <div id="boot">
+      <div id="bootSky"><i id="bootSun"></i></div>
+      <div id="bootLand">
+        <strong>SUNBREAK</strong>
+        <span id="bootText">Loading the game</span>
+        <div id="bootBar"><i></i></div>
+      </div>
+    </div>
     <script>
       /*GAME*/
     </script>

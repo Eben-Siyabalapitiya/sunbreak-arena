@@ -370,19 +370,35 @@ function handsOnGun(e, bones, palm) {
     if (trigger) {
       const [y, z] = grip.trigger;
       centre = g
-        .localToWorld(new V(0, y, z))
+        .localToWorld(new V(grip.x, y, z))
         .addScaledVector(ax, sx * (grip.half * gs + len * 0.18))
-        .addScaledVector(ay, len * 0.3);
+        .addScaledVector(ay, len * 0.06);
       normal = ax.clone().multiplyScalar(-sx);
-      fwd = ay.clone().multiplyScalar(-0.78).addScaledVector(az, -0.5);
+      fwd = ay.clone().multiplyScalar(-0.5).addScaledVector(az, -0.87);
     } else {
-      const [y, z] = grip.support;
-      centre = g
-        .localToWorld(new V(0, y, z))
-        .addScaledVector(ay, -len * 0.32)
-        .addScaledVector(ax, sx * len * 0.3);
-      normal = ay.clone();
-      fwd = ax.clone().multiplyScalar(-sx * 0.55).addScaledVector(az, -0.85);
+      let [y, z] = grip.support;
+      if (grip.fist) {
+        // Both hands around the one grip, fingers over the trigger hand's.
+        centre = g
+          .localToWorld(new V(grip.x, y, z))
+          .addScaledVector(ax, sx * (grip.half * gs + len * 0.3))
+          .addScaledVector(ay, -len * 0.12);
+        normal = ax.clone().multiplyScalar(-sx);
+        fwd = ay.clone().multiplyScalar(-0.35).addScaledVector(az, -0.9);
+      } else {
+        // Shorter arms hold the handguard further back instead of floating.
+        const span = a.getWorldPosition(new V()).distanceTo(f.getWorldPosition(new V())) + f.getWorldPosition(new V()).distanceTo(h.getWorldPosition(new V()));
+        while (z < grip.trigger[1] - 0.2 && g.localToWorld(new V(grip.x, y, z)).distanceTo(shoulder) > span * 0.93) {
+          z += 0.02;
+          y = grip.below(z);
+        }
+        centre = g
+          .localToWorld(new V(grip.x, y, z))
+          .addScaledVector(ay, -len * 0.22)
+          .addScaledVector(ax, sx * len * 0.12);
+        normal = ay.clone();
+        fwd = ax.clone().multiplyScalar(-sx * 0.55).addScaledVector(az, -0.85);
+      }
     }
     fwd.addScaledVector(normal, -fwd.dot(normal)).normalize();
     const wrist = centre.addScaledVector(fwd, -len * 0.55),
@@ -695,7 +711,9 @@ export function fpArms(index) {
     palm(side) {
       return palm[side].len * model.matrixWorld.getMaxScaleOnAxis() / model.scale.x;
     },
-    pose(side, centre, fwd, normal, amount, hint) {
+    // `from` (gun hands only) is where the shoulder sits relative to the
+    // wrist, so the forearm always comes in from below and never stretches.
+    pose(side, centre, fwd, normal, amount, hint, from) {
       const a = bones[side + "Arm"],
         f = bones[side + "ForeArm"],
         h = bones[side + "Hand"],
@@ -704,6 +722,11 @@ export function fpArms(index) {
       normal = normal.clone().addScaledVector(fwd, -fwd.dot(normal)).normalize();
       const s = model.matrixWorld.getMaxScaleOnAxis() / model.scale.x,
         wrist = centre.clone().addScaledVector(fwd, -p.len * 0.55 * s);
+      if (from) {
+        const at = wrist.clone().addScaledVector(from, (0.5 * s) / from.length());
+        a.position.copy(a.parent.worldToLocal(at));
+        a.updateWorldMatrix(false, true);
+      }
       reach(a, f, h, wrist, hint.clone());
       m.makeBasis(fwd, normal, new V().crossVectors(fwd, normal)).multiply(
         new T.Matrix4().copy(p.basis).transpose(),

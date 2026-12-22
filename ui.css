@@ -2484,3 +2484,391 @@ body:has(#home:not([hidden])) #stats:not(:empty) {
     padding-bottom: 10px;
   }
 }
+
+/* Home: the chosen map is the screen. Its name leads, everything else is one
+   column of plain choices, and the maps sit along the bottom edge. */
+#veil {
+  position: absolute;
+  inset: 0;
+  background: #0b1116 center / cover;
+  pointer-events: none;
+}
+#home {
+  cursor: grab;
+  touch-action: none;
+  background:
+    linear-gradient(90deg, #0a1015f0 0%, #0a1015cc 26%, #0a101566 42%, transparent 58%),
+    linear-gradient(0deg, #0a1015e6 0%, #0a101580 17%, transparent 32%);
+}
+#home:active {
+  cursor: grabbing;
+}
+#home header,
+#menu,
+#mapStrip,
+#identityCard {
+  cursor: default;
+}
+#home header {
+  background: #0a1015d9;
+}
+#home header button:is(:hover, .active) {
+  background: none;
+}
+#home #menu {
+  top: calc(9vh + 3.2vh);
+  bottom: auto;
+  left: 4vw;
+  transform: none;
+  width: clamp(380px, 31vw, 520px);
+  padding: 0;
+}
+#home #menu h1 {
+  font-size: clamp(48px, 5.6vw, 104px);
+  line-height: 0.9;
+  margin: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#mapMood {
+  margin: 1vh 0 2.2vh;
+  font-size: 15px;
+  color: #d8dde0;
+}
+#home #menu #modes {
+  display: flex;
+  gap: 0;
+  border: 1px solid #ffffff2e;
+  background: #0d141a99;
+}
+#home #modes button {
+  height: clamp(40px, 6vh, 54px);
+  flex: 1 1 auto;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  filter: none;
+  align-items: center;
+  justify-content: center;
+  font: 700 13px UI;
+  white-space: nowrap;
+  color: #d3d9dd;
+  box-shadow: none;
+}
+#home #modes button.on,
+#home #modes button.on:hover {
+  background: #efe6d2;
+  color: #131a1f;
+  box-shadow: none;
+}
+#home #modes button:not(.on):hover {
+  background: #ffffff1a;
+  color: #fff;
+}
+#home #explain {
+  padding: 1.2vh 0 1.4vh;
+}
+#home #menu .line,
+#home #matchSetup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: clamp(38px, 5.6vh, 50px);
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid #ffffff24;
+  background: none;
+  box-shadow: none;
+  font: 700 14px UI;
+  color: #f1f3f4;
+  text-align: left;
+}
+#home #matchSetup em {
+  font: 700 15px UI;
+  color: #efd299;
+  padding: 0;
+  margin: 0;
+}
+#home #matchSetup span {
+  padding: 0;
+  font: inherit;
+}
+#home #matchSetup:hover {
+  transform: none;
+  color: #efd299;
+}
+#home #menu .line#suitRow {
+  display: none;
+}
+#home #menu .buttons {
+  margin: 0.6vh 0 0;
+}
+#home #menu #start {
+  height: clamp(54px, 8.4vh, 76px);
+  font-size: clamp(26px, 2.3vw, 38px);
+}
+#home .teamBtns {
+  margin-top: 1.4vh;
+  gap: 8px;
+}
+#home .teamBtns span {
+  font-size: 14px;
+  letter-spacing: 0;
+}
+#home .teamBtns button {
+  padding: 10px 16px;
+  font-size: 13px;
+}
+#mapStrip {
+  position: absolute;
+  left: 4vw;
+  right: 4vw;
+  bottom: 4.6vh;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+#home #mapStrip button {
+  position: relative;
+  height: clamp(62px, 11.5vh, 112px);
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #0d141a;
+  box-shadow: 0 0 0 1px #ffffff2e;
+  color: #fff;
+}
+#mapStrip img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+  transition: opacity 0.18s, transform 0.35s;
+}
+#mapStrip span {
+  position: absolute;
+  left: 10px;
+  bottom: 7px;
+  font: italic 800 clamp(15px, 1.35vw, 23px) / 1 Display;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px #000c;
+}
+#mapStrip button:is(:hover, .on) img {
+  opacity: 1;
+  transform: scale(1.04);
+}
+#home #mapStrip button.on {
+  box-shadow: 0 0 0 3px #efd299;
+}
+#home :is(button, input):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+#home #gunCard {
+  position: absolute;
+  right: 4vw;
+  bottom: calc(4.6vh + clamp(62px, 11.5vh, 112px) + 2vh);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: auto;
+  padding: 10px 16px;
+  background: #0d141ad9;
+  border: 0;
+  text-align: left;
+  color: #cdd3d7;
+  font: 500 12px UI;
+}
+#gunCard svg {
+  width: 74px;
+  height: 30px;
+}
+#gunCard b {
+  display: block;
+  font: 700 16px UI;
+  color: #fff;
+}
+#gunCard em {
+  font: 700 12px UI;
+  color: #efd299;
+}
+.focusSuit :is(#mapStrip, #gunCard, #credits) {
+  display: none !important;
+}
+#home #credits.link {
+  position: absolute;
+  left: auto;
+  right: 4vw;
+  bottom: 1.1vh;
+  margin: 0;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.7;
+}
+@media (max-height: 640px) {
+  #home #menu h1 {
+    font-size: 44px;
+  }
+  #mapMood {
+    margin: 4px 0 8px;
+  }
+  #home #explain {
+    display: none;
+  }
+  #home #menu #modes {
+    margin-bottom: 8px;
+  }
+}
+@media (max-width: 900px) {
+  #home #menu {
+    width: min(400px, 52vw);
+  }
+  #mapStrip span {
+    font-size: 13px;
+  }
+}
+
+/* Opening screen: the sun clears the horizon as the game loads. */
+#boot {
+  display: block;
+  background: #1d2a35;
+  backdrop-filter: none;
+  overflow: hidden;
+  --k: 0.18;
+}
+#bootSky {
+  position: absolute;
+  inset: 0 0 34% 0;
+  overflow: hidden;
+  background: linear-gradient(0deg, #c98a4e 0%, #6d6058 26%, #2a3a46 70%);
+}
+#bootSun {
+  position: absolute;
+  left: 62%;
+  bottom: 0;
+  width: 34vh;
+  height: 34vh;
+  border-radius: 50%;
+  background: #f6dfae;
+  transform: translateY(calc(100% - var(--k) * 72%));
+  transition: transform 0.6s ease-out;
+}
+#bootLand {
+  position: absolute;
+  inset: 66% 0 0 0;
+  background: #10181e;
+  padding: 3.4vh 6vw;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  align-items: end;
+  gap: 2vh 24px;
+}
+#bootLand strong {
+  font: italic 800 clamp(52px, 9vw, 150px) / 0.8 Display;
+  color: #f4efe4;
+}
+#bootText {
+  font: 700 15px UI;
+  color: #cfd6da;
+}
+#bootBar,
+.loadBar {
+  grid-column: 1 / -1;
+  height: 4px;
+  background: #ffffff24;
+}
+#bootBar i,
+.loadBar i {
+  display: block;
+  height: 100%;
+  background: #efd299;
+  transform-origin: left;
+}
+#bootBar i {
+  transform: scaleX(var(--k));
+  transition: transform 0.5s ease-out;
+}
+/* Going into a match: the map itself, its name and one useful tip. */
+#briefing {
+  padding: 0 6vw 7vh;
+  background: #0d141a;
+  overflow: hidden;
+  gap: 2.4vh;
+}
+#briefing img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: drift 1.6s linear;
+  -webkit-mask: linear-gradient(#000 45%, #0004 100%);
+  mask: linear-gradient(#000 45%, #0004 100%);
+}
+@keyframes drift {
+  from {
+    transform: scale(1.06);
+  }
+}
+#briefing .intel {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 0 24px;
+}
+#briefing strong {
+  grid-row: span 2;
+  font: italic 800 clamp(64px, 10vw, 170px) / 0.82 Display;
+  color: #fff;
+}
+#briefing b {
+  font: italic 800 clamp(22px, 2.4vw, 40px) / 1 Display;
+  color: #efd299;
+  text-align: right;
+}
+#briefing span,
+#briefing p {
+  position: relative;
+  margin: 0;
+  font: 500 16px UI;
+  color: #e3e7e9;
+}
+.loadBar {
+  position: relative;
+}
+.loadBar i {
+  animation: fillBar 1s ease-out both;
+}
+@keyframes fillBar {
+  from {
+    transform: scaleX(0.05);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #briefing img,
+  #mapStrip img,
+  #bootSun {
+    animation: none;
+    transition: none;
+  }
+}
+#home #menu {
+  top: calc(9vh + 5vh);
+}
+#home #matchSetup,
+#home #gunCard {
+  text-transform: none;
+  letter-spacing: 0;
+}
+#home #credits.link {
+  left: 4vw;
+  right: auto;
+}

@@ -346,6 +346,7 @@ export function party(hooks) {
       b.disabled = !lead || room.playing;
     }
     $("partyMap").value = room.arenaId;
+    hooks.view?.(room.arenaId);
     $("partyGoal").value = room.goal;
     $("partyMap").disabled = $("partyGoal").disabled = !lead || room.playing;
     const box = $("partySides");

@@ -51,10 +51,11 @@ window.checks={
       check(!walls.some(w=>w.low===0&&test.x>w.x1&&test.x<w.x2&&test.z>w.z1&&test.z<w.z2),"walked through cover");
     }
     hp=60;lastHp=150;suppliesTick(.01);elapsed+=7.99;suppliesTick(.01);check(hp===60,"early regen");elapsed+=.02;suppliesTick(.02);check(hp===75,"regen");
-    const pairs=spawnPairs("78340176");
-    check(pairs.length>=9,"spawn count "+pairs.length);
-    check(new Set(pairs.map(p=>p[0].toArray().join())).size===pairs.length,"duplicate spawns");
-    for(const pair of pairs)check(pair.every(walkable)&&pair[0].distanceTo(pair[1])>=18,"spawn safety");
+    // A full party of 8 must start apart, on open ground, teams at opposite ends.
+    const spots=startSpots({arenaId:current.id,mode:1,players:[...Array(8).keys()].map(id=>({id,team:id%2}))}),at=spots.map(p=>new V(p[1],0,p[2]));
+    check(spots.length===8&&at.every(walkable),"party spawn on open ground");
+    check(new Set(at.map(p=>p.toArray().join())).size===8,"duplicate spawns");
+    for(let i=0;i<8;i++)for(let j=i+1;j<8;j++)if(i%2!==j%2)check(at[i].distanceTo(at[j])>=12,"teams start too close "+at[i].distanceTo(at[j]));
     for(const e of enemies)e.hp=0;
     const e=enemies[0];e.hp=100;e.root.visible=true;
     player.set(0,0,5);eye.set(0,1.62,5);
@@ -81,7 +82,7 @@ window.checks={
     gunId=4;trigger=0;dir.set(0,-.62,-5).normalize();shoot();
     check(e.hp===150,"early explosion");effects(.16);
     check(blasts.length&&e.hp<150&&other.hp<100,"blast damage");
-    return pairs.length;
+    return spots.length;
   }
 };`;
 const bundle = require("esbuild").buildSync({
@@ -130,7 +131,7 @@ const html = read("shell.html")
       console.log(
         "Map",
         i,
-        "safe pairs",
+        "safe party spots",
         await a.evaluate(() => checks.solo()),
       );
       await a.keyboard.press("p");

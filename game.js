@@ -40,6 +40,9 @@ import {
   optics,
   factory,
   gun,
+  holds,
+  noIrons,
+  IRON,
   white,
   cyan,
   red,
@@ -47,6 +50,10 @@ import {
   voice,
 } from "./art";
 import { arenas, arena, light, blob, plans, walls, zones } from "./world";
+function bootStep(k, text) {
+  document.getElementById("boot").style.setProperty("--k", k);
+  document.getElementById("bootText").textContent = text;
+}
 const $ = (id) => document.getElementById(id),
   cv = $("world"),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
@@ -132,7 +139,10 @@ if (!opt.version3) {
   opt.optics = [...factory];
   opt.version3 = true;
 }
-opt.optics = kit.map((_, i) => opt.optics?.[i] ?? factory[i]);
+opt.optics = kit.map((_, i) => {
+  const o = opt.optics?.[i] ?? factory[i];
+  return noIrons.has(i) && o === IRON ? factory[i] : o;
+});
 opt.finishes = kit.map((_, i) => opt.finishes?.[i] ?? -1);
 opt.binds = { ...defaultBinds, ...opt.binds };
 if (![0,1,2,3,4,5].includes(opt.arenaId)) opt.arenaId = 0;
@@ -164,10 +174,11 @@ try {
     alpha: false,
   });
 } catch (e) {
-  $("boot").textContent =
+  $("bootText").textContent =
     "Enable hardware acceleration and WebGL 2 to play Sunbreak.";
   throw e;
 }
+bootStep(0.62, "Building the arena");
 renderer.autoClear = false;
 renderer.localClippingEnabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
@@ -182,6 +193,42 @@ const map = new T.Scene(),
 const film = createFilm(renderer, map, cam);
 const stages = [];
 let current, limit;
+// Swaps the arena behind the menu. The map's picture covers the moment it
+// takes to build, then clears to the real thing.
+let mapTicket = 0;
+function showMap(id) {
+  const ticket = ++mapTicket;
+  if (id === current.id) return;
+  const veil = $("veil");
+  veil.style.backgroundImage = "url(" + cards[id] + ")";
+  veil.hidden = false;
+  veil.getAnimations().forEach((a) => a.cancel());
+  veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, fill: "forwards" }).onfinish = () =>
+    requestAnimationFrame(() => {
+      if (ticket !== mapTicket) return;
+      if (state === "home") prepareArena(id);
+      requestAnimationFrame(() => {
+        if (ticket !== mapTicket) return;
+        veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: "ease-out", fill: "forwards" }).onfinish = () => {
+          if (ticket === mapTicket) veil.hidden = true;
+        };
+      });
+    });
+}
+function pickMap(id) {
+  opt.arenaId = id;
+  save();
+  menu();
+  showMap(id);
+}
+const moods = [
+  "Market alleys at midday",
+  "Freight lanes at blue hour",
+  "Stepped roofs in midnight rain",
+  "Spice market with twin gates",
+  "Fishing port and lighthouse",
+  "Open court with raised galleries",
+];
 function loadStage(id) {
   if (current) map.remove(current.root);
   if (!stages[id]) {
@@ -262,7 +309,9 @@ let crouch = 0,
   low = false,
   legsRig,
   bodyPanel = false,
-  showAngle = 0,
+  showAngle = -0.31,
+  turning = false,
+  turnSpeed = 0,
   showAction = 0;
 let state = "home",
   hero,
@@ -423,22 +472,34 @@ function menu() {
 
   buttons("modes", modes, "mode", menu);
   Array.from($("modes").children).forEach((b, i) => {
-    b.style.backgroundImage =
-      "linear-gradient(transparent,#080e16ed),url(" + cards[i] + ")";
     b.title = rules[i];
   });
+  $("mapName").textContent = arenas[opt.arenaId];
+  $("mapMood").textContent = moods[opt.arenaId];
+  if (!$("mapStrip").children.length)
+    arenas.forEach((name, i) => {
+      const b = document.createElement("button");
+      b.innerHTML = '<img alt="" src="' + cards[i] + '"><span>' + name + "</span>";
+      b.onclick = () => {
+        sound("ui");
+        pickMap(i);
+      };
+      $("mapStrip").append(b);
+    });
+  Array.from($("mapStrip").children).forEach((b, i) => {
+    b.classList.toggle("on", i === opt.arenaId);
+    b.setAttribute("aria-pressed", String(i === opt.arenaId));
+  });
   $("matchSetup").innerHTML =
-    '<img alt="" src="' +
-    cards[opt.arenaId] +
-    '"><span><small>Choose map & time</small><b>' +
-    arenas[opt.arenaId] +
-    "</b></span><em>" +
+    "<span>Match length</span><em>" +
     (opt.mode === 2
-      ? "Practice"
+      ? "Unlimited"
       : opt.minutes
         ? clockText(Math.round(opt.minutes * 60))
         : "No timer") +
     "  ›</em>";
+  $("gunCard").innerHTML =
+    icon(opt.gear) + "<span><b>" + kit[opt.gear][0] + "</b>" + kit[opt.gear][1] + "</span><em>Change</em>";
   $("explain").textContent = opt.fullClock
     ? matchRule()
     : [
@@ -463,7 +524,7 @@ $("matchSetup").onclick = () => {
   let choice = opt.arenaId;
   const seconds = Math.round(opt.minutes * 60);
   modal(
-    '<div class="tag">Match setup</div><h2>Choose arena</h2><div class="mapGrid"><div id="arenas"></div><div id="mapView"><img id="previewMap" alt="Arena preview"><strong id="mapTitle"></strong><small id="mapDesc"></small></div></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
+    '<h2>Match setup</h2><div class="mapGrid"><div id="arenas"></div><div id="mapView"><img id="previewMap" alt="Arena preview"><strong id="mapTitle"></strong><small id="mapDesc"></small></div></div><div class="line">Bot match time<div id="arenaTime"><input aria-label="Minutes" type="number" min="0" max="99" id="mm">m<input aria-label="Seconds" type="number" min="0" max="59" id="ss">s</div></div><label class="line">Ignore score limits<input type="checkbox" id="fullClock"></label><p>00:00 disables the timer. Practice is unlimited. In 1v1 the host picks the map and the first to five wins.</p><button id="applyMatch" class="go">Apply</button>',
   );
   $("panel").className = "mapPanel";
   function view(i) {
@@ -492,6 +553,7 @@ $("matchSetup").onclick = () => {
     b.onclick = () => {
       choice = i;
       view(i);
+      pickMap(i);
       Array.from($("arenas").children).forEach((a, j) => {
         a.classList.toggle("on", i === j);
         a.setAttribute("aria-pressed", String(i === j));
@@ -503,7 +565,6 @@ $("matchSetup").onclick = () => {
     if (!$("mm").reportValidity() || !$("ss").reportValidity()) return;
     opt.minutes = +$("mm").value + +$("ss").value / 60;
     opt.arenaId = choice;
-    prepareArena(choice);
     opt.fullClock = $("fullClock").checked;
     save();
     menu();
@@ -886,6 +947,7 @@ function inspect() {
   $("sample").className = "sample r" + opt.reticle;
   $("sample").hidden = blade;
 }
+$("gunCard").onclick = () => $("gear").click();
 $("gear").onclick = () => {
   browsing = opt.gear;
   modal(
@@ -953,7 +1015,13 @@ function drawLobby(lobbyStep) {
       v * Math.cos(showAngle) - side * Math.sin(showAngle),
       0,
     );
-  } else pose(hero, lobbyStep, clock, 0, 0, 0);
+  } else {
+    // A flick keeps the character turning and eases to a stop.
+    if (!turning) showAngle += turnSpeed * lobbyStep;
+    turnSpeed *= Math.exp(-lobbyStep * (turning ? 20 : 4));
+    hero.root.rotation.y = showAngle;
+    pose(hero, lobbyStep, clock, 0, 0, 0);
+  }
   if (portraitFace) {
     const blink = clock % 4.17;
     portraitFace.morphTargetInfluences[0] = Math.max(
@@ -984,7 +1052,7 @@ function drawLobby(lobbyStep) {
     previewCam.rotation.x = -0.061;
     if (isBlade(browsing))
       model.rotation.y =
-        (browsing === 9 ? -0.25 : -1.2) + spin + Math.sin(clock) * 0.22;
+        (browsing === 9 ? -0.25 : browsing === 7 || browsing === 8 ? -1.2 : 0.2) + spin + Math.sin(clock) * 0.22;
     else model.rotation.y = -1.32 + spin + Math.sin(clock) * 0.19;
     preview.render(previewScene, previewCam);
   }
@@ -1298,6 +1366,7 @@ if (location.search.includes("test"))
     },
   }),
   (window.sbArms = () => fpArms(0)),
+  (window.sbLab = { T, gun, holds, map, front, renderer, equip: () => equip }),
   window.sbTest = () => {
     hp = 40;
   };
@@ -3008,16 +3077,44 @@ $("powers").innerHTML = ["Smoke", "Flashbang", "Frag grenade"]
 let tosser = null;
 // Your character's own arms hold the gun: the trigger hand wraps the pistol
 // grip from the right, the support hand cups the handguard from below, and
-// both follow the reload. Knives and the shield keep their own hands.
+// both follow the reload.
 const ax = new V(),
   ay = new V(),
   az = new V(),
   armHintR = new V(0.35, -1, 0.3),
-  armHintL = new V(-0.35, -1, 0.3);
+  armHintL = new V(-0.35, -1, 0.3),
+  fromR = new V(0.32, -0.62, 0.72),
+  fromL = new V(-0.3, -0.66, 0.7),
+  // Real hands next to a real-sized gun.
+  armScale = 1.05;
 function holdGun(m, blade, tossing) {
   const arms = fpArms(0),
     parts = m.userData.parts,
     grip = m.userData.grip;
+  const fist = blade && m.userData.fist;
+  if (fist) {
+    // Knives and the shield sit in the same gloved hand as everything else.
+    fist.visible = !arms;
+    if (arms && m.visible && tossing < 0.02) {
+      if (arms.root.parent !== front) front.add(arms.root);
+      arms.root.visible = true;
+      m.updateMatrixWorld(true);
+      const shield = gunId === 9,
+        side = shield ? "Left" : "Right",
+        handle = ay.setFromMatrixColumn(m.matrixWorld, 1).normalize(),
+        fwd = new V(shield ? 0.45 : -0.75, 0.1, -0.8).projectOnPlane(handle).normalize(),
+        normal = new V().crossVectors(handle, fwd);
+      if (normal.x > 0 !== shield) normal.negate();
+      // Blades are modelled larger than life, so the hand matches them.
+      arms.shoulders(shield ? 1.25 : 1.6, m.position.clone().add(new V(0, -0.75, 0.75)), 1);
+      const len = arms.palm(side),
+        at = m.localToWorld(new V(0, -0.018, 0)).addScaledVector(normal, -(0.012 + len * 0.14));
+      arms.pose(side, at, fwd, normal, shield ? 1.7 : 1.2, (shield ? armHintL : armHintR).clone(), shield ? fromL : fromR);
+      // The free hand stays down by your side.
+      arms.pose(shield ? "Right" : "Left", new V(shield ? 0.5 : -0.5, -1.6, -0.3), new V(0, 0, -1), new V(0, -1, 0), 0.4, armHintL.clone(), new V(0, -1, 0.3));
+      return;
+    }
+  }
   const holding = !!arms && !blade && m.visible && tossing < 0.02 && !!grip && !!parts;
   if (parts)
     for (const k of ["arm", "glove", "sleeve", "right"]) parts[k].visible = !holding;
@@ -3034,40 +3131,39 @@ function holdGun(m, blade, tossing) {
   ax.normalize();
   ay.normalize();
   az.normalize();
+  arms.shoulders(armScale, m.position.clone().add(new V(0, -0.75, 0.75)), 1);
   const len = arms.palm("Right"),
-    [ty, tz] = grip.trigger,
-    [sy, sz] = grip.support;
+    [ty, tz] = grip.trigger;
+  // Fingers wrap the grip from its right side, web of the thumb up high.
   const trigger = m
-    .localToWorld(new V(0, ty, tz))
-    .addScaledVector(ax, grip.half * gs + len * 0.18)
-    .addScaledVector(ay, len * 0.3);
-  const supportAt = m
-    .localToWorld(new V(0, sy, sz))
-    .addScaledVector(ay, -len * 0.3)
-    .addScaledVector(ax, len * 0.12);
-  // The body sits behind and below the hands, so both always reach and the
-  // elbows stay low, out of the way of the sights.
-  arms.shoulders(1.9, trigger.clone().lerp(supportAt, 0.5).add(new V(0.05, -0.55, 0.6)), 0.4);
+    .localToWorld(new V(grip.x, ty, tz))
+    .addScaledVector(ax, grip.half * gs + len * 0.17)
+    .addScaledVector(ay, len * 0.06);
   arms.pose(
     "Right",
     trigger,
-    ay.clone().multiplyScalar(-0.6).addScaledVector(az, -0.8),
+    ay.clone().multiplyScalar(-0.45).addScaledVector(az, -0.9),
     ax.clone().negate(),
     1,
     armHintR.clone(),
+    fromR,
   );
-  const shift = (m.userData.handShift || new V()).clone().applyMatrix4(
-      new T.Matrix4().extractRotation(m.matrixWorld),
-    ).multiplyScalar(gs),
-    held = m.userData.held || 0,
-    support = supportAt.clone().add(shift);
+  // The other hand cups the handguard from below, or closes around the
+  // magazine (and the pistol grip) from the left.
+  const held = m.userData.held || 0,
+    side = grip.pistol ? 1 - held : grip.fist ? 1 : held,
+    support = m
+      .localToWorld((m.userData.handAt || new V(0, ...grip.support)).clone().add(new V(grip.x * (1 - held), 0, 0)))
+      .addScaledVector(ay, -len * (0.22 - 0.12 * side))
+      .addScaledVector(ax, -len * (0.06 + side * 0.24) - grip.half * gs * side);
   arms.pose(
     "Left",
     support,
-    ax.clone().multiplyScalar(0.55).addScaledVector(az, -0.85),
-    ay.clone().lerp(ax, 0.6 * held),
-    1 - 0.45 * Math.sin(held * PI),
+    ax.clone().multiplyScalar(0.55 - 0.45 * side).addScaledVector(az, -0.85).addScaledVector(ay, -0.2 * side),
+    ay.clone().multiplyScalar(1 - side).addScaledVector(ax, side + 0.001),
+    1 - 0.35 * Math.sin(held * PI),
     armHintL.clone(),
+    fromL,
   );
 }
 function drawMatch(dt = 1 / 60) {
@@ -3659,8 +3755,10 @@ const squad = party({
   receive: receiveParty,
   roster: rosterChanged,
   joined: (name) => feed(name + " joined the party"),
+  view: (id) => state === "home" && showMap(id),
   quit() {
     if (duel) leave();
+    showMap(opt.arenaId);
   },
 });
 
@@ -3719,6 +3817,7 @@ function summary(win) {
     (unlock.length ? "<p>Unlocked · " + unlock.join(" / ") + "</p>" : "")
   );
 }
+let briefings = 0;
 function start() {
   shots = landed = heads = 0;
   for (const e of enemies) e.frags = e.downs = 0;
@@ -3727,25 +3826,33 @@ function start() {
   kickX = kickY = 0;
   const stage = duel?.arenaId ?? opt.arenaId,
     loading = $("briefing");
-  loading.style.backgroundImage =
-    "linear-gradient(transparent,#080d14f5),url(" + cards[stage] + ")";
   loading.innerHTML =
-    "<small>DEPLOYING &nbsp; / &nbsp; " +
-    (duel ? (duel.mode ? "TEAMS" : "FREE FOR ALL") : modes[opt.mode]) +
-    "</small><strong>" +
+    '<img alt="" src="' + cards[stage] + '"><div class="intel"><strong>' +
     arenas[stage] +
-    "</strong><div>" +
+    "</strong><b>" +
+    (duel ? (duel.mode ? "Teams" : "Free for all") : modes[opt.mode]) +
+    "</b><span>" +
+    moods[stage] +
+    '</span></div><div class="loadBar"><i></i></div><p>' +
     [
       "Stay out of fire for 8 seconds and your health comes back.",
       "Hold " + keyName(opt.binds.smoke) + " to aim smoke, release to throw.",
       "Press 4 for your melee slot.",
     "Use the outer alleys to flank the bridge.","Follow the lighthouse back to the long lane.","Use the two steps on each wing to reach the gallery."][stage] +
-    "</div>";
+    "</p>";
   loading.hidden = false;
-  loading.animate(
-    [{ opacity: 1 }, { opacity: 1, offset: 0.68 }, { opacity: 0 }],
-    1450,
-  ).onfinish = () => (loading.hidden = true);
+  // Lift only once the match is really drawing, so no half-built frame shows.
+  let frames = 0;
+  const visit = ++briefings,
+    lift = () => {
+      if (visit !== briefings) return;
+      if (++frames < 5) return requestAnimationFrame(lift);
+      loading.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }],
+        1250,
+      ).onfinish = () => visit === briefings && (loading.hidden = true);
+    };
+  requestAnimationFrame(lift);
   prepareArena(stage);
   badge();
   drills = false;
@@ -4153,7 +4260,8 @@ function wardrobe(open) {
   $("locker").hidden = !open;
   $("suit").textContent = open ? "Main menu" : "Operators";
   document.body.classList.toggle("focusSuit", open);
-  showAngle = -0.51;
+  showAngle = open ? -0.51 : -0.31;
+  turnSpeed = 0;
   showAction = 0;
   if (!open) {
     hero.hero = true;
@@ -4202,12 +4310,25 @@ function updatePoses() {
 $("suit").onclick = () => wardrobe(!bodyPanel);
 $("lockerBack").onclick = () => wardrobe(false);
 $("home").addEventListener("pointerdown", (event) => {
-  if (bodyPanel && event.target === $("home"))
-    $("home").setPointerCapture(event.pointerId);
+  if (event.target !== $("home") || event.button) return;
+  $("home").setPointerCapture(event.pointerId);
+  turning = true;
+  turnSpeed = 0;
+  dragTime = event.timeStamp;
 });
+let dragTime = 0;
 $("home").addEventListener("pointermove", (event) => {
-  if (bodyPanel && $("home").hasPointerCapture(event.pointerId))
-    showAngle += event.movementX * 0.012;
+  if (!turning) return;
+  const by = event.movementX * 0.012,
+    span = Math.max(0.004, (event.timeStamp - dragTime) / 1000);
+  showAngle += by;
+  dragTime = event.timeStamp;
+  turnSpeed = clamp(by / span, -9, 9);
+});
+for (const name of ["pointerup", "pointercancel", "lostpointercapture"])
+  $("home").addEventListener(name, () => (turning = false));
+$("home").addEventListener("dblclick", (event) => {
+  if (event.target === $("home") && !bodyPanel) showAngle = -0.31;
 });
 let last = performance.now(),
   counter = 0,
@@ -4275,6 +4396,7 @@ $("locker").addEventListener("change", (event) => {
   if (event.target.type === "range") profile.persist();
 });
 leave();
+bootStep(0.82, "Suiting up operators");
 Promise.all([
   profile.load(),
   operatorsReady.then(() => {
@@ -4286,6 +4408,13 @@ Promise.all([
     $("profile").textContent = "Profile !";
   })
   .finally(() => {
+    bootStep(1, "Ready");
     loop(performance.now());
-    $("boot").hidden = true;
+    // Let the first real frame land before the curtain lifts.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        $("boot").animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: "ease-in" }).onfinish = () =>
+          ($("boot").hidden = true);
+      }),
+    );
   });

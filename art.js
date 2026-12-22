@@ -50,24 +50,50 @@ export const voice = (id) =>
 export const isBlade = (id) => kit[id][2] === 0;
 // Where the hands sit on each real gun: support hand z and height change,
 // pistol grip z and height (game units, measured from the model profiles).
+// Support-hand z and the pistol grip's centre (z, y), read off each model.
 export const holds = [
-  [-0.4, 0.044, 0.03, -0.12],
-  [-0.28, 0.004, 0.11, -0.17],
-  [-0.36, 0.044, -0.03, -0.12],
-  [-0.42, 0.004, 0.03, -0.12],
-  [-0.45, -0.01, 0.02, -0.16],
+  [-0.36, 0, -0.012, -0.115],
+  [-0.27, 0, 0.078, -0.14],
+  [-0.34, 0, -0.062, -0.105],
+  [-0.36, 0, 0.002, -0.12],
+  [-0.17, 0, 0.026, -0.14],
 ];
-holds[10] = [-0.46, 0.006, 0.04, -0.13];
+holds[10] = [-0.38, 0, 0.045, -0.06];
 holds.push(
-  [-0.33, 0.03, 0.06, -0.12],
-  [-0.36, 0.04, 0.04, -0.12],
-  [-0.24, 0, 0.12, -0.15],
-  [-0.2, -0.01, 0.12, -0.16],
-  [-0.16, -0.02, 0.05, -0.13],
-  [-0.42, 0, 0.04, -0.13],
-  [-0.35, 0.02, -0.09, -0.12],
-  [-0.05, -0.03, -0.03, -0.1],
+  [-0.36, 0, 0, -0.125],
+  [-0.34, 0, 0.034, -0.125],
+  [-0.3, 0, -0.005, -0.12],
+  [-0.24, 0, 0.026, -0.045],
+  [-0.115, 0, -0.012, -0.07],
+  [-0.4, 0, -0.022, -0.115],
+  [-0.42, 0, 0.025, -0.12],
+  [-0.03, 0, -0.012, -0.095],
 );
+// Moving and removable pieces of each model, as z and y ranges: the magazine
+// comes out on reload, the pump slides, and built-in scopes or grips that
+// would collide with fitted optics and hands come off.
+const pieces = {
+  0: { mag: [-0.25, -0.13, -0.23, -0.055] },
+  1: { mag: [-0.15, -0.055, -0.36, -0.09] },
+  2: { mag: [-0.312, -0.198, -0.172, -0.035] },
+  3: { mag: [-0.235, -0.1, -0.2, -0.078], cut: [[-0.37, -0.29, -0.17, -0.02], [-0.4, 0.09, 0.015, 0.2, 0.06]] },
+  4: { cut: [[-0.38, -0.03, -0.02, 0.135, 0.07]] },
+  10: { pump: [-0.51, -0.24, -0.07, 0.002] },
+  11: { mag: [-0.29, -0.12, -0.25, -0.02] },
+  12: { mag: [-0.2, -0.09, -0.245, -0.065] },
+  13: { mag: [-0.265, -0.148, -0.265, -0.01] },
+  14: { mag: [-0.185, -0.05, -0.3, -0.12] },
+  15: { mag: [-0.18, 0.16, 0.008, 0.05] },
+  16: { mag: [-0.32, -0.16, -0.215, -0.04] },
+  18: {},
+  17: { mag: [-0.275, -0.085, -0.21, -0.02], cut: [[-0.43, 0.07, 0.025, 0.14, 0.05]] },
+};
+// These had a scope moulded on and no iron sights of their own.
+export const noIrons = new Set([3, 4, 17]);
+// Rail heights where a wide iron-sight base would fool the measurement.
+// Eye height through flip-up iron sights that stand well above the rail.
+const ironLine = { 1: 0.089, 12: 0.1, 13: 0.062, 14: 0.093 };
+const rails = { 1: 0.041, 3: 0.046, 12: 0.062, 14: 0.063 };
 export const optics = [
   ["Reflex", 1.25],
   ["Halo", 1.5],
@@ -251,7 +277,7 @@ new GLTFLoader().parse(
   (gltf) => {
     tone(gltf.scene);
     models = modelNames.map((n, i) => {
-      const o = fitModel(gltf.scene.getObjectByName(n));
+      const o = fitModel(gltf.scene.getObjectByName(n), i < 5 ? i : -1);
       if (i < 5 || i === 10) return o;
       const frame = new T.Group();
       frame.add(o);
@@ -289,7 +315,7 @@ const extraNames = {
   14: ["KrissVector", 0.74, 0.343],
   15: ["FN_P90", 0.6, 0.343],
   16: ["PKM", 1.25, 0.343],
-  17: ["Barret_M82A1", 1.73, 0.62],
+  17: ["Barret_M82A1", 1.73, 0.42],
   18: ["Desert_Eagle", 0.33, 0.05],
 };
 let extras = null;
@@ -303,14 +329,96 @@ new GLTFLoader().parse(
     tone(gltf.scene);
     extras = {};
     for (const [id, [n, length, rear]] of Object.entries(extraNames))
-      extras[id] = fitModel(gltf.scene.getObjectByName(n), length, rear);
+      extras[id] = fitModel(gltf.scene.getObjectByName(n), +id, length, rear);
     if (models) pending.splice(0).forEach((f) => f());
   },
   (e) => console.error("Extra gun models failed to load", e),
 );
 // The pack's guns point along +x with the magazine toward -z; the game's guns
 // point along -z with +y up, the stock ending at z = 0.343 and the bore at y = 0.
-function fitModel(node, length, rear = 0.343) {
+// Sorts a model's triangles into its loose parts by connected surface, so the
+// magazine and pump become separate pieces that can move.
+function carve(holder, id) {
+  const rules = pieces[id];
+  if (!rules) return;
+  const v = new V(),
+    up = new Map(),
+    root = (k) => {
+      while (up.get(k) !== k) {
+        up.set(k, up.get(up.get(k)));
+        k = up.get(k);
+      }
+      return k;
+    },
+    list = [];
+  holder.updateMatrixWorld(true);
+  holder.traverse((m) => m.isMesh && list.push(m));
+  const work = list.map((m) => {
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    g.applyMatrix4(m.matrixWorld);
+    const p = g.attributes.position,
+      keys = [];
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const k = Math.round(v.x * 4000) + "," + Math.round(v.y * 4000) + "," + Math.round(v.z * 4000);
+      if (!up.has(k)) up.set(k, k);
+      keys.push(k);
+      if (i % 3) {
+        const a = root(keys[i - 1]),
+          b = root(k);
+        if (a !== b) up.set(b, a);
+      }
+    }
+    return { m, g, keys };
+  });
+  const bounds = new Map();
+  for (const { g, keys } of work)
+    keys.forEach((k, i) => {
+      const r = root(k);
+      if (!bounds.has(r)) bounds.set(r, new T.Box3());
+      bounds.get(r).expandByPoint(v.fromBufferAttribute(g.attributes.position, i));
+    });
+  const inside = (b, [z0, z1, y0, y1, reach = -9]) =>
+    b.min.z > z0 && b.max.z < z1 && b.min.y > y0 && b.max.y < y1 && b.max.y > reach;
+  const kind = new Map();
+  for (const [r, b] of bounds)
+    kind.set(
+      r,
+      rules.cut?.some((c) => inside(b, c))
+        ? "cut"
+        : rules.mag && inside(b, rules.mag)
+          ? "mag"
+          : rules.pump && inside(b, rules.pump)
+            ? "pump"
+            : "body",
+    );
+  holder.clear();
+  for (const name of ["body", "mag", "pump"]) {
+    const part = new T.Group();
+    part.name = name;
+    for (const { m, g, keys } of work) {
+      const pick = [];
+      for (let i = 0; i < keys.length; i += 3)
+        if (kind.get(root(keys[i])) === name) pick.push(i, i + 1, i + 2);
+      if (!pick.length) continue;
+      const out = new T.BufferGeometry();
+      for (const [key, a] of Object.entries(g.attributes)) {
+        const n = a.itemSize,
+          data = new Float32Array(pick.length * n);
+        pick.forEach((i, j) => {
+          for (let c = 0; c < n; c++) data[j * n + c] = a.getComponent(i, c);
+        });
+        out.setAttribute(key, new T.BufferAttribute(data, n));
+      }
+      const o = new T.Mesh(out, m.material);
+      o.userData.shared = true;
+      o.castShadow = m.castShadow;
+      part.add(o);
+    }
+    if (part.children.length) holder.add(part);
+  }
+}
+function fitModel(node, id, length, rear = 0.343) {
   const holder = new T.Group(),
     inner = node.clone();
   inner.position.set(0, 0, 0);
@@ -331,7 +439,9 @@ function fitModel(node, length, rear = 0.343) {
   const box = new T.Box3().setFromObject(holder, true),
     v = new V();
   let lo = Infinity,
-    hi = -Infinity;
+    hi = -Infinity,
+    left = Infinity,
+    right = -Infinity;
   holder.traverse((m) => {
     if (!m.isMesh) return;
     m.userData.shared = true;
@@ -341,11 +451,14 @@ function fitModel(node, length, rear = 0.343) {
       if (v.z < box.min.z + 0.04) {
         lo = Math.min(lo, v.y);
         hi = Math.max(hi, v.y);
+        left = Math.min(left, v.x);
+        right = Math.max(right, v.x);
       }
     }
   });
-  inner.position.add(new V(0, -(lo + hi) / 2, rear - box.max.z));
+  inner.position.add(new V(-(left + right) / 2, -(lo + hi) / 2, rear - box.max.z));
   holder.updateMatrixWorld(true);
+  carve(holder, id);
   // The rail is the top of the receiver's wide body along the back of the
   // gun. Iron-sight posts are narrow, so they don't count.
   const NZ = 12,
@@ -366,12 +479,12 @@ function fitModel(node, length, rear = 0.343) {
     for (let y = NY - 1; y >= 0; y--) if (w[y] > 0.016) return (y + 1) * 0.004;
     return -Infinity;
   });
-  const top = Math.max(...tops.filter(isFinite), 0.02);
+  const top = rails[id] ?? Math.max(...tops.filter(isFinite), 0.02);
   holder.userData.rail = Math.min(0.13, top);
   // Mount over the flattest stretch near the middle of the receiver.
   let best = 7;
   for (let b = 0; b < NZ; b++)
-    if (tops[b] >= top - 0.012 && Math.abs(b - 7) < Math.abs(best - 7)) best = b;
+    if (Math.abs(tops[b] - top) < 0.013 && Math.abs(b - 7) < Math.abs(best - 7)) best = b;
   holder.userData.railZ = -0.22 + (best + 0.5) * 0.02;
   return holder;
 }
@@ -655,6 +768,20 @@ export function gun(id, skin, detail = true, optic = factory[id], finish = -1) {
   return bake(o);
 }
 
+// An open tube along the gun, so you can look through it.
+function hollow(o, c, y, z, inner, outer, h) {
+  const p = (r, k) => new T.Vector2(r, k * h);
+  const m = mesh(
+    o,
+    new T.LatheGeometry([p(inner, 0.5), p(inner, -0.5), p(outer, -0.5), p(outer, 0.5), p(inner, 0.5)].reverse(), 28),
+    c,
+    0,
+    y,
+    z,
+  );
+  m.rotation.x = PI / 2;
+  return m;
+}
 // Optic models shared by the old guns and the real ones.
 function sight(o, optic, skin, detail) {
   const [, a, b, h] = skin,
@@ -682,9 +809,8 @@ function sight(o, optic, skin, detail) {
   } else if (optic === 2) {
     // Delta: a compact tube red dot with flip caps and an adjuster knob.
     B(ink, 0, 0.135, -0.05, 0.09, 0.05, 0.12, r);
-    C(a, 0, 0.2, -0.05, 0.062, 0.15);
-    for (const z of [-0.13, 0.03]) C(b, 0, 0.2, z, 0.067, 0.022);
-    C(black, 0, 0.2, 0.042, 0.05, 0.006);
+    hollow(o, a, 0.2, -0.05, 0.054, 0.062, 0.15);
+    for (const z of [-0.13, 0.03]) hollow(o, b, 0.2, z, 0.052, 0.067, 0.022);
     B(ink, 0.068, 0.2, -0.05, 0.03, 0.036, 0.036, 0.006);
     B(ink, 0, 0.27, -0.05, 0.036, 0.024, 0.036, 0.006);
   } else {
@@ -719,8 +845,8 @@ function sight(o, optic, skin, detail) {
     }
   }
 }
-// Weapons that keep their own sights: launcher and the Titan's scope.
-const ownSights = new Set([4, 17]);
+// Weapons that keep their own sights and take no optic.
+const ownSights = new Set();
 // With an optic on, iron-sight posts fold flat: anything standing up from the
 // top of the receiver along the centre line is pressed down to the rail.
 function flatOf(base) {
@@ -749,57 +875,135 @@ function flatOf(base) {
   return (base.userData.flat = flat);
 }
 const finishMats = new Map();
-// A finish tints the real model's textured materials toward the camo colour.
-function finishModel(root, finish) {
-  const tone = new T.Color(skins[finish][1]).multiplyScalar(2.5);
+// A finish repaints the model: its own shading and wear stay, but light parts
+// take the body colour, dark parts the trim, with a soft camo break-up on the
+// field finishes. Tinting alone vanished on guns that are nearly black.
+const camo = [0, 1, 1, 0.9, 0],
+  // body, dark parts, camo patches
+  coats = [
+    [0x565b60, 0x212325, 0x212325],
+    [0x515e36, 0x1c2017, 0x323c20],
+    [0x9c855c, 0x453b2a, 0x74603c],
+    [0x4b606e, 0x1b2329, 0x2c3e49],
+    [0x80603a, 0x2a2420, 0x2a2420],
+  ];
+function finishModel(root, finish, patterned) {
+  const [main, trim, patch] = coats[finish];
   root.traverse((m) => {
     if (!m.isMesh) return;
-    const key = m.material.uuid + "/" + finish;
+    const key = m.material.uuid + "/" + finish + patterned;
     if (!finishMats.has(key)) {
       const mat = m.material.clone();
-      mat.color.copy(new T.Color(1, 1, 1).lerp(tone, 0.75));
+      mat.metalness = finish === 0 || finish === 4 ? 0.45 : 0.12;
+      mat.roughness = finish === 0 || finish === 4 ? 0.42 : 0.68;
+      mat.metalnessMap = mat.roughnessMap = null;
+      const u = {
+        paintA: { value: new T.Color(main) },
+        paintB: { value: new T.Color(trim) },
+        paintC: { value: new T.Color(patch) },
+        camoAmount: { value: patterned ? camo[finish] : 0 },
+      };
+      mat.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, u);
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vPaint;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPaint = position;");
+        s.fragmentShader = s.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+varying vec3 vPaint;
+uniform vec3 paintA, paintB, paintC;
+uniform float camoAmount;
+float blotch(vec3 p) {
+  return sin(p.x * 1.3 + 2.1 * sin(p.z * 0.9 + p.y)) + sin(p.y * 1.7 + 1.6 * sin(p.z * 1.4)) + sin(p.z * 1.1 + 1.9 * sin(p.y * 1.2 - p.x));
+}`,
+          )
+          .replace(
+            "#include <map_fragment>",
+            `#include <map_fragment>
+{
+  float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  float body = smoothstep(0.006, 0.03, l);
+  vec3 coat = mix(paintB, paintA, body);
+  float spot = blotch(vPaint * 26.0);
+  coat = mix(coat, paintC * (0.55 + 0.45 * body), camoAmount * smoothstep(0.55, 0.62, spot));
+  coat = mix(coat, paintB * 0.8, camoAmount * smoothstep(0.85, 0.92, blotch(vPaint * 21.0 + 4.0)));
+  diffuseColor.rgb = coat * (0.75 + 0.6 * smoothstep(0.0, 0.25, l));
+}`,
+          );
+      };
+      mat.customProgramCacheKey = () => "finish";
       finishMats.set(key, mat);
     }
     m.material = finishMats.get(key);
   });
 }
-// The handguard's underside at the support hand and the pistol grip's
-// half-width, read from the model itself (gun units).
+// Where hands go, read from the model itself (gun units): the underside of
+// the body all along the gun, and the grip's half-width and centre line.
 function gripOf(base, id) {
   if (base.userData.grip !== undefined) return base.userData.grip;
   const hold = holds[id];
   if (!hold) return (base.userData.grip = null);
   const [sz, , gz, gy] = hold,
-    v = new V();
-  let under = Infinity,
-    half = 0;
+    v = new V(),
+    under = {},
+    mag = new T.Box3();
+  let lo = Infinity,
+    hi = -Infinity;
   base.updateMatrixWorld(true);
   base.traverse((m) => {
     if (!m.isMesh) return;
-    const p = m.geometry.attributes.position;
+    const p = m.geometry.attributes.position,
+      loose = m.parent.name === "mag",
+      // Long flat faces have few vertices, so sample along the edges too.
+      a = new V(),
+      b = new V();
     for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-      if (Math.abs(v.z - sz) < 0.03 && Math.abs(v.x) < 0.06 && v.y > -0.09 && v.y < 0.06)
-        under = Math.min(under, v.y);
-      if (Math.abs(v.z - gz) < 0.025 && Math.abs(v.y - gy) < 0.03)
-        half = Math.max(half, Math.abs(v.x));
+      a.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+      if (loose) mag.expandByPoint(a);
+      b.fromBufferAttribute(p, i % 3 === 2 ? i - 2 : Math.min(i + 1, p.count - 1)).applyMatrix4(m.matrixWorld);
+      const n = Math.min(40, Math.ceil(a.distanceTo(b) / 0.015));
+      for (let k = 0; k <= n; k++) {
+        v.lerpVectors(a, b, n ? k / n : 0);
+        if (!loose && Math.abs(v.x) < 0.07 && v.y < 0.06 && v.y > -0.1) {
+          const s = Math.round(v.z / 0.03);
+          under[s] = Math.min(under[s] ?? 9, v.y);
+        }
+        if (Math.abs(v.z - gz) < 0.02 && Math.abs(v.y - gy) < 0.025) {
+          lo = Math.min(lo, v.x);
+          hi = Math.max(hi, v.x);
+        }
+      }
     }
   });
+  const below = (z) => {
+    const s = Math.round(z / 0.03);
+    return under[s] ?? under[s + 1] ?? under[s - 1] ?? -0.03;
+  };
+  if (!isFinite(lo)) (lo = -0.02), (hi = 0.02);
   return (base.userData.grip = {
-    support: [isFinite(under) ? under : -0.03, sz],
+    support: [id === 18 ? gy : id === 15 ? -0.07 : below(sz), sz],
+    below,
     trigger: [gy, gz],
-    half: half || 0.02,
+    x: (lo + hi) / 2,
+    half: Math.min(0.03, (hi - lo) / 2),
+    mag: mag.isEmpty() ? null : mag,
+    // A pistol is held in both hands around the one grip.
+    pistol: id === 18,
+    // Compact guns whose front grip is held in a fist, not cupped.
+    fist: id === 15 || id === 18,
   });
 }
 function dress(o, id, base, skin, optic, finish, detail) {
   o.userData.grip = gripOf(base, id);
   const mounted = !isBlade(id) && !ownSights.has(id) && optic >= 0 && optic !== IRON;
   const model = (mounted ? flatOf(base) : base).clone();
-  if (finish >= 0) finishModel(model, finish);
+  if (finish >= 0) finishModel(model, finish, !isBlade(id));
   o.add(model);
   const rail = base.userData.rail ?? 0.08;
   // Aiming lines the eye up with the iron sights or the optic centre.
-  o.userData.sightY = id === 4 ? undefined : rail + 0.012;
+  o.userData.sightY = ironLine[id] ?? rail + 0.012;
   if (!mounted) return;
   // Sights wear the gun's own dark matte tones, or the chosen finish, so they
   // read as part of the weapon rather than a bolt-on.
